@@ -1,0 +1,107 @@
+import { expect, test } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { makeDraft } from '../src/shared/content'
+
+const origin = 'http://127.0.0.1:8799'
+test.use({ baseURL: origin })
+test('install a bilingual journal and clean up without losing edits or reused images', async ({
+  page,
+  request,
+}) => {
+  const password = randomUUID()
+  const headers = { Origin: origin }
+  const api = page.request
+  const get = async (path: string) => {
+    const result = await api.get('/api/v1/' + path)
+    expect(result.ok()).toBe(true)
+    return result.json()
+  }
+  expect((await request.delete('/api/v1/sample', { headers })).status()).toBe(
+    401
+  )
+  await page.goto('/admin')
+  const choice = page.getByLabel('Initial content')
+  await expect(choice).toHaveValue('empty')
+  await choice.selectOption('sample')
+  await expect(page.getByLabel('Site name')).toHaveValue(
+    'Letters from Migratory Birds'
+  )
+  await page.getByLabel('Setup key').fill(process.env.TEST_SETUP_KEY!)
+  await page.getByLabel('Username').fill('writer')
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByLabel('Confirm password').fill(password)
+  await page.getByRole('button', { name: 'Create blog' }).click()
+  await expect(page.locator('.dashboard')).toBeVisible({ timeout: 20000 })
+  const before = await get('backup')
+  expect(before.drafts).toHaveLength(90)
+  expect(before.features).toMatchObject({
+    showcases: 36,
+    comments: 4,
+    comments_enabled: 0,
+    analytics: 0,
+  })
+  expect(before.media).toHaveLength(15)
+  await page.goto('/zh-CN/~projects')
+  await expect(
+    page.getByRole('link', { name: '阅读手记' }).nth(2)
+  ).toHaveAttribute('href', origin + '/zh-CN/posts/refrain')
+  await page.goto('/posts/refrain')
+  const code = await page
+    .locator('article code.language-typescript')
+    .innerText()
+  expect(code.split('\n').filter(line => line.trim())).toHaveLength(17)
+  await page.goto('/')
+  await expect(page.locator('.post')).toHaveCount(15)
+  await page.getByRole('link', { name: 'Next page' }).click()
+  await expect(page.locator('.post')).toHaveCount(3)
+  await page.goto('/posts/rain')
+  await expect(page.locator('article img.diagram')).toBeVisible()
+  await expect(page.locator('article .katex')).toHaveCount(3)
+  await expect(page.locator('article table')).toBeVisible()
+  await expect(page.locator('article .hljs-keyword').first()).toBeVisible()
+  await page.locator('article summary').click()
+  await expect(page.locator('article details p')).toBeVisible()
+  await page.getByRole('link', { name: '简体中文' }).click()
+  await expect(page).toHaveURL(origin + '/zh-CN/posts/rain')
+  await expect(
+    page.locator('article a[href="/zh-CN/posts/chair"]')
+  ).toBeVisible()
+  await page.goto('/posts/2036')
+  await page.getByLabel('Reading password').fill('river-2036')
+  await page.getByRole('button', { name: 'Read article' }).click()
+  await expect(page.locator('article')).toContainText('camphor')
+  expect((await request.get('/posts/dreams')).status()).toBe(404)
+  expect((await request.get('/posts/spring')).status()).toBe(404)
+  await page.goto('/posts/digitising-tapes')
+  await expect(page).toHaveURL(origin + '/posts/chair')
+  const image = await page.locator('article img').getAttribute('src')
+  expect((await request.get(image!)).ok()).toBe(true)
+  const [entry] = await get('posts?q=egret&filter=en&kind=post')
+  const original = await get('posts/' + entry.id)
+  const own = {
+    ...makeDraft('en'),
+    title: 'My entry',
+    markdown: '![Tape](' + image + ')',
+  }
+  for (const data of [{ ...original, title: 'My edited title' }, own]) {
+    expect((await api.put('/api/v1/posts', { headers, data })).ok()).toBe(true)
+  }
+  await page.goto('/admin?tab=settings')
+  const remove = page.getByRole('button', { name: 'Remove sample content' })
+  page.once('dialog', dialog => dialog.accept())
+  await remove.click()
+  await expect(remove).toHaveCount(0)
+  const after = await get('backup')
+  expect(after.drafts).toHaveLength(2)
+  expect(after.media).toHaveLength(3)
+  expect(after.features).toMatchObject({
+    comments: 0,
+    showcases: 0,
+    extensions: 0,
+  })
+  expect((await get('posts/' + entry.id)).title).toBe('My edited title')
+  expect((await get('posts/' + own.id)).markdown).toBe(own.markdown)
+  expect((await api.get(image!)).ok()).toBe(true)
+  expect((await request.get(image!)).status()).toBe(404)
+  expect((await request.get('/posts/chair')).status()).toBe(404)
+})
