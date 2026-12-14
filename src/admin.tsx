@@ -19,6 +19,7 @@ import {
   LogOut,
   MessageSquareText,
   Plus,
+  Search,
   Settings2,
   Trash2,
   Images,
@@ -606,81 +607,90 @@ export function Admin() {
           </>
         ) : (
           <>
-            <div className='row wrap filters'>
-              <input
-                maxLength={220}
-                type='search'
-                aria-label={label('search')}
-                placeholder={label('search')}
-                value={query}
-                onChange={e => {
-                  page(0)
-                  setQuery(e.target.value)
-                }}
-              />
-              <select
-                aria-label={t('筛选', 'Filter')}
-                value={filter}
-                onChange={e => {
-                  page(0)
-                  filterBy(e.target.value)
-                }}
-              >
-                <option value='all'>{t('全部', 'All')}</option>
-                {(['draft', 'published', 'scheduled', 'edited'] as const).map(
-                  k => (
-                    <option key={k} value={k}>
-                      {label(k)}
-                    </option>
-                  )
-                )}
-                <optgroup label={t('访问权限', 'Visibility')}>
-                  {Object.entries(access).map(([key, title]) => (
-                    <option value={key} key={key}>
-                      {title}
-                    </option>
-                  ))}
-                </optgroup>
-                <option value='en'>English</option>
-                <option value='zh-CN'>简体中文</option>
-              </select>
-              <select
-                aria-label={t('排序', 'Sort')}
-                value={sort}
-                onChange={e => {
-                  page(0)
-                  order(e.target.value)
-                }}
-              >
-                <option value='updated'>{t('最近修改', 'Last edited')}</option>
-                <option value='title'>{t('标题', 'Title')}</option>
-                <option value='published'>
-                  {t('发布时间', 'Publication date')}
-                </option>
-              </select>
-            </div>
-            {!!selected.length && (
-              <div className='row wrap bulkActions'>
-                <button onClick={() => select(visible.map(v => v.id))}>
-                  {t('全选本页', 'Select page')} · {selected.length}
-                </button>
-                <button onClick={() => select([])}>{t('取消', 'Clear')}</button>
-                {tab === 'trash' ? (
-                  <>
-                    <button onClick={() => batch('restore')}>
-                      {label('restore')}
-                    </button>
-                    <button onClick={() => batch('purge')}>
-                      {t('永久删除', 'Delete permanently')}
-                    </button>
-                  </>
-                ) : (
-                  <button onClick={() => batch('trash')}>
-                    {label('remove')}
-                  </button>
-                )}
+            <div className='listTools'>
+              <div className='row wrap filters'>
+                <div className='searchField'>
+                  <Search size={16} aria-hidden />
+                  <input
+                    maxLength={220}
+                    type='search'
+                    aria-label={label('search')}
+                    placeholder={label('search')}
+                    value={query}
+                    onChange={e => {
+                      page(0)
+                      setQuery(e.target.value)
+                    }}
+                  />
+                </div>
+                <select
+                  aria-label={t('筛选', 'Filter')}
+                  value={filter}
+                  onChange={e => {
+                    page(0)
+                    filterBy(e.target.value)
+                  }}
+                >
+                  <option value='all'>{t('全部', 'All')}</option>
+                  {(['draft', 'published', 'scheduled', 'edited'] as const).map(
+                    k => (
+                      <option key={k} value={k}>
+                        {label(k)}
+                      </option>
+                    )
+                  )}
+                  <optgroup label={t('访问权限', 'Visibility')}>
+                    {Object.entries(access).map(([key, title]) => (
+                      <option value={key} key={key}>
+                        {title}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <option value='en'>English</option>
+                  <option value='zh-CN'>简体中文</option>
+                </select>
+                <select
+                  aria-label={t('排序', 'Sort')}
+                  value={sort}
+                  onChange={e => {
+                    page(0)
+                    order(e.target.value)
+                  }}
+                >
+                  <option value='updated'>
+                    {t('最近修改', 'Last edited')}
+                  </option>
+                  <option value='title'>{t('标题', 'Title')}</option>
+                  <option value='published'>
+                    {t('发布时间', 'Publication date')}
+                  </option>
+                </select>
               </div>
-            )}
+              {!!selected.length && (
+                <div className='row wrap bulkActions'>
+                  <button onClick={() => select(visible.map(v => v.id))}>
+                    {t('全选本页', 'Select page')} · {selected.length}
+                  </button>
+                  <button onClick={() => select([])}>
+                    {t('取消', 'Clear')}
+                  </button>
+                  {tab === 'trash' ? (
+                    <>
+                      <button onClick={() => batch('restore')}>
+                        {label('restore')}
+                      </button>
+                      <button className='danger' onClick={() => batch('purge')}>
+                        {t('永久删除', 'Delete permanently')}
+                      </button>
+                    </>
+                  ) : (
+                    <button className='danger' onClick={() => batch('trash')}>
+                      {label('remove')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
             {localItems.map(d => (
               <div className='entry' key={d.id}>
                 <button className='entryTitle' onClick={() => openDraft(d.id)}>
@@ -696,93 +706,96 @@ export function Admin() {
                   : label(query || filter !== 'all' ? 'noResults' : 'empty')}
               </div>
             )}
-            {visible.map(d => (
-              <div className='entry postEntry' key={d.id}>
-                <input
-                  type='checkbox'
-                  aria-label={
-                    t('选择 ', 'Select ') + (d.title || d.slug || d.id)
-                  }
-                  checked={selected.includes(d.id)}
-                  onChange={e =>
-                    select(
-                      e.target.checked
-                        ? [...selected, d.id]
-                        : selected.filter(id => id !== d.id)
-                    )
-                  }
-                />
-                <button
-                  className='entryTitle'
-                  title={d.title || d.slug}
-                  disabled={!!d.trashed_at}
-                  onClick={() => openDraft(d.id)}
-                >
-                  {d.title || d.slug || t('未命名', 'Untitled')}
-                </button>
-                <div className='entryMeta'>
-                  <small>{d.locale}</small>
-                  <small
-                    className='entryAccess'
-                    title={t('访问权限', 'Visibility')}
+            {visible.map(d => {
+              const state = !d.path
+                ? 'draft'
+                : d.published_at! > Date.now()
+                  ? 'scheduled'
+                  : d.version !== d.published_version
+                    ? 'edited'
+                    : 'published'
+              return (
+                <div className='entry postEntry' key={d.id}>
+                  <input
+                    type='checkbox'
+                    aria-label={
+                      t('选择 ', 'Select ') + (d.title || d.slug || d.id)
+                    }
+                    checked={selected.includes(d.id)}
+                    onChange={e =>
+                      select(
+                        e.target.checked
+                          ? [...selected, d.id]
+                          : selected.filter(id => id !== d.id)
+                      )
+                    }
+                  />
+                  <button
+                    className='entryTitle'
+                    title={d.title || d.slug}
+                    disabled={!!d.trashed_at}
+                    onClick={() => openDraft(d.id)}
                   >
-                    {d.path ? access[d.visibility] : t('仅作者', 'Author only')}
-                  </small>
-                  <small>
-                    {label(
-                      !d.path
-                        ? 'draft'
-                        : d.published_at! > Date.now()
-                          ? 'scheduled'
-                          : d.version !== d.published_version
-                            ? 'edited'
-                            : 'published'
-                    )}
-                  </small>
-                  <small>
-                    {new Date(d.updated_at).toLocaleDateString(lang)}
-                  </small>
-                </div>
-                <div className='entryActions'>
-                  {!d.trashed_at && !d.translated && (
-                    <button
-                      className='icon'
-                      aria-label={label('translate')}
-                      title={label('translate')}
-                      onClick={() =>
-                        openDraft(
-                          makeDraft(
-                            d.locale === 'en' ? 'zh-CN' : 'en',
-                            d.kind,
-                            d.content_id
+                    {d.title || d.slug || t('未命名', 'Untitled')}
+                  </button>
+                  <div className='entryMeta'>
+                    <small>{d.locale}</small>
+                    <small
+                      className='entryAccess'
+                      title={t('访问权限', 'Visibility')}
+                    >
+                      {d.path
+                        ? access[d.visibility]
+                        : t('仅作者', 'Author only')}
+                    </small>
+                    <small className='entryState' data-state={state}>
+                      {label(state)}
+                    </small>
+                    <small>
+                      {new Date(d.updated_at).toLocaleDateString(lang)}
+                    </small>
+                  </div>
+                  <div className='entryActions'>
+                    {!d.trashed_at && !d.translated && (
+                      <button
+                        className='icon'
+                        aria-label={label('translate')}
+                        title={label('translate')}
+                        onClick={() =>
+                          openDraft(
+                            makeDraft(
+                              d.locale === 'en' ? 'zh-CN' : 'en',
+                              d.kind,
+                              d.content_id
+                            )
                           )
-                        )
+                        }
+                      >
+                        <Languages size={15} />
+                      </button>
+                    )}
+                    <button
+                      className={d.trashed_at ? 'icon' : 'icon danger'}
+                      aria-label={label(d.trashed_at ? 'restore' : 'remove')}
+                      title={label(d.trashed_at ? 'restore' : 'remove')}
+                      onClick={() =>
+                        run(async () => {
+                          await api(
+                            'posts/' +
+                              d.id +
+                              (d.trashed_at ? '/restore' : '/trash'),
+                            'POST'
+                          )
+                          await refresh()
+                        })
                       }
                     >
-                      <Languages size={15} />
+                      {d.trashed_at ? label('restore') : <Trash2 size={15} />}
                     </button>
-                  )}
-                  <button
-                    className='icon'
-                    aria-label={label(d.trashed_at ? 'restore' : 'remove')}
-                    title={label(d.trashed_at ? 'restore' : 'remove')}
-                    onClick={() =>
-                      run(async () => {
-                        await api(
-                          'posts/' +
-                            d.id +
-                            (d.trashed_at ? '/restore' : '/trash'),
-                          'POST'
-                        )
-                        await refresh()
-                      })
-                    }
-                  >
-                    {d.trashed_at ? label('restore') : <Trash2 size={15} />}
-                  </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
             <Pager
               lang={lang}
               offset={offset}

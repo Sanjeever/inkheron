@@ -45,7 +45,7 @@
 - Browse 30 days of traffic samples in an interactive chart and compare shares by page or source.
 - Public lists use small text links and arrows for pagination. Previous page replaces First page.
 - The header marks the current section and folds navigation into a keyboard-accessible menu on smaller screens. Article tags wrap as units.
-- Admin lists adapt to the viewport. Settings now has separate sections for the site, account, API tokens, image cleanup and backups.
+- Admin lists adapt to the viewport, highlight publication states and keep rows in place during bulk selection. Settings now has separate sections for the site, account, API tokens, image cleanup and backups.
 - Upload images and preview imports with a file picker or drag and drop. Failed uploads identify the affected files.
 
 - Public lists use cursor pagination. Search returns up to 20 matching excerpts.
