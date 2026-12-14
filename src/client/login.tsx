@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Logo, words, Theme } from '../shared/ui'
 import type { Locale } from '../shared/content'
 import { api, explain } from './api'
+import { deriveReaderKey } from '../shared/reader-key'
 
 export async function enroll(
   username: string,
@@ -59,6 +60,8 @@ export function Login({
   const t = words(lang)
   const [busy, setBusy] = useState(false)
   const [reset, setReset] = useState(false)
+  const [sample, setSample] = useState(false)
+  const [locale, setLocale] = useState(lang)
   const [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -80,7 +83,18 @@ export function Login({
         const message = await enroll(name, secret, {
           setup_key: info.setup_key,
         })
-        await api('auth/setup', 'POST', { ...info, username: name, message })
+        const keys = sample
+          ? {
+              zh_cn: await deriveReaderKey('river-2036', crypto.randomUUID()),
+              en: await deriveReaderKey('river-2036', crypto.randomUUID()),
+            }
+          : undefined
+        await api('auth/setup', 'POST', {
+          ...info,
+          username: name,
+          message,
+          sample: keys,
+        })
       }
       await api('auth/verify', 'POST', await prove(name, secret))
       done()
@@ -116,20 +130,65 @@ export function Login({
                 required
               />
             </label>
+            <label>
+              {t('初始内容', 'Initial content')}
+              <select
+                value={sample ? 'sample' : 'empty'}
+                onChange={e => setSample(e.target.value === 'sample')}
+              >
+                <option value='empty'>{t('空白站点', 'Empty site')}</option>
+                <option value='sample'>
+                  {t(
+                    '候鸟来信（双语示例）',
+                    'Letters from Migratory Birds (bilingual sample)'
+                  )}
+                </option>
+              </select>
+              {sample && (
+                <small>
+                  {t(
+                    '创建后示例文章将公开发布。',
+                    'Sample posts will be public when you create the site.'
+                  )}
+                </small>
+              )}
+            </label>
             <div className='pair'>
               <label>
                 {t('站点名称', 'Site name')}
-                <input name='name' required maxLength={80} />
+                <input
+                  name='name'
+                  required
+                  maxLength={80}
+                  defaultValue={
+                    sample
+                      ? locale === 'en'
+                        ? 'Letters from Migratory Birds'
+                        : '候鸟来信'
+                      : ''
+                  }
+                />
               </label>
               <label>
                 {t('作者', 'Author')}
-                <input name='author' required maxLength={80} />
+                <input
+                  name='author'
+                  required
+                  maxLength={80}
+                  defaultValue={
+                    sample ? (locale === 'en' ? 'Lin Du' : '林渡') : ''
+                  }
+                />
               </label>
             </div>
             <div className='pair'>
               <label>
                 {t('默认语言', 'Default language')}
-                <select name='locale' defaultValue={lang}>
+                <select
+                  name='locale'
+                  defaultValue={lang}
+                  onChange={e => setLocale(e.target.value as Locale)}
+                >
                   <option value='zh-CN'>简体中文</option>
                   <option value='en'>English</option>
                 </select>

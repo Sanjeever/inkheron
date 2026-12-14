@@ -142,6 +142,10 @@ export default {
           )
         if (parts[0] === 'auth') return await auth(request, parts[1])
         if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
+        if (parts[0] === 'sample' && request.method === 'DELETE') {
+          const { clearSample } = await import('./server/sample/cleanup')
+          return await clearSample()
+        }
         if (parts[0] === 'showcase')
           return await manageShowcase(request, url, parts[1])
         if (parts[0] === 'imports') return await importDrafts(request)

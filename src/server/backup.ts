@@ -49,7 +49,7 @@ async function index() {
 }
 
 // 各条记录先独立校验并暂存。最后的 D1 批次在同一事务内检查空站并切换线上版本。
-async function activate(batch: string, input: unknown) {
+export function restoreStatements(batch: string, input: unknown) {
   const plan = restorePlan.parse(input)
   const db = env.DB
   const apply = (sql: string) => db.prepare(sql).bind(batch)
@@ -59,66 +59,70 @@ async function activate(batch: string, input: unknown) {
       .bind(batch, kind, JSON.stringify(plan))
   const s = plan.site
   const f = plan.features
-  try {
-    await db.batch([
-      marker('commit'),
-      db
-        .prepare(
-          'update site set name=?,author=?,layout=?,timezone=?,locale=?,post_pattern=?,comments_enabled=?,analytics=?,extensions=? where id=1'
-        )
-        .bind(
-          s.name,
-          s.author,
-          s.layout,
-          s.timezone,
-          s.locale,
-          s.post_pattern,
-          f?.comments_enabled ?? 0,
-          f?.analytics ?? 0,
-          f?.extensions ?? 0
-        ),
-      apply(`insert into contents(id,kind,created_at)
+  return [
+    marker('commit'),
+    db.prepare('delete from sample_items'),
+    db
+      .prepare(
+        'update site set name=?,author=?,layout=?,timezone=?,locale=?,post_pattern=?,comments_enabled=?,analytics=?,extensions=? where id=1'
+      )
+      .bind(
+        s.name,
+        s.author,
+        s.layout,
+        s.timezone,
+        s.locale,
+        s.post_pattern,
+        f?.comments_enabled ?? 0,
+        f?.analytics ?? 0,
+        f?.extensions ?? 0
+      ),
+    apply(`insert into contents(id,kind,created_at)
         select distinct payload->>'$.entry.content_id',payload->>'$.entry.kind',payload->>'$.meta.created_at'
         from restore_stage where batch=? and kind='draft'`),
-      apply(`insert into content_translations(id,content_id,locale,visibility,path,published_at,trashed_at,reader_salt,reader_digest,comments_open,import_key,suggested_at)
+    apply(`insert into content_translations(id,content_id,locale,visibility,path,published_at,trashed_at,reader_salt,reader_digest,comments_open,import_key,suggested_at)
         select id,payload->>'$.entry.content_id',payload->>'$.entry.locale',payload->>'$.meta.visibility',
           payload->>'$.meta.path',payload->>'$.meta.published_at',payload->>'$.meta.trashed_at',payload->>'$.meta.reader_salt',payload->>'$.meta.reader_digest',
           payload->>'$.meta.comments_open',payload->>'$.meta.import_key',payload->>'$.meta.suggested_at'
         from restore_stage where batch=? and kind='draft'`),
-      apply(`insert into series(translation_id,name,position) select id,payload->>'$.meta.series_name',payload->>'$.meta.position'
+    apply(`insert into series(translation_id,name,position) select id,payload->>'$.meta.series_name',payload->>'$.meta.position'
         from restore_stage where batch=? and kind='draft' and payload->>'$.meta.series_name' is not null`),
-      apply(`insert into content_drafts(id,version,title,slug,description,tags,markdown,updated_at)
+    apply(`insert into content_drafts(id,version,title,slug,description,tags,markdown,updated_at)
         select id,payload->>'$.entry.version',payload->>'$.entry.title',payload->>'$.entry.slug',payload->>'$.entry.description',
           payload->>'$.entry.tags',payload->>'$.entry.markdown',payload->>'$.meta.updated_at'
         from restore_stage where batch=? and kind='draft'`),
-      apply(`insert into path_history(path,translation_id) select a.value,s.id
+    apply(`insert into path_history(path,translation_id) select a.value,s.id
         from restore_stage s,json_each(s.payload,'$.aliases') a where s.batch=? and s.kind='draft'`),
-      apply(`insert into media(id,owner,name,mime,size,created_at)
+    apply(`insert into media(id,owner,name,mime,size,created_at)
         select id,payload->>'$.owner',payload->>'$.name',payload->>'$.mime',payload->>'$.size',payload->>'$.created_at'
         from restore_stage where batch=? and kind='media'`),
-      apply(`insert into content_revisions(id,translation_id,version,title,description,tags,markdown,created_at)
+    apply(`insert into content_revisions(id,translation_id,version,title,description,tags,markdown,created_at)
         select id,payload->>'$.translation_id',payload->>'$.version',payload->>'$.title',payload->>'$.description',
           payload->>'$.tags',payload->>'$.markdown',payload->>'$.created_at'
         from restore_stage where batch=? and kind='revision'`),
-      apply(
-        `insert into content_renders(id,html) select id,payload from restore_stage where batch=? and kind='html'`
-      ),
-      apply(`insert into media_references(revision_id,media_id) select s.id,a.value from restore_stage s,
+    apply(
+      `insert into content_renders(id,html) select id,payload from restore_stage where batch=? and kind='html'`
+    ),
+    apply(`insert into media_references(revision_id,media_id) select s.id,a.value from restore_stage s,
         json_each(s.payload,'$.images') a where s.batch=? and s.kind='revision'`),
-      apply(`update content_translations set current_revision=s.payload->>'$.meta.current_revision'
+    apply(`update content_translations set current_revision=s.payload->>'$.meta.current_revision'
         from restore_stage s where s.batch=? and s.kind='draft' and content_translations.id=s.id`),
-      apply(`insert into comments(id,translation_id,parent_id,name,body,author,state,created_at,read_at)
+    apply(`insert into comments(id,translation_id,parent_id,name,body,author,state,created_at,read_at)
         select j.value->>'$.id',j.value->>'$.translation_id',j.value->>'$.parent_id',j.value->>'$.name',j.value->>'$.body',j.value->>'$.author',j.value->>'$.state',j.value->>'$.created_at',j.value->>'$.read_at'
         from restore_stage s,json_each(s.payload) j where s.batch=? and s.kind='comments'`),
-      apply(`insert into daily_views(day,translation_id,source,views)
+    apply(`insert into daily_views(day,translation_id,source,views)
         select j.value->>'$.day',j.value->>'$.translation_id',j.value->>'$.source',j.value->>'$.views'
         from restore_stage s,json_each(s.payload) j where s.batch=? and s.kind='daily_views'`),
-      apply(`insert into showcases(id,kind,locale,title,description,links,image_id,position,visible)
+    apply(`insert into showcases(id,kind,locale,title,description,links,image_id,position,visible)
         select j.value->>'$.id',j.value->>'$.kind',j.value->>'$.locale',j.value->>'$.title',j.value->>'$.description',j.value->>'$.links',j.value->>'$.image_id',j.value->>'$.position',j.value->>'$.visible'
         from restore_stage s,json_each(s.payload) j where s.batch=? and s.kind='showcases'`),
-      marker('verify'),
-      apply('delete from restore_stage where batch=?'),
-    ])
+    marker('verify'),
+    apply('delete from restore_stage where batch=?'),
+  ]
+}
+async function activate(batch: string, input: unknown) {
+  try {
+    await env.DB.batch(restoreStatements(batch, input))
   } catch (error) {
     if (String(error).includes('nonempty site'))
       throw new HttpError(409, 'nonempty')

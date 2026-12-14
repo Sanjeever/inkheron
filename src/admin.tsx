@@ -46,7 +46,7 @@ import {
 const Editor = lazy(() => import('./client/editor'))
 const Imports = lazy(() => import('./client/imports'))
 const Showcase = lazy(() => import('./client/showcase'))
-type Status = { site: SiteInfo | null; authenticated: boolean }
+type Status = { site: SiteInfo | null; authenticated: boolean; sample: boolean }
 declare module '@tanstack/react-router' {
   interface HistoryState {
     fromList?: boolean
@@ -556,6 +556,35 @@ export function Admin() {
                             ? t('已保存', 'Saved')
                             : t('保存', 'Save')}
                       </button>
+                      {status.sample && (
+                        <button
+                          type='button'
+                          className='secondary'
+                          onClick={() =>
+                            run(async () => {
+                              if (
+                                (await entries<string, Draft>()).some(([key]) =>
+                                  key.startsWith('draft:')
+                                )
+                              )
+                                throw new Error('unsynced')
+                              if (
+                                !confirm(
+                                  t(
+                                    '永久删除未修改的示例内容、关联评论和未被使用的示例图片？请先同步其他设备上的修改。',
+                                    'Permanently delete unchanged samples, their comments and unused sample images? Sync edits on other devices first.'
+                                  )
+                                )
+                              )
+                                return
+                              await api('sample', 'DELETE')
+                              await refresh()
+                            })
+                          }
+                        >
+                          {t('清理示例内容', 'Remove sample content')}
+                        </button>
+                      )}
                     </div>
                   </fieldset>
                 </form>

@@ -5,7 +5,7 @@ import { HttpError, json, signedIn } from './auth'
 import { cachedObject } from './cache'
 import { readerDigest, grantSql } from './reader'
 
-const unused = `not exists(select 1 from media_references ref where ref.media_id=media.id)
+export const unused = `not exists(select 1 from media_references ref where ref.media_id=media.id)
   and not exists(select 1 from showcases where image_id=media.id)
   and not exists(select 1 from content_drafts d where instr(d.markdown,media.id)>0)
   and not exists(select 1 from content_revisions r where instr(r.markdown,media.id)>0)`

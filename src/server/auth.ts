@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { ready, server } from 'opaque-worker'
-import { siteInfo } from '../shared/content'
+import { readerKey, siteInfo } from '../shared/content'
 
 export class HttpError extends Error {
   constructor(
@@ -80,7 +80,11 @@ export async function auth(request: Request, action: string) {
         'select name,author,locale,timezone,layout,post_pattern from site'
       )
       .first()
-    return json({ site, authenticated: !!site && (await signedIn(request)) })
+    const authenticated = !!site && (await signedIn(request))
+    const sample =
+      authenticated &&
+      !!(await db.prepare('select 1 from sample_items limit 1').first())
+    return json({ site, authenticated, sample })
   }
   if (action === 'account' || action === 'revoke') {
     if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
@@ -176,8 +180,12 @@ export async function auth(request: Request, action: string) {
       })
       return json({ response: result.registrationResponse })
     }
-    const info = siteInfo.parse(input)
-    await db
+    const { sample, ...info } = siteInfo
+      .extend({
+        sample: z.object({ zh_cn: readerKey, en: readerKey }).optional(),
+      })
+      .parse(input)
+    const create = db
       .prepare(
         'insert into site(id,name,author,locale,timezone,username,credential,layout) values (1,?,?,?,?,?,?,?)'
       )
@@ -190,7 +198,10 @@ export async function auth(request: Request, action: string) {
         message,
         info.layout
       )
-      .run()
+    if (sample) {
+      const { installSample } = await import('./sample/install')
+      await installSample(create, info, sample, new URL(request.url).origin)
+    } else await create.run()
     return json({}, 201)
   }
   if (action === 'login') {

@@ -44,6 +44,11 @@ export const sessions = sqliteTable('sessions', {
 export const pendingDeletes = sqliteTable('pending_media_deletes', {
   id: text().primaryKey(),
 })
+export const sampleItems = sqliteTable('sample_items', {
+  id: text().primaryKey(),
+  kind: text().notNull(),
+  original: text(),
+})
 export const tokens = sqliteTable('api_tokens', {
   id: text().primaryKey(),
   name: text().notNull(),

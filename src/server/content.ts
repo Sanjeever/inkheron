@@ -188,6 +188,30 @@ export function renderRevision(markdown: string) {
   ]
   return { html, images }
 }
+export function purgeStatements(target: string, ...params: string[]) {
+  const db = env.DB
+  const match = `in (${target})`
+  return [
+    ...[
+      'path_history',
+      'reader_grants',
+      'content_revisions',
+      'content_drafts',
+    ].map(table =>
+      db
+        .prepare(
+          `delete from ${table} where ${table === 'content_drafts' ? 'id' : 'translation_id'} ${match}`
+        )
+        .bind(...params)
+    ),
+    db
+      .prepare(`delete from content_translations where id ${match}`)
+      .bind(...params),
+    db.prepare(
+      'delete from contents where not exists(select 1 from content_translations where content_id=contents.id)'
+    ),
+  ]
+}
 export async function manage(request: Request, parts: string[]) {
   const [resource, id, action] = parts
   const db = env.DB
@@ -298,27 +322,12 @@ export async function manage(request: Request, parts: string[]) {
         .bind(action === 'trash' ? Date.now() : null, keys)
         .run()
     } else {
-      const match = `in (select id from content_translations where trashed_at is not null and id in (${target}))`
-      await db.batch([
-        ...[
-          'path_history',
-          'reader_grants',
-          'content_revisions',
-          'content_drafts',
-        ].map(table =>
-          db
-            .prepare(
-              `delete from ${table} where ${table === 'content_drafts' ? 'id' : 'translation_id'} ${match}`
-            )
-            .bind(keys)
-        ),
-        db
-          .prepare(`delete from content_translations where id ${match}`)
-          .bind(keys),
-        db.prepare(
-          'delete from contents where not exists(select 1 from content_translations where content_id=contents.id)'
-        ),
-      ])
+      await db.batch(
+        purgeStatements(
+          `select id from content_translations where trashed_at is not null and id in (${target})`,
+          keys
+        )
+      )
     }
     return json({})
   }

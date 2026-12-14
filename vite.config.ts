@@ -39,7 +39,12 @@ function opaqueWorker() {
 export default defineConfig({
   resolve: { alias: { 'opaque-worker': opaqueWorker() } },
   plugins: [
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    cloudflare({
+      viteEnvironment: { name: 'ssr' },
+      persistState: process.env.INKHERON_STATE_DIR
+        ? { path: process.env.INKHERON_STATE_DIR }
+        : true,
+    }),
     tanstackStart(),
     react(),
     tailwindcss(),
