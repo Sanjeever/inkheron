@@ -25,6 +25,11 @@ export async function api<T = void>(
 export function explain(lang: Locale, error: unknown) {
   const t = words(lang)
   const messages: Record<string, string> = {
+    duplicate: t(
+      '内容重复或评论已关闭。',
+      'Duplicate comment or discussion closed.'
+    ),
+    challenge: t('人机验证失败，请重试。', 'Verification failed. Try again.'),
     archive: t(
       '无法读取备份，请检查文件和备份密码。',
       'Cannot read the backup. Check the file and password.'

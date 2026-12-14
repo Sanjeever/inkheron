@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { entries, get } from 'idb-keyval'
 import { Account } from './client/account'
 import { Groups } from './client/groups'
+import { Moderation } from './client/moderation'
 import Library, { Pager } from './client/library'
 import { BackupPanel } from './client/backup-panel'
 import { useTranslation } from 'react-i18next'
@@ -18,6 +19,8 @@ import {
   Trash2,
   Images,
   Tags,
+  Bell,
+  MessagesSquare,
 } from 'lucide-react'
 import { api, explain } from './client/api'
 import { Login } from './client/login'
@@ -32,7 +35,14 @@ import {
 
 const Editor = lazy(() => import('./client/editor'))
 type Status = { site: SiteInfo | null; authenticated: boolean }
-type Tab = Draft['kind'] | 'trash' | 'settings' | 'media' | 'groups'
+type Tab =
+  | Draft['kind']
+  | 'trash'
+  | 'settings'
+  | 'media'
+  | 'groups'
+  | 'comments'
+  | 'inbox'
 export function Admin() {
   const [lang, setLang] = useState<Locale>('en')
   const [status, setStatus] = useState<Status>()
@@ -158,6 +168,8 @@ export function Admin() {
     ['page', label('page'), FileText],
     ['media', t('媒体库', 'Media'), Images],
     ['groups', t('标签与合集', 'Tags & series'), Tags],
+    ['comments', t('评论', 'Comments'), MessagesSquare],
+    ['inbox', t('通知', 'Notifications'), Bell],
     ['trash', label('trash'), Trash2],
     ['settings', label('settings'), Settings2],
   ] as const
@@ -248,7 +260,9 @@ export function Admin() {
           )}
         </div>
         {error && <p role='alert'>{error}</p>}
-        {tab === 'groups' ? (
+        {tab === 'comments' || tab === 'inbox' ? (
+          <Moderation key={tab} inbox={tab === 'inbox'} lang={lang} />
+        ) : tab === 'groups' ? (
           <Groups lang={lang} />
         ) : tab === 'media' ? (
           <Library lang={lang} />

@@ -2,6 +2,18 @@ import { describe, it, expect } from 'vitest'
 import { makeDraft, pathFor, slugify, pattern } from '../src/shared/content'
 import { render, excerptText } from '../src/shared/markdown'
 import { fromMarkdown } from '../src/client/files'
+import { guest } from '../src/shared/comments'
+it('rejects forged moderation fields and empty or oversized guest comments', () => {
+  const ok = { name: 'Reader', body: 'Question', parent_id: null }
+  expect(guest.parse(ok)).toEqual(ok)
+  for (const patch of [
+    { author: 1 },
+    { state: 'approved' },
+    { name: ' ' },
+    { body: 'x'.repeat(2001) },
+  ])
+    expect(guest.safeParse({ ...ok, ...patch }).success).toBe(false)
+})
 describe('publishing', () => {
   it('keeps diagrams inert and renders GFM tables and highlighted Python', () => {
     const html = render(

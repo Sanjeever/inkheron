@@ -380,6 +380,18 @@ input[type='checkbox'] {
 .lineItem summary {
   cursor: pointer;
 }
+.discussion {
+  margin-top: 26px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.discussion p {
+  white-space: pre-wrap;
+  margin-block: 8px;
+}
+.discussion form {
+  max-width: 540px;
+}
 .seriesNav {
   margin: 30px 0;
   flex-wrap: wrap;

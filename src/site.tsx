@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ArticleTools } from './article-tools'
 import { ArrowRight, ArrowUp, Languages, Rss, Search, X } from 'lucide-react'
 import type { PublicItem, SiteInfo, Locale } from './shared/content'
@@ -7,6 +7,7 @@ import { Theme, words, Logo } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
 import 'katex/dist/katex.min.css'
 import { deriveReaderKey } from './shared/reader-key'
+const Comments = lazy(() => import('./client/comments'))
 export type SiteData = {
   locked?: string
   next?: string
@@ -21,7 +22,14 @@ export type SiteData = {
     posts?: PublicItem[]
   }
   adjacent?: ({ title: string; path: string } | undefined | null)[]
-  article: (PublicItem & { html: string; series_name?: string | null }) | null
+  article:
+    | (PublicItem & {
+        html: string
+        series_name?: string | null
+        discussion?: number
+        turnstile?: string
+      })
+    | null
 }
 export function PublicSite({ data }: { data: SiteData | null }) {
   const [lang, setLang] = useState<Locale>('en')
@@ -141,6 +149,7 @@ function Paper({
     [article?.html]
   )
   const [zoom, show] = useState('')
+  const [discuss, toggle] = useState(false)
   const [top, back] = useState(false)
   const [reading, setReading] = useState(defaultReading)
   const notes = path === '/notes'
@@ -269,6 +278,25 @@ function Paper({
               dangerouslySetInnerHTML={markup}
             />
             <ResumeReading key={article.id} id={article.id} lang={lang} />
+            {!!article.discussion && (
+              <div className='discussion'>
+                <button
+                  aria-expanded={discuss}
+                  onClick={() => toggle(!discuss)}
+                >
+                  {t('评论', 'Comments')}
+                </button>
+                {discuss && (
+                  <Suspense fallback='…'>
+                    <Comments
+                      id={article.id}
+                      lang={lang}
+                      siteKey={article.turnstile}
+                    />
+                  </Suspense>
+                )}
+              </div>
+            )}
             {article.series_name && (
               <nav className='row between seriesNav'>
                 <a href={base + '/series/' + groupKey(article.series_name)}>

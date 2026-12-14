@@ -539,7 +539,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     expect((await page.request.get(asset!)).status()).toBe(404)
   })
   await test.step('paginate tied dates and replace a cached revision', async () => {
-    const records = []
+    const records: import('../src/shared/content').Draft[] = []
     for (let n = 0; n < 16; n++) {
       const item = {
         ...draft,
@@ -630,6 +630,68 @@ test('install, sign in, publish a revision and restrict its image', async ({
     expect(await (await request.get('/posts/page-1')).text()).not.toContain(
       'Page 0'
     )
+    await test.step('moderate and reply without exposing pending comments', async () => {
+      const api = '/api/v1/comments/' + records[1].id
+      const guest = {
+        name: 'Visitor',
+        body: '<img src=x onerror=alert(1)>',
+        parent_id: null,
+      }
+      expect((await request.post(api, { headers, data: guest })).status()).toBe(
+        409
+      )
+      expect(
+        (await request.get('/api/v1/moderation?filter=inbox')).status()
+      ).toBe(401)
+      await page.getByRole('button', { name: '评论', exact: true }).click()
+      await page.getByLabel('开启全站评论').click()
+      await expect(page.getByLabel('开启全站评论')).toBeChecked()
+      const visitor = await browser.newPage()
+      await visitor.goto(origin + '/posts/page-1')
+      await visitor.getByRole('button', { name: 'Comments' }).click()
+      await visitor.getByLabel('Name', { exact: true }).fill(guest.name)
+      await visitor.getByLabel('Comment', { exact: true }).fill(guest.body)
+      await visitor.getByText('Submit comment').click()
+      await expect(visitor.getByRole('status')).toContainText(
+        'Awaiting moderation'
+      )
+      expect((await request.post(api, { headers, data: guest })).status()).toBe(
+        409
+      )
+      expect(await (await request.get(api)).json()).toEqual([])
+      await page.getByRole('button', { name: '通知', exact: true }).click()
+      await page.getByText('本页全部已读').click()
+      await expect(page.locator('.lineItem small')).not.toContainText('未读')
+      await page.getByText('批准', { exact: true }).click()
+      await page.getByText('回复', { exact: true }).click()
+      await page.getByLabel('作者回复').fill('Thanks')
+      await page.getByText('发布回复').click()
+      await expect(page.getByLabel('作者回复')).toHaveCount(0)
+      await visitor.reload()
+      await visitor.getByRole('button', { name: 'Comments' }).click()
+      await expect(visitor.locator('.discussion')).toContainText(guest.body)
+      await expect(visitor.locator('.discussion img')).toHaveCount(0)
+      await expect(visitor.getByText('Thanks')).toBeVisible()
+      await visitor.close()
+      for (const enabled of [false, true]) {
+        expect(
+          (
+            await page.request.post('/api/v1/moderation', {
+              headers,
+              data: {
+                action: 'configure',
+                translation_id: records[1].id,
+                enabled,
+              },
+            })
+          ).ok()
+        ).toBeTruthy()
+        expect(await (await request.get(api)).json()).toHaveLength(
+          enabled ? 2 : 0
+        )
+      }
+      await page.getByRole('button', { name: '设置', exact: true }).click()
+    })
     expect(
       await (await request.get('/api/v1/search?locale=en&q=Replacement')).json()
     ).toEqual([])

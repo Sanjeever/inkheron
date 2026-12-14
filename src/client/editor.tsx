@@ -676,6 +676,26 @@ export default function Editor({ initial, local, lang, close }: Props) {
               <option value='private'>{t('私密', 'Private')}</option>
             </select>
           </label>
+          <label className='row'>
+            <input
+              type='checkbox'
+              disabled={busy}
+              checked={meta.comments_open !== 0}
+              onChange={e => {
+                const enabled = e.target.checked
+                act(async () => {
+                  await save()
+                  await api('moderation', 'POST', {
+                    action: 'configure',
+                    enabled,
+                    translation_id: data.id,
+                  })
+                  setMeta(await api<Entry>(path))
+                })
+              }}
+            />
+            {t('全站开启时允许评论', 'Allow comments when enabled site-wide')}
+          </label>
           {visibility === 'password' && (
             <label>
               {t('阅读密码', 'Reading password')}

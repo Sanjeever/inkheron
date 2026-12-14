@@ -13,6 +13,7 @@ import { locale } from './shared/content'
 import { prefix } from './shared/paths'
 import { unlock } from './server/reader'
 import { backup } from './server/backup'
+import { discussion, moderate } from './server/comments'
 import { manageGroups } from './server/groups'
 
 const xml = (value: string) =>
@@ -89,6 +90,8 @@ export default {
       if (path.startsWith('/api/v1/')) {
         checkOrigin(request)
         const parts = path.slice(8).split('/')
+        if (parts[0] === 'comments')
+          return await discussion(request, url, parts[1])
         if (parts[0] === 'unlock' && request.method === 'POST')
           return await unlock(request)
         if (parts[0] === 'search' && request.method === 'GET')
@@ -100,6 +103,7 @@ export default {
           )
         if (parts[0] === 'auth') return await auth(request, parts[1])
         if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
+        if (parts[0] === 'moderation') return await moderate(request, url)
         if (parts[0] === 'backup') return await backup(request, url, parts)
         if (parts[0] === 'groups') return await manageGroups(request, url)
         if (parts[0] === 'media')

@@ -25,7 +25,7 @@ const publicSite =
 export function readSite() {
   return env.DB.prepare(publicSite).first<SiteInfo>()
 }
-const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,t.visibility,t.trashed_at,
+const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,t.visibility,t.trashed_at,t.comments_open,
   d.title,d.slug,d.description,d.tags,d.version,d.updated_at,r.version as published_version,
   exists(select 1 from content_translations sibling where sibling.content_id=t.content_id and sibling.id<>t.id) as translated`
 const joins = `from content_translations t join contents c on t.content_id=c.id
@@ -432,6 +432,7 @@ export async function readPublic(path: string, origin: string) {
     db
       .prepare(`${listing},(select name from series where translation_id=t.id and t.visibility='public') as series_name,r.id as revision_id,r.created_at as modified_at,t.visibility,t.reader_salt,
         (select media_id from media_references where revision_id=r.id limit 1) as cover,
+        t.comments_open and t.visibility='public' and (select comments_enabled from site) as discussion,
         ${grantSql} as allowed ${published}
       where ${visible} and t.visibility in ('public','unlisted','password') and t.path=?`)
       .bind(readerDigest(getRequest()), now, now, path),
@@ -451,6 +452,7 @@ export async function readPublic(path: string, origin: string) {
         modified_at: number
         reader_salt: string | null
         allowed: number
+        discussion: number
       })
     | undefined
   if (!site) return null
@@ -483,7 +485,11 @@ export async function readPublic(path: string, origin: string) {
   return {
     site,
     items: links.results as PublicItem[],
-    article: { ...article, html: await result.response.text() },
+    article: {
+      ...article,
+      turnstile: article.discussion ? env.TURNSTILE_SITE_KEY : undefined,
+      html: await result.response.text(),
+    },
   }
 }
 export async function articleLinks(lang: Locale) {

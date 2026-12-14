@@ -22,6 +22,7 @@ export const site = sqliteTable(
     recovery_digest: text(),
     layout: text().notNull().default('index'),
     post_pattern: text().notNull().default('/posts/{slug}'),
+    comments_enabled: integer().notNull().default(0),
   },
   t => [check('single_site', sql`${t.id}=1`)]
 )
@@ -75,6 +76,7 @@ export const translations = sqliteTable(
     reader_digest: text(),
     path: text(),
     trashed_at: integer(),
+    comments_open: integer().notNull().default(1),
   },
   t => [
     uniqueIndex('translation_language').on(t.content_id, t.locale),
@@ -122,6 +124,27 @@ export const drafts = sqliteTable('content_drafts', {
   markdown: text().notNull(),
   updated_at: integer().notNull(),
 })
+export const comments = sqliteTable(
+  'comments',
+  {
+    id: text().primaryKey(),
+    translation_id: text()
+      .notNull()
+      .references(() => translations.id, { onDelete: 'cascade' }),
+    parent_id: text(),
+    name: text().notNull(),
+    body: text().notNull(),
+    author: integer().notNull(),
+    state: text().notNull(),
+    created_at: integer().notNull(),
+    read_at: integer(),
+  },
+  t => [
+    index('thread').on(t.translation_id, t.state, t.created_at),
+    index('moderation').on(t.state, t.created_at),
+    index('inbox').on(t.author, t.read_at, t.created_at),
+  ]
+)
 export const revisions = sqliteTable(
   'content_revisions',
   {
