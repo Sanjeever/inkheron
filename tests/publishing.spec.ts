@@ -561,6 +561,121 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await (await request.get('/api/v1/search?locale=en&q=Replacement')).json()
     ).toEqual([])
   })
+  await test.step('export an encrypted ZIP and restore to an independent empty Worker', async () => {
+    const archivePassword = randomUUID()
+    const before = await (await page.request.get('/api/v1/backup')).json()
+    expect((await request.get('/api/v1/backup')).status()).toBe(401)
+    expect(
+      (
+        await page.request.post('/api/v1/backup/' + randomUUID() + '/commit', {
+          headers,
+          data: {},
+        })
+      ).status()
+    ).toBe(409)
+    await page.getByRole('button', { name: '导出备份' }).click()
+    await page.getByLabel('备份密码', { exact: true }).fill(archivePassword)
+    await page.getByLabel('确认备份密码').fill(archivePassword)
+    const download = page.waitForEvent('download', { timeout: 30000 })
+    await page.getByRole('button', { name: '导出备份' }).click()
+    const zip = await download
+    const buffer = readFileSync(await zip.path())
+    expect(buffer.includes(Buffer.from('Hidden passage'))).toBe(false)
+    const target = 'http://127.0.0.1:8798'
+    const destination = await browser.newPage({ locale: 'en-US' })
+    destination.on('pageerror', error => console.error(error.message))
+    destination.on('response', res => {
+      if (res.status() >= 400 && res.url().includes('/api/v1/backup'))
+        console.error(res.status(), res.url().split('?')[0])
+    })
+    await destination.goto(target + '/admin')
+    const newPassword = randomUUID()
+    await destination.getByLabel('Setup key').fill(process.env.TEST_SETUP_KEY!)
+    await destination.getByLabel('Site name').fill('Destination')
+    await destination.getByLabel('Author').fill('Other')
+    await destination.getByLabel('Username').fill('restorer')
+    await destination.getByLabel('Password', { exact: true }).fill(newPassword)
+    await destination.getByLabel('Confirm password').fill(newPassword)
+    await destination.getByRole('button', { name: 'Create blog' }).click()
+    await expect(
+      destination.getByRole('button', { name: 'New', exact: true })
+    ).toBeVisible()
+    const staged = before.media[0]
+    const query = new URLSearchParams({
+      id: staged.id,
+      name: staged.name,
+      owner: staged.owner,
+      created_at: String(staged.created_at),
+    })
+    const temporary = await destination.request.put(
+      target + '/api/v1/backup/' + randomUUID() + '/media?' + query,
+      {
+        headers: { Origin: target, 'Content-Type': staged.mime },
+        data: await (await page.request.get(image)).body(),
+      }
+    )
+    expect(temporary.status()).toBe(200)
+    await destination
+      .getByRole('button', { name: 'Settings', exact: true })
+      .click()
+    await destination
+      .getByRole('button', { name: 'Clear incomplete restores' })
+      .click()
+    await destination.getByRole('button', { name: 'Confirm cleanup' }).click()
+    await expect(destination.getByText('Confirm cleanup')).toHaveCount(0)
+    expect(
+      await (
+        await destination.request.get(target + '/api/v1/backup/pending')
+      ).json()
+    ).toEqual([])
+    await destination.getByRole('button', { name: 'Restore backup' }).click()
+    await destination.screenshot({
+      path: testInfo.outputPath('restore.png'),
+      fullPage: true,
+    })
+    await destination.getByLabel('Backup file').setInputFiles({
+      name: zip.suggestedFilename(),
+      mimeType: 'application/zip',
+      buffer,
+    })
+    await destination.getByLabel('Backup password').fill(randomUUID())
+    await destination.getByRole('button', { name: 'Restore backup' }).click()
+    await expect(destination.getByRole('alert')).toContainText('Cannot read')
+    await destination.getByLabel('Backup password').fill(archivePassword)
+    await destination.getByRole('button', { name: 'Restore backup' }).click()
+    await expect(
+      destination.getByText('Restored', { exact: true })
+    ).toBeVisible({ timeout: 30000 })
+    await expect(
+      destination.getByText('restorer', { exact: true })
+    ).toBeVisible()
+    const after = await (
+      await destination.request.get(target + '/api/v1/backup')
+    ).json()
+    expect(after).toEqual(before)
+    await expect(destination.getByLabel('Site name')).toHaveValue('Journal')
+    const draftCopy = await (
+      await destination.request.get(target + '/api/v1/posts/' + entry.id)
+    ).json()
+    expect(draftCopy.markdown).toBe('Unpublished changes')
+    expect(
+      (
+        await (
+          await destination.request.get(
+            target + '/api/v1/search?locale=en&q=Initial'
+          )
+        ).json()
+      ).length
+    ).toBe(15)
+    const visitor = await browser.newPage({ locale: 'en-US' })
+    await visitor.goto(target + '/posts/locked')
+    await visitor.getByLabel('Reading password').fill(updatedKey)
+    await visitor.getByRole('button', { name: 'Read article' }).click()
+    await expect(visitor.locator('article')).toContainText('Hidden passage')
+    expect((await visitor.request.get(target + image)).status()).toBe(200)
+    await visitor.close()
+    await destination.close()
+  })
   await test.step('revoke another session, change and recover a password', async () => {
     const other = await browser.newPage({ locale: 'en-US' })
     await other.goto(origin + '/admin')

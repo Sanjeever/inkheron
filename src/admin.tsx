@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { entries, get } from 'idb-keyval'
 import { Account } from './client/account'
+import { BackupPanel } from './client/backup-panel'
 import { useTranslation } from 'react-i18next'
 import { adminI18n } from './client/i18n'
 import {
@@ -195,6 +196,7 @@ export function Admin() {
         {tab === 'settings' ? (
           <>
             <form
+              key={JSON.stringify(site)}
               className='stack'
               onSubmit={event => {
                 event.preventDefault()
@@ -241,6 +243,11 @@ export function Admin() {
               <button className='primary'>{t('保存', 'Save')}</button>
             </form>
             <Account lang={lang} signedOut={() => run(refresh)} />
+            <BackupPanel
+              lang={lang}
+              empty={!items.length && !locals.length}
+              refresh={refresh}
+            />
           </>
         ) : (
           <>

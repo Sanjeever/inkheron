@@ -25,6 +25,15 @@ export async function api<T = void>(
 export function explain(lang: Locale, error: unknown) {
   const t = words(lang)
   const messages: Record<string, string> = {
+    archive: t(
+      '无法读取备份，请检查文件和备份密码。',
+      'Cannot read the backup. Check the file and password.'
+    ),
+    nonempty: t('只能恢复到空站点。', 'Restore requires an empty site.'),
+    changed: t(
+      '导出期间内容发生变化，请重新导出。',
+      'Content changed during export. Start a new export.'
+    ),
     key: t('初始化密钥不正确。', 'Incorrect setup key.'),
     config: t(
       '缺少认证密钥，请检查 Worker 配置。',

@@ -41,6 +41,16 @@ export const sessions = sqliteTable('sessions', {
 export const pendingDeletes = sqliteTable('pending_media_deletes', {
   id: text().primaryKey(),
 })
+export const restoreStage = sqliteTable(
+  'restore_stage',
+  {
+    batch: text().notNull(),
+    kind: text().notNull(),
+    id: text().notNull(),
+    payload: text().notNull(),
+  },
+  t => [uniqueIndex('restore_item').on(t.batch, t.kind, t.id)]
+)
 export const contents = sqliteTable(
   'contents',
   {
