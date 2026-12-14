@@ -70,7 +70,7 @@ export type Entry = Draft & {
   trashed_at: number | null
   published_version: number | null
 }
-export type EntrySummary = Omit<Entry, 'markdown'>
+export type EntrySummary = Omit<Entry, 'markdown'> & { translated: number }
 export function makeDraft(
   lang: Locale,
   kind: Draft['kind'] = 'post',

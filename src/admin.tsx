@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { entries, get } from 'idb-keyval'
 import { Account } from './client/account'
+import Library, { Pager } from './client/library'
 import { BackupPanel } from './client/backup-panel'
 import { useTranslation } from 'react-i18next'
 import { adminI18n } from './client/i18n'
@@ -14,6 +15,7 @@ import {
   Plus,
   Settings2,
   Trash2,
+  Images,
 } from 'lucide-react'
 import { api, explain } from './client/api'
 import { Login } from './client/login'
@@ -28,7 +30,7 @@ import {
 
 const Editor = lazy(() => import('./client/editor'))
 type Status = { site: SiteInfo | null; authenticated: boolean }
-type Tab = Draft['kind'] | 'trash' | 'settings'
+type Tab = Draft['kind'] | 'trash' | 'settings' | 'media'
 export function Admin() {
   const [lang, setLang] = useState<Locale>('en')
   const [status, setStatus] = useState<Status>()
@@ -36,6 +38,13 @@ export function Admin() {
   const [locals, setLocals] = useState<Draft[]>([])
   const [tab, setTab] = useState<Tab>('post')
   const [query, setQuery] = useState('')
+  const [filter, filterBy] = useState('all')
+  const [sort, order] = useState('updated')
+  const [offset, page] = useState(0)
+  const [selected, select] = useState<string[]>([])
+  const [revision, reload] = useState(0)
+  const [empty, isEmpty] = useState(false)
+  const kind = tab === 'post' || tab === 'note' || tab === 'page'
   const [active, setActive] = useState<{ initial: Draft; local?: Draft }>()
   const [error, setError] = useState('')
   const t = words(lang)
@@ -53,15 +62,11 @@ export function Admin() {
     const status = await api<Status>('auth/status')
     setStatus(status)
     if (status.authenticated) {
-      const posts = await api<EntrySummary[]>('posts')
-      setItems(posts)
-      const ids = new Set(posts.map(item => item.id))
+      reload(v => v + 1)
       const local = await entries<string, Draft>()
       setLocals(
         local
-          .filter(
-            ([key, item]) => key.startsWith('draft:') && !ids.has(item.id)
-          )
+          .filter(([key, item]) => key.startsWith('draft:') && !item.version)
           .map(([, item]) => item)
       )
     }
@@ -79,6 +84,42 @@ export function Admin() {
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
+  useEffect(() => {
+    if (!status?.authenticated) return
+    select([])
+    let current = true
+    if (tab === 'settings') {
+      run(async () => {
+        const rows = await api<EntrySummary[]>('posts')
+        if (current) isEmpty(!rows.length)
+      })
+      return () => {
+        current = false
+      }
+    }
+    if (!kind && tab !== 'trash') return
+    const timer = setTimeout(
+      () =>
+        run(async () => {
+          const rows = await api<EntrySummary[]>(
+            'posts?' +
+              new URLSearchParams({
+                kind: tab,
+                q: query,
+                filter,
+                sort,
+                offset: String(offset),
+              })
+          )
+          if (current) setItems(rows)
+        }),
+      query ? 180 : 0
+    )
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [revision, tab, filter, sort, query, offset, status?.authenticated])
   if (!status) return <main className='center'>{error || 'InkHeron'}</main>
   if (!status.site || !status.authenticated)
     return (
@@ -113,20 +154,27 @@ export function Admin() {
     ['post', label('post'), BookOpen],
     ['note', label('note'), MessageSquareText],
     ['page', label('page'), FileText],
+    ['media', t('媒体库', 'Media'), Images],
     ['trash', label('trash'), Trash2],
     ['settings', label('settings'), Settings2],
   ] as const
-  const visible = items.filter(
-    d =>
-      (tab === 'trash' ? d.trashed_at : !d.trashed_at && d.kind === tab) &&
-      [d.title, d.slug, d.tags]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.toLowerCase())
-  )
-  const counts = new Map<string, number>()
-  for (const d of items)
-    counts.set(d.content_id, (counts.get(d.content_id) ?? 0) + 1)
+  const visible = items.slice(0, 20)
+  const batch = (action: string) =>
+    run(async () => {
+      if (
+        action === 'purge' &&
+        !confirm(
+          t(
+            '永久删除选中内容及历史版本？',
+            'Permanently delete the selection and all its revisions?'
+          )
+        )
+      )
+        return
+      await api('posts/batch', 'POST', { ids: selected, action })
+      page(0)
+      await refresh()
+    })
   return (
     <div className='dashboard'>
       <aside>
@@ -138,6 +186,10 @@ export function Admin() {
               aria-current={tab === key ? 'page' : undefined}
               onClick={() => {
                 setTab(key)
+                page(0)
+                filterBy('all')
+                setItems([])
+                select([])
                 setQuery('')
                 setError('')
               }}
@@ -180,7 +232,7 @@ export function Admin() {
       <main>
         <div className='row between'>
           <h1>{nav.find(n => n[0] === tab)?.[1]}</h1>
-          {tab !== 'settings' && tab !== 'trash' && (
+          {kind && (
             <button
               className='primary'
               onClick={() =>
@@ -193,7 +245,9 @@ export function Admin() {
           )}
         </div>
         {error && <p role='alert'>{error}</p>}
-        {tab === 'settings' ? (
+        {tab === 'media' ? (
+          <Library lang={lang} />
+        ) : tab === 'settings' ? (
           <>
             <form
               key={JSON.stringify(site)}
@@ -245,21 +299,93 @@ export function Admin() {
             <Account lang={lang} signedOut={() => run(refresh)} />
             <BackupPanel
               lang={lang}
-              empty={!items.length && !locals.length}
+              empty={empty && !locals.length}
               refresh={refresh}
             />
           </>
         ) : (
           <>
-            <input
-              className='filter'
-              type='search'
-              placeholder={label('search')}
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-            />
+            <div className='row wrap filters'>
+              <input
+                maxLength={220}
+                type='search'
+                placeholder={label('search')}
+                value={query}
+                onChange={e => {
+                  page(0)
+                  setQuery(e.target.value)
+                }}
+              />
+              <select
+                aria-label={t('筛选', 'Filter')}
+                value={filter}
+                onChange={e => {
+                  page(0)
+                  filterBy(e.target.value)
+                }}
+              >
+                <option value='all'>{t('全部', 'All')}</option>
+                {(['draft', 'published', 'scheduled', 'edited'] as const).map(
+                  k => (
+                    <option key={k} value={k}>
+                      {label(k)}
+                    </option>
+                  )
+                )}
+                <option value='private'>{t('私密', 'Private')}</option>
+                <option value='password'>
+                  {t('密码保护', 'Password protected')}
+                </option>
+                <option value='public'>{t('公开', 'Public')}</option>
+                <option value='unlisted'>{t('不公开列出', 'Unlisted')}</option>
+                <option value='en'>English</option>
+                <option value='zh-CN'>简体中文</option>
+              </select>
+              <select
+                aria-label={t('排序', 'Sort')}
+                value={sort}
+                onChange={e => {
+                  page(0)
+                  order(e.target.value)
+                }}
+              >
+                <option value='updated'>{t('最近修改', 'Last edited')}</option>
+                <option value='title'>{t('标题', 'Title')}</option>
+                <option value='published'>
+                  {t('发布时间', 'Publication date')}
+                </option>
+              </select>
+            </div>
+            {!!selected.length && (
+              <div className='row wrap'>
+                <button onClick={() => select(visible.map(v => v.id))}>
+                  {t('全选本页', 'Select page')} · {selected.length}
+                </button>
+                <button onClick={() => select([])}>{t('取消', 'Clear')}</button>
+                {tab === 'trash' ? (
+                  <>
+                    <button onClick={() => batch('restore')}>
+                      {label('restore')}
+                    </button>
+                    <button onClick={() => batch('purge')}>
+                      {t('永久删除', 'Delete permanently')}
+                    </button>
+                  </>
+                ) : (
+                  <button onClick={() => batch('trash')}>
+                    {label('remove')}
+                  </button>
+                )}
+              </div>
+            )}
             {locals
-              .filter(d => d.kind === tab)
+              .filter(
+                d =>
+                  !offset &&
+                  d.kind === tab &&
+                  ['all', 'draft', d.locale].includes(filter) &&
+                  d.title.includes(query)
+              )
               .map(d => (
                 <div className='entry' key={d.id}>
                   <button
@@ -278,6 +404,20 @@ export function Admin() {
             )}
             {visible.map(d => (
               <div className='entry' key={d.id}>
+                <input
+                  type='checkbox'
+                  aria-label={
+                    t('选择 ', 'Select ') + (d.title || d.slug || d.id)
+                  }
+                  checked={selected.includes(d.id)}
+                  onChange={e =>
+                    select(
+                      e.target.checked
+                        ? [...selected, d.id]
+                        : selected.filter(id => id !== d.id)
+                    )
+                  }
+                />
                 <button
                   className='entryTitle'
                   disabled={!!d.trashed_at}
@@ -308,7 +448,7 @@ export function Admin() {
                   )}
                 </small>
                 <small>{new Date(d.updated_at).toLocaleDateString(lang)}</small>
-                {!d.trashed_at && counts.get(d.content_id) === 1 && (
+                {!d.trashed_at && !d.translated && (
                   <button
                     className='icon'
                     aria-label={label('translate')}
@@ -344,6 +484,12 @@ export function Admin() {
                 </button>
               </div>
             ))}
+            <Pager
+              lang={lang}
+              offset={offset}
+              set={page}
+              more={items.length > 20}
+            />
           </>
         )}
       </main>

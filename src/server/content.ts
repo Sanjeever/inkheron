@@ -26,7 +26,8 @@ export function readSite() {
   return env.DB.prepare(publicSite).first<SiteInfo>()
 }
 const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,t.visibility,t.trashed_at,
-  d.title,d.slug,d.description,d.tags,d.version,d.updated_at,r.version as published_version`
+  d.title,d.slug,d.description,d.tags,d.version,d.updated_at,r.version as published_version,
+  exists(select 1 from content_translations sibling where sibling.content_id=t.content_id and sibling.id<>t.id) as translated`
 const joins = `from content_translations t join contents c on t.content_id=c.id
   join content_drafts d on d.id=t.id left join content_revisions r on t.current_revision=r.id`
 async function readDraft(id: string) {
@@ -190,15 +191,126 @@ export async function manage(request: Request, parts: string[]) {
   }
   if (resource !== 'posts') throw new HttpError(404, 'missing')
   if (!id) {
-    if (method === 'GET')
+    if (method === 'GET') {
+      const params = new URL(request.url).searchParams
+      const q = z
+        .string()
+        .max(220)
+        .parse(params.get('q') ?? '')
+      const category = z
+        .enum(['post', 'note', 'page', 'trash'])
+        .nullable()
+        .parse(params.get('kind'))
+      const filter = z
+        .enum([
+          'all',
+          'draft',
+          'edited',
+          'published',
+          'scheduled',
+          'private',
+          'password',
+          'unlisted',
+          'public',
+          'en',
+          'zh-CN',
+        ])
+        .parse(params.get('filter') ?? 'all')
+      const where =
+        category === 'trash'
+          ? 't.trashed_at is not null'
+          : category
+            ? 't.trashed_at is null and c.kind=?'
+            : '1'
+      const condition =
+        filter === 'all'
+          ? '1'
+          : filter === 'draft'
+            ? 't.path is null'
+            : filter === 'edited'
+              ? 'r.version<>d.version'
+              : filter === 'published'
+                ? 't.published_at<=?'
+                : filter === 'scheduled'
+                  ? 't.published_at>?'
+                  : filter === 'en' || filter === 'zh-CN'
+                    ? 't.locale=?'
+                    : 't.visibility=? and t.path is not null'
+      const order =
+        params.get('sort') === 'title'
+          ? 'd.title collate nocase'
+          : params.get('sort') === 'published'
+            ? 't.published_at desc'
+            : 'd.updated_at desc'
+      const offset = z.coerce
+        .number()
+        .int()
+        .min(0)
+        .max(1000000)
+        .parse(params.get('offset'))
       return json(
         (
           await db
-            .prepare(metadata + ' ' + joins + ' order by d.updated_at desc')
+            .prepare(
+              metadata +
+                ' ' +
+                joins +
+                ` where ${where} and ${condition} and instr(lower(d.title||' '||d.tags||' '||d.slug),lower(?)) order by ${order},t.id limit 21 offset ?`
+            )
+            .bind(
+              ...(category && category !== 'trash' ? [category] : []),
+              ...(condition.includes('?')
+                ? [condition.startsWith('t.published_at') ? Date.now() : filter]
+                : []),
+              q,
+              offset
+            )
             .all<EntrySummary>()
         ).results
       )
+    }
     if (method === 'PUT') return save(await request.json())
+  }
+  if (id === 'batch' && method === 'POST') {
+    const { ids, action } = z
+      .object({
+        ids: z.array(z.uuid()).min(1).max(20),
+        action: z.enum(['trash', 'restore', 'purge']),
+      })
+      .parse(await request.json())
+    const target = 'select value from json_each(?)'
+    const keys = JSON.stringify(ids)
+    if (action !== 'purge') {
+      await db
+        .prepare(
+          `update content_translations set trashed_at=? where id in (${target})`
+        )
+        .bind(action === 'trash' ? Date.now() : null, keys)
+        .run()
+    } else {
+      const match = `in (select id from content_translations where trashed_at is not null and id in (${target}))`
+      await db.batch([
+        ...[
+          'path_history',
+          'reader_grants',
+          'content_revisions',
+          'content_drafts',
+        ].map(table =>
+          db
+            .prepare(
+              `delete from ${table} where ${table === 'content_drafts' ? 'id' : 'translation_id'} ${match}`
+            )
+            .bind(keys)
+        ),
+        db
+          .prepare(`delete from content_translations where id ${match}`)
+          .bind(keys),
+        db.prepare(
+          'delete from contents where not exists(select 1 from content_translations where content_id=contents.id)'
+        ),
+      ])
+    }
+    return json({})
   }
   z.uuid().parse(id)
   if (method === 'GET') {

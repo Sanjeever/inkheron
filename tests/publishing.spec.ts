@@ -457,6 +457,11 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await page.getByLabel('Close', { exact: true }).click()
   await page.getByLabel('Back', { exact: true }).click()
   await newPost.click()
+  await page.getByRole('button', { name: 'Media', exact: true }).click()
+  await page.getByRole('button', { name: 'sample.png' }).click()
+  await expect(page.locator('.panel')).toContainText('History')
+  await page.getByRole('button', { name: 'Use image' }).click()
+  await expect(body).toContainText(image)
   await page.context().setOffline(true)
   await page.waitForFunction(() => !navigator.onLine)
   await page.getByLabel('Title', { exact: true }).fill('Offline entry')
@@ -467,6 +472,31 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(page.locator('.editor header small')).toHaveText('Saved')
   await page.getByLabel('Back', { exact: true }).click()
   await expect(page.getByText('Offline entry')).toBeVisible()
+  await test.step('filter drafts and permanently delete only a trashed translation', async () => {
+    await page.getByLabel('Filter', { exact: true }).selectOption('draft')
+    const id = randomUUID()
+    await page.request.put('/api/v1/posts', {
+      headers,
+      data: {
+        ...draft,
+        id,
+        content_id: randomUUID(),
+        version: 0,
+        title: 'Discardable',
+      },
+    })
+    await page.getByRole('searchbox').fill('Discardable')
+    await page.getByLabel('Select Discardable').check()
+    await page.getByText('Move to trash', { exact: true }).click()
+    await page.getByRole('button', { name: 'Trash', exact: true }).click()
+    await page.getByLabel('Select Discardable').check()
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByText('Delete permanently').click()
+    await expect(page.getByText('Discardable')).toHaveCount(0)
+    expect((await page.request.get('/api/v1/posts/' + id)).status()).toBe(404)
+    await page.getByRole('button', { name: 'Posts', exact: true }).click()
+    await expect(page.getByText('Offline entry')).toBeVisible()
+  })
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.screenshot({
