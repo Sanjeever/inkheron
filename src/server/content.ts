@@ -405,6 +405,20 @@ export async function listPublic(
       .all<PublicItem>()
   ).results
 }
+// 按相反方向查找上一页之前的游标。相同时间发布的文章仍按 ID 排序。
+export async function previousCursor(
+  lang: Locale,
+  kind: 'post' | 'note',
+  before: string
+) {
+  const [time, id] = before.split('.')
+  const row = await env.DB.prepare(`select t.published_at,t.id ${published}
+    where ${discoverable} and c.kind=? and (t.published_at,t.id)>=(?,?)
+    order by t.published_at,t.id limit 1 offset 15`)
+    .bind(Date.now(), lang, kind, Number(time), id)
+    .first<{ published_at: number; id: string }>()
+  return row ? row.published_at + '.' + row.id : undefined
+}
 export async function sitemapPaths(part: number, base: Locale) {
   const source = `with live as (
     select id,current_revision,path,case when locale=?1 then '' else '/'||locale end as root

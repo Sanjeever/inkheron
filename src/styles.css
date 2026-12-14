@@ -1246,6 +1246,23 @@ time {
 .copyCode:hover {
   color: var(--accent);
 }
+.readerPages {
+  margin-top: 26px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.readerPages a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+.readerPages a[rel='next'] {
+  margin-left: auto;
+}
+.paper:has(.readerPages) footer {
+  margin-top: 32px;
+}
 .paper footer {
   margin-top: 86px;
   padding: 24px 0 52px;

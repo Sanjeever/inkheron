@@ -23,7 +23,7 @@ const loadSite = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data: { path: data, before } }) => {
     const origin = getRequestUrl().origin
-    const { readSite, readPublic, listPublic, articleLinks } =
+    const { readSite, readPublic, listPublic, articleLinks, previousCursor } =
       await import('../server/content')
     const group = /^\/(?:en\/|zh-CN\/)?(tags|series)(?:\/([a-f0-9]+))?$/.exec(
       data
@@ -130,9 +130,11 @@ const loadSite = createServerFn({ method: 'GET' })
       }
     }
     if (['/', '/archive', '/notes'].includes(path)) {
-      const [items, pages] = await Promise.all([
-        listPublic(lang, path === '/notes' ? 'note' : 'post', 16, before),
+      const kind = path === '/notes' ? 'note' : 'post'
+      const [items, pages, previous] = await Promise.all([
+        listPublic(lang, kind, 16, before),
         articleLinks(lang),
+        before ? previousCursor(lang, kind, before) : undefined,
       ])
       const last = items[14]
       return {
@@ -143,6 +145,7 @@ const loadSite = createServerFn({ method: 'GET' })
         items: [...pages, ...items.slice(0, 15)],
         article: null,
         next: items.length > 15 ? last.published_at + '.' + last.id : undefined,
+        previous,
         before,
       }
     }

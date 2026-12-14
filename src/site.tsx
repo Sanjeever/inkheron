@@ -1,6 +1,14 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ArticleTools } from './article-tools'
-import { ArrowRight, ArrowUp, Languages, Rss, Search, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Languages,
+  Rss,
+  Search,
+  X,
+} from 'lucide-react'
 import type { PublicItem, SiteInfo, Locale } from './shared/content'
 import { prefix, splitTags, groupKey, labels, sections } from './shared/paths'
 import type { Showcase } from './shared/showcase'
@@ -13,6 +21,7 @@ export type SiteData = {
   locked?: string
   next?: string
   before?: string
+  previous?: string
   site: SiteInfo
   lang: Locale
   path: string
@@ -133,6 +142,7 @@ function Paper({
   article,
   next,
   before,
+  previous,
   group,
   adjacent,
   showcase,
@@ -159,6 +169,8 @@ function Paper({
   const [reading, setReading] = useState(defaultReading)
   const notes = path === '/notes'
   const archive = path === '/archive'
+  const page = before?.startsWith('p') ? Number(before.slice(1)) : 0
+  const prev = page > 1 ? 'p' + (page - 1) : previous
   const current = (href: string) =>
     path === href
       ? 'page'
@@ -436,18 +448,23 @@ function Paper({
               </div>
             ))}
             {(next || before) && (
-              <div className='row between'>
+              <nav
+                className='readerPages row'
+                aria-label={t('分页', 'Pagination')}
+              >
                 {before && (
-                  <a className='secondary' href={base + path}>
-                    {t('回到第一页', 'First page')}
+                  <a rel='prev' href={prev ? '?before=' + prev : base + path}>
+                    <ArrowLeft size={14} />
+                    {t('上一页', 'Previous page')}
                   </a>
                 )}
                 {next && (
-                  <a className='secondary' href={'?before=' + next}>
+                  <a rel='next' href={'?before=' + next}>
                     {t('下一页', 'Next page')}
+                    <ArrowRight size={14} />
                   </a>
                 )}
-              </div>
+              </nav>
             )}
           </>
         )}
