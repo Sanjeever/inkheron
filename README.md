@@ -22,11 +22,11 @@ Open `/admin` at the local URL. Enter `INKHERON_SETUP_KEY` from the generated
 exists. Keep this file private. Running `init:local` again refuses to overwrite
 it. Losing `OPAQUE_SERVER_SETUP` invalidates the password record.
 
-In **Settings → Account security**, generate a one-time recovery code and
+In **Settings → Account**, generate a one-time recovery code and
 store it offline. To reset a forgotten password, choose **Use recovery code**
 at sign-in and enter your username and code. Changing or resetting the
 password signs out all existing sessions. Generate a new code afterwards.
-**Settings → Unused images** checks saved drafts and historical revisions.
+**Settings → Cleanup** checks saved drafts and historical revisions.
 Check offline edits on other devices before permanently deleting an image.
 
 Use **New** to write a post, then **Publish**. Editing the draft leaves the
@@ -47,11 +47,13 @@ Use a `mermaid` fence for diagrams.
 
 Comments and analytics start disabled. Enable them in **Comments** and
 **Analytics**. Use **Notifications** to review guest submissions.
-**Import** previews Markdown and ZIP files and saves drafts by default.
+Drop images into **Media** or select **Upload images**. **Import** accepts
+Markdown, linked images and ZIP files by drop or file picker. Review the
+preview before importing. New entries start as drafts by default.
 **Extensions** manages projects, albums and profiles in each language.
 Create scoped credentials under **Settings → API tokens**. See [API v1](docs/api.md).
 
-**Settings → Site backup** exports an encrypted version 2 ZIP with saved content,
+**Settings → Backup** exports an encrypted version 2 ZIP with saved content,
 revisions, redirects, settings, images, comments, extensions and traffic samples.
 Restore accepts versions 1 and 2. Keep the backup password separately.
 Initialize an empty destination, sign in and select **Restore backup** there.

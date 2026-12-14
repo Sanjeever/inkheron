@@ -33,11 +33,17 @@
 
 ### Changed
 
+- Admin lists adapt to the viewport. Settings now has separate sections for the site, account, API tokens, image cleanup and backups.
+- Upload images and preview imports with a file picker or drag and drop. Failed uploads identify the affected files.
+
 - Public lists use cursor pagination. Search returns up to 20 matching excerpts.
 - Readers load a smaller script bundle. Published HTML and images use an
   internal cache after visibility checks.
 
 ### Fixed
+
+- Refreshing an admin section or saved draft keeps it open. Browser history now follows admin navigation.
+- Keep the sidebar within the viewport and align extension controls and API permissions with their labels.
 
 - Saving immediately after opening the editor now works while offline.
 

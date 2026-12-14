@@ -20,6 +20,14 @@ There is no separate service or content management CLI.
   [Token API v1](api.md) lists bearer endpoints. Configure API_LIMIT for
   per-client and per-token throttling. Dashboard operations require a session.
 
+## Admin navigation
+
+TanStack Router validates the `tab`, `section` and `edit` search parameters on
+`/admin`. For example, `/admin?tab=settings&section=tokens` opens API tokens
+after sign-in. Draft links use the translation ID. Browser Back attempts to
+save pending editor changes before leaving. Lists adjust page size to the
+viewport and use the existing offset queries.
+
 ## Publication
 
 A content ID groups translations. Each language has a separate draft, URL,
@@ -54,8 +62,8 @@ the current revision, date, visibility and language again.
 
 Uploads accept PNG, JPEG, GIF, WebP and AVIF up to 10 MiB. The server compares
 the detected format and dimensions with the declared type and checks the byte
-count. This checks image headers without decoding all pixels. Settings lists
-up to 25 unused files at a time. Deletion checks drafts and retained revisions
+count. This checks image headers without decoding all pixels. Each scan in
+**Settings → Cleanup** fetches up to 25 files. Deletion checks drafts and retained revisions
 again in D1. If R2 deletion fails, scan again to retry the pending deletion.
 Local-only drafts on other devices cannot be checked.
 
