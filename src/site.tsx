@@ -1,4 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import Comments from './client/comments'
+import type { CommentRow } from './shared/comments'
 import { ArticleTools } from './article-tools'
 import {
   ArrowLeft,
@@ -16,7 +18,6 @@ import { Theme, words, Logo } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
 import 'katex/dist/katex.min.css'
 import { deriveReaderKey } from './shared/reader-key'
-const Comments = lazy(() => import('./client/comments'))
 export type SiteData = {
   locked?: string
   next?: string
@@ -37,7 +38,7 @@ export type SiteData = {
     | (PublicItem & {
         html: string
         series_name?: string | null
-        discussion?: number
+        comments?: CommentRow[]
         turnstile?: string
       })
     | null
@@ -164,7 +165,6 @@ function Paper({
     [article?.html]
   )
   const [zoom, show] = useState('')
-  const [discuss, toggle] = useState(false)
   const [top, back] = useState(false)
   const [reading, setReading] = useState(defaultReading)
   const notes = path === '/notes'
@@ -327,25 +327,6 @@ function Paper({
               dangerouslySetInnerHTML={markup}
             />
             <ResumeReading key={article.id} id={article.id} lang={lang} />
-            {!!article.discussion && (
-              <div className='discussion'>
-                <button
-                  aria-expanded={discuss}
-                  onClick={() => toggle(!discuss)}
-                >
-                  {t('评论', 'Comments')}
-                </button>
-                {discuss && (
-                  <Suspense fallback='…'>
-                    <Comments
-                      id={article.id}
-                      lang={lang}
-                      siteKey={article.turnstile}
-                    />
-                  </Suspense>
-                )}
-              </div>
-            )}
             {article.series_name && (
               <nav className='row between seriesNav'>
                 <a href={base + '/series/' + groupKey(article.series_name)}>
@@ -361,6 +342,15 @@ function Paper({
                     )
                 )}
               </nav>
+            )}
+            {article.comments && (
+              <Comments
+                key={article.id}
+                id={article.id}
+                lang={lang}
+                siteKey={article.turnstile}
+                initial={article.comments}
+              />
             )}
           </>
         ) : (

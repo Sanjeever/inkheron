@@ -3,7 +3,20 @@ import { z } from 'zod'
 import { HttpError, json } from './auth'
 import { command, guest, moderation } from '../shared/comments'
 
-const open = `select t.id from content_translations t join content_revisions r on r.id=t.current_revision where t.id=? and t.trashed_at is null and t.visibility='public' and t.published_at<=? and t.comments_open=1 and (select comments_enabled from site)=1`
+const open = (by: 'id' | 'path') =>
+  `select t.id from content_translations t join content_revisions r on r.id=t.current_revision where t.${by}=? and t.trashed_at is null and t.visibility='public' and t.published_at<=? and t.comments_open=1 and (select comments_enabled from site)=1`
+
+export function approvedComments(
+  by: 'id' | 'path',
+  value: string,
+  now: number,
+  start = 0
+) {
+  return env.DB.prepare(`select c.id,c.name,c.body,c.author,c.created_at,p.name as parent_name,c.parent_id
+    from comments c left join comments p on p.id=c.parent_id and p.translation_id=c.translation_id and p.state='approved'
+    where c.translation_id in (${open(by)}) and c.state='approved'
+    order by c.created_at desc,c.id limit 21 offset ?`).bind(value, now, start)
+}
 const offset = (url: URL) =>
   z.coerce
     .number()
@@ -16,14 +29,7 @@ export async function discussion(req: Request, url: URL, id: string) {
   const db = env.DB
   if (req.method === 'GET') {
     return json(
-      (
-        await db
-          .prepare(
-            `select c.id,c.name,c.body,c.author,c.created_at,p.name as parent_name,c.parent_id from comments c left join comments p on p.id=c.parent_id and p.translation_id=c.translation_id and p.state='approved' where c.translation_id in (${open}) and c.state='approved' order by c.created_at desc,c.id limit 21 offset ?`
-          )
-          .bind(id, Date.now(), offset(url))
-          .all()
-      ).results
+      (await approvedComments('id', id, Date.now(), offset(url)).all()).results
     )
   }
   if (req.method !== 'POST') throw new HttpError(405, 'method')
@@ -68,7 +74,7 @@ export async function discussion(req: Request, url: URL, id: string) {
   const now = Date.now()
   const added = await db
     .prepare(`insert into comments(id,translation_id,parent_id,name,body,author,state,created_at)
- select ?,x.id,?,?,?,0,'pending',? from (${open}) x
+ select ?,x.id,?,?,?,0,'pending',? from (${open('id')}) x
  where (? is null or exists(select 1 from comments where id=? and translation_id=x.id and state='approved'))
  and not exists(select 1 from comments where translation_id=x.id and body=? and created_at>?)`)
     .bind(

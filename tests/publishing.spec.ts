@@ -807,7 +807,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await expect(page.getByLabel('开启全站评论')).toBeChecked()
       const visitor = await browser.newPage()
       await visitor.goto(origin + '/posts/page-1')
-      await visitor.getByRole('button', { name: 'Comments' }).click()
+      await visitor.getByRole('button', { name: 'Write a comment' }).click()
       await visitor.getByLabel('Name', { exact: true }).fill(guest.name)
       await visitor.getByLabel('Comment', { exact: true }).fill(guest.body)
       await visitor.getByText('Submit comment').click()
@@ -827,7 +827,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await page.getByText('发布回复').click()
       await expect(page.getByLabel('作者回复')).toHaveCount(0)
       await visitor.reload()
-      await visitor.getByRole('button', { name: 'Comments' }).click()
+      await expect(visitor.getByLabel('Name', { exact: true })).toBeHidden()
       await expect(visitor.locator('.discussion')).toContainText(guest.body)
       await expect(visitor.locator('.discussion img')).toHaveCount(0)
       await expect(visitor.getByText('Thanks')).toBeVisible()
@@ -866,6 +866,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
         expect(await (await request.get(api)).json()).toHaveLength(
           enabled ? 2 : 0
         )
+        expect(
+          (await (await request.get('/posts/page-1')).text()).includes('Thanks')
+        ).toBe(enabled)
       }
       await section(page, '设置')
     })

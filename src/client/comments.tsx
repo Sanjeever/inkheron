@@ -8,14 +8,17 @@ export default function Comments({
   lang,
   id,
   siteKey,
+  initial,
 }: {
   lang: Locale
   id: string
   siteKey?: string
+  initial: CommentRow[]
 }) {
   const t = words(lang)
-  const [rows, list] = useState<CommentRow[]>([])
-  const [offset, page] = useState(0)
+  const [rows, list] = useState(initial)
+  const [offset, setOffset] = useState(0)
+  const [writing, write] = useState(false)
   const [parent, reply] = useState<CommentRow>()
   const [error, fail] = useState('')
   const [pending, sent] = useState(false)
@@ -27,7 +30,7 @@ export default function Comments({
   )
   const path = 'comments/' + id
   useEffect(() => {
-    if (!siteKey) return
+    if (!writing || !siteKey) return
     const script = document.createElement('script')
     script.src =
       'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
@@ -56,24 +59,53 @@ export default function Comments({
     script.onerror = () => fail(explain(lang, new Error('challenge')))
     document.head.appendChild(script)
     return () => {
+      script.onload = null
       turnstile.current?.remove()
+      turnstile.current = null
       script.remove()
     }
-  }, [siteKey, lang])
-  useEffect(() => {
-    let active = true
-    api<CommentRow[]>(path + '?offset=' + offset)
-      .then(rows => {
-        if (active) list(rows)
-      })
-      .catch(e => fail(explain(lang, e)))
-    return () => {
-      active = false
+  }, [siteKey, lang, writing])
+  async function page(next: number) {
+    set(true)
+    fail('')
+    try {
+      list(await api<CommentRow[]>(path + '?offset=' + next))
+      setOffset(next)
+      document.getElementById('comments')?.scrollIntoView()
+    } catch (e) {
+      fail(explain(lang, e))
+    } finally {
+      set(false)
     }
-  }, [path, offset, lang])
+  }
+  function compose(comment?: CommentRow) {
+    reply(comment)
+    sent(false)
+    write(true)
+    requestAnimationFrame(() => field.current?.focus())
+  }
   return (
-    <section className='stack'>
+    <section
+      className='discussion'
+      id='comments'
+      aria-labelledby='discussion-heading'
+    >
+      <div className='row between'>
+        <h2 id='discussion-heading'>{t('评论', 'Comments')}</h2>
+        <button
+          disabled={busy}
+          aria-expanded={writing}
+          onClick={() => (writing ? write(false) : compose())}
+        >
+          {writing ? t('收起', 'Collapse') : t('写评论', 'Write a comment')}
+        </button>
+      </div>
+      {error && <p role='alert'>{error}</p>}
+      {pending && (
+        <small role='status'>{t('等待审核', 'Awaiting moderation')}</small>
+      )}
       <form
+        hidden={!writing}
         className='stack'
         onSubmit={async e => {
           e.preventDefault()
@@ -92,6 +124,7 @@ export default function Comments({
             form.reset()
             sent(true)
             reply(undefined)
+            write(false)
           } catch (e) {
             fail(explain(lang, e))
           } finally {
@@ -114,38 +147,39 @@ export default function Comments({
           <textarea required ref={field} name='body' maxLength={2000} />
         </label>
         {siteKey && <div ref={widget} />}
-        {error && <p role='alert'>{error}</p>}
-        {pending && (
-          <small role='status'>{t('等待审核', 'Awaiting moderation')}</small>
-        )}
         <button className='primary' disabled={busy}>
           {t('提交评论', 'Submit comment')}
         </button>
       </form>
       {rows.slice(0, 20).map(c => (
         <div key={c.id} className='lineItem'>
-          <strong>{c.name}</strong> {c.author === 1 && t('作者', 'Author')}{' '}
-          {c.parent_name && '↪ ' + c.parent_name}{' '}
-          <time>{new Date(c.created_at).toLocaleDateString(lang)}</time>
+          <div className='row wrap'>
+            <strong>{c.name}</strong>{' '}
+            {c.author === 1 && <small>{t('作者', 'Author')}</small>}
+            {c.parent_name && (
+              <small>
+                {t('回复 ', 'Replying to ')}
+                {c.parent_name}
+              </small>
+            )}
+            <time dateTime={new Date(c.created_at).toISOString()}>
+              {new Date(c.created_at).toLocaleDateString(lang, {
+                timeZone: 'UTC',
+              })}
+            </time>
+          </div>
           <p>{c.body}</p>
-          <button
-            onClick={() => {
-              reply(c)
-              field.current?.focus()
-            }}
-          >
-            {t('回复', 'Reply')}
-          </button>
+          <button onClick={() => compose(c)}>{t('回复', 'Reply')}</button>
         </div>
       ))}
       <div className='row between'>
         {offset > 0 && (
-          <button onClick={() => page(offset - 20)}>
+          <button disabled={busy} onClick={() => page(offset - 20)}>
             {t('上一页', 'Previous')}
           </button>
         )}
         {rows.length > 20 && (
-          <button onClick={() => page(offset + 20)}>
+          <button disabled={busy} onClick={() => page(offset + 20)}>
             {t('下一页', 'Next')}
           </button>
         )}

@@ -738,6 +738,35 @@ label.row:has(> input:disabled) {
 .discussion form {
   max-width: 540px;
 }
+.paper .discussion {
+  border-top: 1px solid var(--line);
+  margin-top: 44px;
+  padding-top: 24px;
+}
+.paper .discussion h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+.paper .discussion form {
+  margin-block: 16px;
+  max-width: none;
+}
+.paper .discussion form[hidden] {
+  display: none;
+}
+.paper .discussion form button {
+  align-self: flex-start;
+}
+.paper .discussion time {
+  margin-left: auto;
+}
+.paper .discussion .lineItem button {
+  color: var(--muted);
+  font-size: 13px;
+}
+.paper .discussion button:not(.primary):hover {
+  color: var(--accent);
+}
 .seriesNav {
   margin: 30px 0;
   flex-wrap: wrap;

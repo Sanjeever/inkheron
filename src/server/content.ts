@@ -17,6 +17,8 @@ import { render, excerptText } from '../shared/markdown'
 import { HttpError, json } from './auth'
 import { site } from './schema'
 import { cachedObject } from './cache'
+import { approvedComments } from './comments'
+import type { CommentRow } from '../shared/comments'
 import { sample } from './traffic'
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { grantSql, passwordDigest, readerDigest } from './reader'
@@ -477,7 +479,7 @@ export async function readPublic(path: string, origin: string) {
   const db = env.DB
   const now = Date.now()
   // 站点、可见性和导航共用一次 D1 请求，读取同一发布快照。
-  const [settings, current, links] = await db.batch([
+  const [settings, current, links, comments] = await db.batch([
     db.prepare(publicSite),
     db
       .prepare(`${listing},(select name from series where translation_id=t.id and t.visibility='public') as series_name,r.id as revision_id,r.created_at as modified_at,t.visibility,t.reader_salt,
@@ -494,6 +496,7 @@ export async function readPublic(path: string, origin: string) {
       and (t.id in (select id from pages) or t.content_id=(select content_id from target))
       order by t.id`)
       .bind(path, now, now),
+    approvedComments('path', path, now),
   ])
   const site = settings.results[0] as SiteInfo | undefined
   const meta = current.results[0] as
@@ -548,6 +551,9 @@ export async function readPublic(path: string, origin: string) {
     article: {
       ...article,
       turnstile: article.discussion ? env.TURNSTILE_SITE_KEY : undefined,
+      comments: article.discussion
+        ? (comments.results as CommentRow[])
+        : undefined,
       html: await result.response.text(),
     },
   }
