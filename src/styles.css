@@ -4,20 +4,24 @@
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#fff, #101113);
-  --fg: light-dark(#191c21, #f1f2f4);
-  --muted: light-dark(#606975, #a5adb9);
-  --line: light-dark(#e6e8eb, #2c3036);
-  --control: light-dark(#d6d9df, #40454d);
-  --surface: light-dark(#f7f8fa, #1a1c20);
+  --bg: light-dark(#fff, #111315);
+  --fg: light-dark(#181b1f, #edeff2);
+  --muted: light-dark(#606870, #a8b0ba);
+  --line: light-dark(#e6e8eb, #2c3035);
+  --control: light-dark(#cdd2d8, #484e56);
+  --surface: light-dark(#f7f8f9, #1a1d21);
+  --raised: light-dark(#fff, #30353b);
   --hover: color-mix(in srgb, var(--fg) 6%, transparent);
-  --accent: light-dark(#245d94, #90c4fa);
-  --selected: color-mix(in srgb, var(--accent) 11%, var(--bg));
+  --accent: light-dark(#205989, #96c9f5);
+  --selected: light-dark(#eaf2fa, #1c3042);
+  --focus: color-mix(in srgb, var(--accent) 18%, transparent);
   --alert: light-dark(#b7252c, #ff9898);
   --success: light-dark(#11733f, #78e4a7);
   --warning: light-dark(#a7620d, #efb55f);
-  --shadow: 0 1px 3px #0001, 0 10px 32px light-dark(#151e3014, #0005);
-  --quick: 140ms ease-out;
+  --radius: 6px;
+  --control-shadow: 0 1px 2px light-dark(#151e300a, #0003);
+  --shadow: 0 2px 6px #0000000a, 0 12px 32px light-dark(#151e3014, #0006);
+  --quick: 140ms cubic-bezier(0.2, 0, 0, 1);
   --mono: 'Geist Mono Variable', monospace;
   --serif:
     Charter, 'Bitstream Charter', Georgia, 'Songti SC', 'Noto Serif CJK SC',
@@ -85,7 +89,7 @@ a:hover {
 .icon {
   min-width: 32px;
   min-height: 32px;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 .icon:where(:not(:disabled)):hover {
   background: var(--hover);
@@ -100,7 +104,7 @@ a:hover {
 .secondary {
   padding: 7px 14px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--radius);
   font-weight: 500;
   line-height: 20px;
 }
@@ -115,10 +119,10 @@ a:hover {
 .secondary {
   border-color: var(--control);
   background: var(--bg);
-  box-shadow: 0 1px 2px #00000008;
+  box-shadow: var(--control-shadow);
 }
-.secondary:enabled:hover {
-  border-color: var(--muted);
+.secondary:where(:not(:disabled)):hover {
+  border-color: color-mix(in srgb, var(--muted) 45%, var(--control));
   background: var(--surface);
   color: var(--fg);
 }
@@ -169,9 +173,9 @@ textarea {
   font-weight: 400;
   background: var(--bg);
   border: 1px solid var(--control);
-  border-radius: 7px;
+  border-radius: var(--radius);
   padding: 8px 11px;
-  box-shadow: 0 1px 2px #00000008;
+  box-shadow: var(--control-shadow);
 }
 :where(input:not([type='checkbox'], .title), select, textarea):enabled:hover {
   border-color: color-mix(in srgb, var(--muted) 45%, var(--control));
@@ -179,7 +183,7 @@ textarea {
 :where(input:not([type='checkbox'], .title), select, textarea):enabled:focus {
   border-color: var(--accent);
   outline: 2px solid transparent;
-  box-shadow: 0 0 0 3px var(--selected);
+  box-shadow: 0 0 0 3px var(--focus);
 }
 textarea {
   min-height: 96px;
@@ -622,7 +626,7 @@ input[type='checkbox'] {
   flex: none;
   margin: 0;
   cursor: pointer;
-  accent-color: var(--fg);
+  accent-color: var(--accent);
 }
 label.row:has(> input[type='checkbox']) {
   gap: 8px;
@@ -656,11 +660,11 @@ label.row:has(> input:disabled) {
   border-radius: 9px;
   background: var(--surface);
   transition:
-    background-color 150ms,
-    border-color 150ms;
+    background-color var(--quick),
+    border-color var(--quick);
 }
 .filePicker[data-dragging='true'] {
-  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  background: var(--selected);
   border-color: var(--accent);
 }
 .filePicker .primary {
@@ -869,9 +873,6 @@ label.row:has(> input:disabled) {
 .postEntry {
   padding-inline: 10px 4px;
 }
-.postEntry input {
-  accent-color: var(--accent);
-}
 .entry:focus-within,
 .entry:hover {
   background: var(--surface);
@@ -1034,7 +1035,7 @@ label.row:has(> input:disabled) {
   padding-inline: 8px;
   color: var(--muted);
 }
-.entry .danger:is(:hover, :focus-visible) {
+.danger:enabled:is(:hover, :focus-visible) {
   color: var(--alert);
   background: color-mix(in srgb, var(--alert) 10%, transparent);
 }
@@ -1073,15 +1074,15 @@ label.row:has(> input:disabled) {
 @media (prefers-reduced-motion: no-preference) {
   .dashboard main,
   .settingsBody,
+  dialog[open]::backdrop {
+    animation: fadeIn var(--quick);
+  }
   .dashboard details[open] > :not(summary),
   .editor .outline,
   .mediaDetail,
   .readingOptions,
   dialog[open] {
-    animation: appear 180ms ease-out;
-  }
-  dialog[open]::backdrop {
-    animation: fadeIn var(--quick);
+    animation: appear var(--quick);
   }
   .editor .panel {
     animation: revealPanel 200ms cubic-bezier(0.2, 0.75, 0.2, 1);
@@ -1121,17 +1122,23 @@ label.row:has(> input:disabled) {
   border-bottom: 1px solid var(--line);
   z-index: 5;
 }
-.editModes {
-  display: flex;
+.editModes,
+.readingChoice [role='group'] {
   padding: 2px;
   border-radius: 8px;
   background: var(--surface);
   color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
-.editModes .icon[aria-pressed='true'] {
-  background: var(--bg);
+.editModes {
+  display: flex;
+}
+.editModes .icon[aria-pressed='true'],
+.readingChoice button[aria-pressed='true'] {
+  background: var(--raised);
   color: var(--fg);
-  box-shadow: 0 1px 4px #0002;
+  box-shadow: 0 0 0 1px var(--line), 0 1px 3px #0002;
+  font-weight: 550;
 }
 @media (min-width: 761px) {
   .editor:has(> .panel) {
@@ -1689,20 +1696,15 @@ html:has(.reader) {
 .readingChoice [role='group'] {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 3px;
-  background: var(--surface);
-  border-radius: 7px;
   width: 73%;
 }
 .readingChoice button {
-  min-height: 30px;
+  min-height: 32px;
   font-size: 12px;
-  border-radius: 5px;
+  border-radius: var(--radius);
 }
-.readingChoice [aria-pressed='true'] {
-  background: var(--bg);
-  box-shadow: 0 1px 4px #0002;
-  font-weight: 560;
+.readingChoice button:enabled:hover {
+  color: var(--fg);
 }
 .paper[data-width='narrow'] {
   max-width: 652px;
@@ -2376,7 +2378,7 @@ html:has(dialog:modal) {
   }
   @media (prefers-reduced-motion: no-preference) {
     .dashboard nav {
-      animation: appear 150ms ease-out;
+      animation: appear var(--quick);
     }
   }
   .entry:not(.postEntry) {
