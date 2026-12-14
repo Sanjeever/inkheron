@@ -79,11 +79,21 @@ include absolute language alternates.
 
 ## Backup and restore
 
-The browser creates a password-encrypted `inkheron-1` ZIP. Entries contain a
+The browser creates a password-encrypted `inkheron-2` ZIP. Entries contain a
 manifest, drafts, revision sources and original media. The manifest includes
 reading password digests and salts. File names expose opaque IDs. Keep the
 archive private. The administrator, session records, reader grants, recovery
 code and Worker secrets stay outside the archive.
+
+Version 2 adds series order, per-translation discussion settings, import keys
+and dates. The manifest records feature flags and counts. Encrypted pages of
+20 records hold comments including read state, daily aggregates and showcase
+entries. Tags and media references are rebuilt from revisions. API tokens
+and their digests are excluded. Restore accepts version 1 with empty extra
+tables, extensions and analytics off and site comments disabled. Older builds
+cannot read version 2. Quiesce edits, moderation and analytics during export.
+The final transaction checks counts, parent links and the empty destination,
+including independent uploads and extension records.
 
 Use a newly initialized destination with its own D1 database and R2 bucket.
 The Worker checks each record, validates images, regenerates HTML from
@@ -94,7 +104,7 @@ pointers and search indexes. After interruption retry the same file or use
 R2 cleanup fails. Allow space for both staged and final data, plus the ZIP
 in browser memory. Test with representative data before a large restore.
 
-## Writing and reading
+## Interaction and traffic
 
 Only public, live translations accept comments. Guests submit plain text for
 approval. The COMMENT_LIMIT binding allows six submissions per minute per IP
@@ -112,6 +122,26 @@ includes 100,000 points and 10,000 queries per day on Free. Direct sampling
 avoids the [additional account token](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/)
 and rollup job. At 10,000 views expect about 2,500 upserts daily plus index
 writes. Check actual rows written with all other workloads.
+
+## Imports and extensions
+
+Import up to 100 Markdown files and their local images in one batch. ZIP and
+loose inputs share a 64 MiB expanded budget and 300 files. YAML fields include
+title, slug, description, tags, type, language, date and published_at. Use ISO
+dates with an offset or epoch milliseconds. Match translation_key or id, or
+pair `story.en.md` and `story.zh-CN.md`. Relative inline Markdown image links
+resolve within the package. Remote URLs are left alone. The preview checks
+language, slug, current and historical paths. Re-import never updates a draft.
+Retry failed rows in the same tab. A failed publication keeps the saved draft.
+Review unused uploads if an import is abandoned.
+
+Projects, albums and profiles use `/~projects`, `/~albums` and `/~profile`
+under the usual language prefix to avoid collisions with existing permalinks.
+Each section has a site switch. Items have a language, display order, public
+switch, local library image and HTTP(S) links. Image access requires at least
+one visible reference. Hidden entries still protect their images from deletion.
+
+## Writing and reading
 
 Markdown preview runs in a browser worker. Mermaid fences start a separate
 worker on demand. Supported beautiful-mermaid diagrams render as isolated SVG

@@ -7,14 +7,33 @@ import {
   ZipWriter,
 } from '@zip.js/zip.js'
 import { z } from 'zod'
-import { catalog, draftBackup, revisionBackup } from '../shared/archive'
+import {
+  catalog,
+  draftBackup,
+  revisionBackup,
+  chunk,
+  chunkSize,
+  sections,
+} from '../shared/archive'
 import { api } from './api'
 
 type Progress = (current: number, total: number) => void
-const manifest = catalog.extend({ batch: z.uuid() })
+const manifest = catalog.safeExtend({ batch: z.uuid() })
+function* chunks(data: z.infer<typeof catalog>) {
+  if (!data.features) return
+  for (const kind of sections)
+    for (let offset = 0; offset < data.features[kind]; offset += chunkSize)
+      yield { kind, offset, name: kind + '/' + offset + '.json' }
+}
 const load = async () => catalog.parse(await api('backup'))
 const count = (data: z.infer<typeof catalog>) =>
-  data.drafts.length + data.revisions.length + data.media.length
+  data.drafts.length +
+  data.revisions.length +
+  data.media.length +
+  sections.reduce(
+    (n, k) => n + Math.ceil((data.features?.[k] ?? 0) / chunkSize),
+    0
+  )
 export async function exportSite(password: string, progress: Progress) {
   const snapshot = await load()
   const total = count(snapshot)
@@ -27,6 +46,18 @@ export async function exportSite(password: string, progress: Progress) {
   const write = (name: string, value: unknown) =>
     zip.add(name, new TextReader(JSON.stringify(value)))
   await write('manifest.json', { ...snapshot, batch: crypto.randomUUID() })
+  for (const { kind, offset, name } of chunks(snapshot)) {
+    const part = chunk.parse(
+      await api('backup/records?kind=' + kind + '&offset=' + offset)
+    )
+    if (
+      part.rows.length !==
+      Math.min(chunkSize, snapshot.features![kind] - offset)
+    )
+      throw new Error('changed')
+    await write(name, part)
+    progress(++current, total)
+  }
   for (const meta of snapshot.drafts) {
     const entry = await api('posts/' + meta.id)
     const aliases = snapshot.aliases
@@ -97,6 +128,18 @@ export async function restoreSite(
       throw new Error('archive')
     const base = 'backup/' + snapshot.batch + '/'
     let current = 0
+    for (const { kind, offset, name } of chunks(snapshot)) {
+      const part = chunk.parse(await read(name))
+      if (
+        part.kind !== kind ||
+        part.offset !== offset ||
+        part.rows.length !==
+          Math.min(chunkSize, snapshot.features![kind] - offset)
+      )
+        throw new Error('archive')
+      await api(base + 'records', 'POST', part)
+      progress(++current, total)
+    }
     for (const meta of snapshot.drafts) {
       const item = draftBackup.parse(await read('drafts/' + meta.id + '.json'))
       if (JSON.stringify(item.meta) !== JSON.stringify(meta))
@@ -136,6 +179,7 @@ export async function restoreSite(
       progress(++current, total)
     }
     await api(base + 'commit', 'POST', {
+      features: snapshot.features,
       site: snapshot.site,
       drafts: snapshot.drafts.length,
       revisions: snapshot.revisions.length,

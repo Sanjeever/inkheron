@@ -27,6 +27,31 @@ it('groups translations and rewrites image links outside code', () => {
 })
 import { guest } from '../src/shared/comments'
 import { showcase } from '../src/shared/showcase'
+import { catalog } from '../src/shared/archive'
+it('rejects incomplete or unknown archive versions and strips credentials', () => {
+  const data = {
+    format: 'inkheron-1',
+    site: {
+      name: 'Site',
+      author: 'Writer',
+      timezone: 'UTC',
+      locale: 'en',
+      credential: 'sensitive',
+    },
+    drafts: [],
+    aliases: [],
+    revisions: [],
+    media: [],
+    api_tokens: [{ digest: 'sensitive' }],
+  }
+  expect(JSON.stringify(catalog.parse(data))).not.toContain('sensitive')
+  expect(catalog.safeParse({ ...data, format: 'inkheron-2' }).success).toBe(
+    false
+  )
+  expect(catalog.safeParse({ ...data, format: 'inkheron-9' }).success).toBe(
+    false
+  )
+})
 it('restricts social links to web URLs and covers to local media IDs', () => {
   const item = {
     id: crypto.randomUUID(),

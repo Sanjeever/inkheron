@@ -6,6 +6,12 @@
 
 ### Added
 
+- Manage expiring tokens for the [v1 API](docs/api.md).
+- Preview and import Markdown and ZIP batches with translations and local images.
+- Publish optional projects, album covers, profiles and social links.
+- Back up series, comments, analytics and extensions in version 2 archives
+  and restore either archive version.
+
 - Moderate guest comments, reply as the author and track unread submissions.
 - Enable private daily traffic samples by page and referral category.
 

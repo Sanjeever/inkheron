@@ -8,9 +8,6 @@ English and Simplified Chinese. It has not been qualified on Workers Free.
 
 ## Run locally
 
-Comments and analytics start disabled. Enable them in **Comments** and
-**Analytics**. Use **Notifications** to review guest submissions.
-
 Use Node.js 24 or newer and pnpm 12. From a fresh checkout, run
 
 ```sh
@@ -48,8 +45,15 @@ references. Select rows in Trash to restore or permanently delete translations.
 In the editor, use Ctrl or ⌘ with B, I, K or E for bold, italic, links or code.
 Use a `mermaid` fence for diagrams.
 
-**Settings → Site backup** exports an encrypted ZIP with saved content,
-revisions, redirects, settings and images. Keep the backup password separately.
+Comments and analytics start disabled. Enable them in **Comments** and
+**Analytics**. Use **Notifications** to review guest submissions.
+**Import** previews Markdown and ZIP files and saves drafts by default.
+**Extensions** manages projects, albums and profiles in each language.
+Create scoped credentials under **Settings → API tokens**. See [API v1](docs/api.md).
+
+**Settings → Site backup** exports an encrypted version 2 ZIP with saved content,
+revisions, redirects, settings, images, comments, extensions and traffic samples.
+Restore accepts versions 1 and 2. Keep the backup password separately.
 Initialize an empty destination, sign in and select **Restore backup** there.
 The destination keeps its administrator. Unsynced local edits and deployment
 secrets are excluded. Editor export still downloads a single Markdown file.

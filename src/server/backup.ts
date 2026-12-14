@@ -2,6 +2,9 @@ import { env } from 'cloudflare:workers'
 import { z } from 'zod'
 import {
   catalog,
+  chunk,
+  chunkSize,
+  sections,
   draftBackup,
   revisionBackup,
   archiveImage,
@@ -13,24 +16,29 @@ import { readImage } from './media'
 
 async function index() {
   const db = env.DB
-  const [settings, translations, history, paths, images] = await db.batch([
-    db.prepare(
-      'select name,author,layout,locale,timezone,post_pattern from site'
-    ),
-    db.prepare(`select t.id,t.path,t.published_at,t.current_revision,t.trashed_at,t.visibility,t.reader_salt,t.reader_digest,
-      c.created_at,d.updated_at,d.version from content_translations t join contents c on c.id=t.content_id
+  const [settings, translations, history, paths, images, features] =
+    await db.batch([
+      db.prepare(
+        'select name,author,layout,locale,timezone,post_pattern from site'
+      ),
+      db.prepare(`select t.id,t.path,t.published_at,t.current_revision,t.trashed_at,t.visibility,t.reader_salt,t.reader_digest,
+      t.comments_open,t.import_key,t.suggested_at,g.name as series_name,g.position,
+      c.created_at,d.updated_at,d.version from content_translations t left join series g on g.translation_id=t.id join contents c on c.id=t.content_id
       join content_drafts d on d.id=t.id order by t.id`),
-    db.prepare(
-      'select id,translation_id,version,created_at from content_revisions order by id'
-    ),
-    db.prepare('select path,translation_id from path_history order by path'),
-    db.prepare(
-      'select id,owner,name,mime,size,created_at from media order by id'
-    ),
-  ])
+      db.prepare(
+        'select id,translation_id,version,created_at from content_revisions order by id'
+      ),
+      db.prepare('select path,translation_id from path_history order by path'),
+      db.prepare(
+        'select id,owner,name,mime,size,created_at from media order by id'
+      ),
+      db.prepare(`select extensions,analytics,comments_enabled,(select count(*) from comments) as comments,
+    (select count(*) from daily_views) as daily_views,(select count(*) from showcases) as showcases from site`),
+    ])
   return json(
     catalog.parse({
-      format: 'inkheron-1',
+      format: 'inkheron-2',
+      features: features.results[0],
       site: settings.results[0],
       drafts: translations.results,
       revisions: history.results,
@@ -50,21 +58,35 @@ async function activate(batch: string, input: unknown) {
       .prepare("insert into restore_stage values(?,?, 'site',?)")
       .bind(batch, kind, JSON.stringify(plan))
   const s = plan.site
+  const f = plan.features
   try {
     await db.batch([
       marker('commit'),
       db
         .prepare(
-          'update site set name=?,author=?,layout=?,timezone=?,locale=?,post_pattern=? where id=1'
+          'update site set name=?,author=?,layout=?,timezone=?,locale=?,post_pattern=?,comments_enabled=?,analytics=?,extensions=? where id=1'
         )
-        .bind(s.name, s.author, s.layout, s.timezone, s.locale, s.post_pattern),
+        .bind(
+          s.name,
+          s.author,
+          s.layout,
+          s.timezone,
+          s.locale,
+          s.post_pattern,
+          f?.comments_enabled ?? 0,
+          f?.analytics ?? 0,
+          f?.extensions ?? 0
+        ),
       apply(`insert into contents(id,kind,created_at)
         select distinct payload->>'$.entry.content_id',payload->>'$.entry.kind',payload->>'$.meta.created_at'
         from restore_stage where batch=? and kind='draft'`),
-      apply(`insert into content_translations(id,content_id,locale,visibility,path,published_at,trashed_at,reader_salt,reader_digest)
+      apply(`insert into content_translations(id,content_id,locale,visibility,path,published_at,trashed_at,reader_salt,reader_digest,comments_open,import_key,suggested_at)
         select id,payload->>'$.entry.content_id',payload->>'$.entry.locale',payload->>'$.meta.visibility',
-          payload->>'$.meta.path',payload->>'$.meta.published_at',payload->>'$.meta.trashed_at',payload->>'$.meta.reader_salt',payload->>'$.meta.reader_digest'
+          payload->>'$.meta.path',payload->>'$.meta.published_at',payload->>'$.meta.trashed_at',payload->>'$.meta.reader_salt',payload->>'$.meta.reader_digest',
+          payload->>'$.meta.comments_open',payload->>'$.meta.import_key',payload->>'$.meta.suggested_at'
         from restore_stage where batch=? and kind='draft'`),
+      apply(`insert into series(translation_id,name,position) select id,payload->>'$.meta.series_name',payload->>'$.meta.position'
+        from restore_stage where batch=? and kind='draft' and payload->>'$.meta.series_name' is not null`),
       apply(`insert into content_drafts(id,version,title,slug,description,tags,markdown,updated_at)
         select id,payload->>'$.entry.version',payload->>'$.entry.title',payload->>'$.entry.slug',payload->>'$.entry.description',
           payload->>'$.entry.tags',payload->>'$.entry.markdown',payload->>'$.meta.updated_at'
@@ -85,18 +107,59 @@ async function activate(batch: string, input: unknown) {
         json_each(s.payload,'$.images') a where s.batch=? and s.kind='revision'`),
       apply(`update content_translations set current_revision=s.payload->>'$.meta.current_revision'
         from restore_stage s where s.batch=? and s.kind='draft' and content_translations.id=s.id`),
+      apply(`insert into comments(id,translation_id,parent_id,name,body,author,state,created_at,read_at)
+        select j.value->>'$.id',j.value->>'$.translation_id',j.value->>'$.parent_id',j.value->>'$.name',j.value->>'$.body',j.value->>'$.author',j.value->>'$.state',j.value->>'$.created_at',j.value->>'$.read_at'
+        from restore_stage s,json_each(s.payload) j where s.batch=? and s.kind='comments'`),
+      apply(`insert into daily_views(day,translation_id,source,views)
+        select j.value->>'$.day',j.value->>'$.translation_id',j.value->>'$.source',j.value->>'$.views'
+        from restore_stage s,json_each(s.payload) j where s.batch=? and s.kind='daily_views'`),
+      apply(`insert into showcases(id,kind,locale,title,description,links,image_id,position,visible)
+        select j.value->>'$.id',j.value->>'$.kind',j.value->>'$.locale',j.value->>'$.title',j.value->>'$.description',j.value->>'$.links',j.value->>'$.image_id',j.value->>'$.position',j.value->>'$.visible'
+        from restore_stage s,json_each(s.payload) j where s.batch=? and s.kind='showcases'`),
       marker('verify'),
       apply('delete from restore_stage where batch=?'),
     ])
   } catch (error) {
     if (String(error).includes('nonempty site'))
       throw new HttpError(409, 'nonempty')
+    if (
+      /incomplete archive|constraint|invalid revision|invalid alias/i.test(
+        String(error)
+      )
+    )
+      throw new HttpError(400, 'archive')
     throw error
   }
   return json({})
 }
 export async function backup(request: Request, url: URL, parts: string[]) {
   const db = env.DB
+  if (request.method === 'GET' && parts[1] === 'records') {
+    const kind = z.enum(sections).parse(url.searchParams.get('kind'))
+    const offset = z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(5000000)
+      .parse(url.searchParams.get('offset'))
+    const source = {
+      showcases:
+        'select id,kind,locale,title,description,image_id,links,position,visible from showcases order by id',
+      comments:
+        'select id,translation_id,parent_id,name,body,state,author,created_at,read_at from comments order by id',
+      daily_views:
+        'select day,translation_id,source,views from daily_views order by day,translation_id,source',
+    }
+    const { results } = await db
+      .prepare(source[kind] + ' limit ? offset ?')
+      .bind(chunkSize, offset)
+      .all()
+    const rows =
+      kind === 'showcases'
+        ? results.map(r => ({ ...r, links: JSON.parse(String(r.links)) }))
+        : results
+    return json(chunk.parse({ kind, offset, rows }))
+  }
   if (request.method === 'GET' && parts[1] === 'pending') {
     return json(
       (await db.prepare('select distinct batch from restore_stage').all())
@@ -128,7 +191,13 @@ export async function backup(request: Request, url: URL, parts: string[]) {
     }
     return json({})
   }
-  if (await db.prepare('select 1 from contents limit 1').first())
+  if (
+    await db
+      .prepare(
+        'select 1 where exists(select 1 from contents) or exists(select 1 from media) or exists(select 1 from showcases)'
+      )
+      .first()
+  )
     throw new HttpError(409, 'nonempty')
   const stage = (type: string, id: string, payload: string) =>
     db
@@ -165,6 +234,14 @@ export async function backup(request: Request, url: URL, parts: string[]) {
   if (request.method !== 'POST') throw new HttpError(405, 'method')
   const data = await request.json()
   if (kind === 'commit') return activate(batch, data)
+  if (kind === 'records') {
+    const part = chunk.parse(data)
+    const payload = JSON.stringify(part.rows)
+    if (new TextEncoder().encode(payload).length > 1900000)
+      throw new HttpError(413, 'large')
+    await stage(part.kind, String(part.offset), payload).run()
+    return json({})
+  }
   if (kind === 'draft') {
     const record = draftBackup.parse(data)
     await stage(kind, record.entry.id, JSON.stringify(record)).run()

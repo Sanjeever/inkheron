@@ -874,6 +874,12 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.getByText('关闭', { exact: true }).click()
     const archivePassword = randomUUID()
     const before = await (await page.request.get('/api/v1/backup')).json()
+    expect(before.format).toBe('inkheron-2')
+    expect(before.features).toMatchObject({
+      comments: 2,
+      daily_views: 1,
+      showcases: 4,
+    })
     expect(JSON.stringify(before)).not.toContain('Reader test')
     page.once('dialog', d => d.accept())
     await page.getByText('撤销令牌', { exact: true }).click()
@@ -947,6 +953,86 @@ test('install, sign in, publish a revision and restrict its image', async ({
         await destination.request.get(target + '/api/v1/backup/pending')
       ).json()
     ).toEqual([])
+    await test.step('restore a version one archive and upgrade its draft', async () => {
+      const id = randomUUID()
+      const entry = {
+        ...draft,
+        id,
+        content_id: randomUUID(),
+        title: 'Legacy draft',
+        version: 1,
+        markdown: 'Old archive',
+        slug: 'legacy',
+      }
+      const meta = {
+        id,
+        created_at: 1000,
+        updated_at: 1000,
+        version: 1,
+        current_revision: null,
+        published_at: null,
+        path: null,
+        visibility: 'public',
+        trashed_at: null,
+        reader_salt: null,
+        reader_digest: null,
+      }
+      const old = new ZipWriter(new Uint8ArrayWriter(), {
+        password: archivePassword,
+        encryptionStrength: 3,
+        useWebWorkers: false,
+      })
+      await old.add(
+        'manifest.json',
+        new TextReader(
+          JSON.stringify({
+            format: 'inkheron-1',
+            batch: randomUUID(),
+            site: before.site,
+            drafts: [meta],
+            revisions: [],
+            media: [],
+            aliases: [],
+          })
+        )
+      )
+      await old.add(
+        'drafts/' + id + '.json',
+        new TextReader(JSON.stringify({ entry, meta, aliases: [] }))
+      )
+      await destination.getByRole('button', { name: 'Restore backup' }).click()
+      await destination.getByLabel('Backup file').setInputFiles({
+        name: 'legacy.zip',
+        mimeType: 'application/zip',
+        buffer: Buffer.from(await old.close()),
+      })
+      await destination.getByLabel('Backup password').fill(archivePassword)
+      await destination.getByRole('button', { name: 'Restore backup' }).click()
+      await expect(
+        destination.getByText('Restored', { exact: true })
+      ).toBeVisible()
+      const saved = await (
+        await destination.request.get(target + '/api/v1/posts/' + id)
+      ).json()
+      expect(saved).toMatchObject({
+        id,
+        markdown: 'Old archive',
+        comments_open: 1,
+      })
+      for (const action of ['trash', 'purge'])
+        expect(
+          (
+            await destination.request.post(target + '/api/v1/posts/batch', {
+              headers: { Origin: target },
+              data: { ids: [id], action },
+            })
+          ).ok()
+        ).toBeTruthy()
+      await destination.reload()
+      await destination
+        .getByRole('button', { name: 'Settings', exact: true })
+        .click()
+    })
     await destination.getByRole('button', { name: 'Restore backup' }).click()
     await destination.screenshot({
       path: testInfo.outputPath('restore.png'),
@@ -972,6 +1058,21 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await destination.request.get(target + '/api/v1/backup')
     ).json()
     expect(after).toEqual(before)
+    for (const kind of ['comments', 'daily_views', 'showcases']) {
+      const path = '/api/v1/backup/records?offset=0&kind=' + kind
+      expect(
+        await (await destination.request.get(target + path)).json()
+      ).toEqual(await (await page.request.get(path)).json())
+    }
+    expect(
+      await (await destination.request.get(target + '/api/v1/tokens')).json()
+    ).toEqual([])
+    expect(
+      await (await destination.request.get(target + '/~projects')).text()
+    ).toContain('Public projects')
+    expect(
+      await (await destination.request.get(target + '/posts/page-1')).text()
+    ).toContain('Page 2')
     await expect(destination.getByLabel('Site name')).toHaveValue('Journal')
     const draftCopy = await (
       await destination.request.get(target + '/api/v1/posts/' + entry.id)
