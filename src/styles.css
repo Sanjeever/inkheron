@@ -366,7 +366,29 @@ p[role='alert'] {
 }
 .editActions {
   margin: 18px 0 30px;
-  gap: 20px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.editActions button {
+  min-height: 34px;
+}
+.prose img.diagram {
+  background: white;
+  border-radius: 6px;
+  padding: 12px;
+}
+.prose th {
+  background: var(--surface);
+  font-weight: 550;
+}
+.prose .katex-error {
+  color: var(--alert) !important;
+}
+.outline {
+  max-height: 38vh;
+  overflow: auto;
+  align-items: start;
+  margin-block: 1rem;
 }
 .split .panes {
   display: grid;
@@ -917,7 +939,7 @@ time {
     margin-top: 32px;
   }
   .sheet .editActions {
-    gap: 15px;
+    gap: 6px;
   }
   .panel {
     top: 57px;

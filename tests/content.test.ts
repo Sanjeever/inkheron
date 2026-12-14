@@ -3,6 +3,15 @@ import { makeDraft, pathFor, slugify, pattern } from '../src/shared/content'
 import { render, excerptText } from '../src/shared/markdown'
 import { fromMarkdown } from '../src/client/files'
 describe('publishing', () => {
+  it('keeps diagrams inert and renders GFM tables and highlighted Python', () => {
+    const html = render(
+      '~~~mermaid\ngraph TD\nA-->B\n<script>\n~~~\n\n|A|B|\n|---|---|\n|1|2|\n\n~~~python\ndef run(): pass\n~~~'
+    )
+    expect(html).toContain('language-mermaid')
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('<td>2</td>')
+    expect(html).toContain('hljs-keyword')
+  })
   it('uses site time and reserves application routes in permalinks', () => {
     const post = { ...makeDraft('en'), title: 'Winter' }
     expect(

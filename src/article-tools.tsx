@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Check, Copy } from 'lucide-react'
 import type { Locale } from './shared/content'
 import { words } from './shared/ui'
+import { diagrams } from './client/diagrams'
 
 function CopyCode({ block, lang }: { block: HTMLPreElement; lang: Locale }) {
   const t = words(lang)
@@ -52,6 +53,7 @@ export function ArticleTools({ lang }: { lang: Locale }) {
   const [blocks, setBlocks] = useState<HTMLPreElement[]>([])
   const [active, select] = useState('')
   const inline = useRef<HTMLDetailsElement>(null)
+  useEffect(() => diagrams(document.querySelector('article')!), [])
   useEffect(() => {
     const article = document.querySelector('article')!
     const headings = Array.from(

@@ -2,7 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { set, del } from 'idb-keyval'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { Compartment } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
+import { EditorView, keymap } from '@codemirror/view'
+import { cursorDocEnd, cursorDocStart, undo, redo } from '@codemirror/commands'
 import { minimalSetup } from 'codemirror'
 import {
   ArrowLeft,
@@ -15,6 +16,17 @@ import {
   PenLine,
   Settings2,
   X,
+  Bold,
+  Italic,
+  Link,
+  Code,
+  Heading2,
+  Quote,
+  Table,
+  Undo,
+  Redo,
+  ListTree,
+  Sigma,
 } from 'lucide-react'
 import {
   draft,
@@ -24,7 +36,7 @@ import {
   type Locale,
 } from '../shared/content'
 import { words } from '../shared/ui'
-import { render } from '../shared/markdown'
+import { diagrams } from './diagrams'
 import { api, explain } from './api'
 import { downloadDraft, fromMarkdown } from './files'
 import { liveMarkdown } from './live-markdown'
@@ -66,13 +78,47 @@ export default function Editor({ initial, local, lang, close }: Props) {
   const file = useRef<HTMLInputElement>(null)
   const image = useRef<HTMLInputElement>(null)
   const [html, preview] = useState('')
+  const output = useRef<HTMLElement>(null)
+  const worker = useRef<Worker | null>(null)
+  const [outline, expand] = useState<{ line: number; text: string }[]>([])
+  function wrap(view: EditorView, left: string, right: string) {
+    const { from, to } = view.state.selection.main
+    const text = view.state.sliceDoc(from, to)
+    const anchor = from + left.length
+    view.dispatch({
+      changes: { from, to, insert: left + text + right },
+      selection: { anchor, head: anchor + text.length },
+      scrollIntoView: true,
+      userEvent: 'input.format',
+    })
+    view.focus()
+    return true
+  }
+  const formats = [
+    [Bold, t('加粗', 'Bold'), 'Mod-b', '**', '**'],
+    [Italic, t('斜体', 'Italic'), 'Mod-i', '*', '*'],
+    [Link, t('链接', 'Link'), 'Mod-k', '[', '](https://)'],
+    [Code, t('代码', 'Code'), 'Mod-e', '`', '`'],
+    [Heading2, t('标题 2', 'Heading 2'), 'Mod-Alt-2', '## ', ''],
+    [Quote, t('引用', 'Quote'), 'Mod-Shift-.', '> ', ''],
+    [Sigma, t('公式', 'Math'), 'Mod-Shift-m', '$', '$'],
+    [
+      Table,
+      t('表格', 'Table'),
+      'Mod-Alt-t',
+      '\n| ',
+      ' |  |\n| --- | --- |\n|  |  |\n',
+    ],
+  ] as const
   const path = 'posts/' + data.id
-  function change(patch: Partial<Draft>) {
+  function change(patch: Partial<Draft>, fromView = false) {
+    expand([])
     const next = { ...current.current, ...patch }
     current.current = next
     update(next)
     dirty(true)
     if (
+      !fromView &&
       patch.markdown !== undefined &&
       cm.current &&
       cm.current.state.doc.toString() !== patch.markdown
@@ -138,37 +184,68 @@ export default function Editor({ initial, local, lang, close }: Props) {
         )
       )
   }
-  const pasteImage = useEffectEvent((blob: File) => act(() => sendImage(blob)))
+  function upload(files: File[]) {
+    act(async () => {
+      for (const file of files) await sendImage(file)
+    })
+  }
+  const pasteImage = useEffectEvent(upload)
   useEffect(() => {
     const view = new EditorView({
       parent: host.current!,
       doc: data.markdown,
       extensions: [
+        keymap.of([
+          { key: 'Ctrl-End', run: cursorDocEnd },
+          { key: 'Ctrl-Home', run: cursorDocStart },
+          ...formats.map(([, , key, left, right]) => ({
+            key,
+            run: (view: EditorView) => wrap(view, left, right),
+          })),
+        ]),
         minimalSetup,
         markdown({ base: markdownLanguage }),
         formatting.of(mode === 'live' ? liveMarkdown : []),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': 'Markdown' }),
         EditorView.updateListener.of(event => {
-          if (
-            event.docChanged &&
-            event.state.doc.toString() !== current.current.markdown
-          )
-            change({ markdown: event.state.doc.toString() })
+          if (event.docChanged) {
+            const markdown = event.state.doc.toString()
+            if (markdown !== current.current.markdown)
+              change({ markdown }, true)
+          }
         }),
         EditorView.domEventHandlers({
           paste(e) {
-            const blob = e.clipboardData?.files[0]
-            if (!blob) return false
+            if (!e.clipboardData?.files.length) return false
             e.preventDefault()
-            pasteImage(blob)
+            pasteImage(Array.from(e.clipboardData.files))
+            return true
+          },
+          drop(e, view) {
+            if (!e.dataTransfer?.files.length) return false
+            e.preventDefault()
+            const anchor = view.posAtCoords({ x: e.clientX, y: e.clientY })
+            if (anchor !== null) view.dispatch({ selection: { anchor } })
+            pasteImage(Array.from(e.dataTransfer.files))
             return true
           },
         }),
       ],
     })
     cm.current = view
+    const cursor = 'cursor:' + initial.id
+    const pos = Number(sessionStorage.getItem(cursor))
+    if (pos > 0 && pos <= view.state.doc.length)
+      view.dispatch({ selection: { anchor: pos }, scrollIntoView: true })
+    const remember = () =>
+      sessionStorage.setItem(cursor, String(view.state.selection.main.head))
+    window.addEventListener('pagehide', remember)
     return () => {
+      remember()
+      window.removeEventListener('pagehide', remember)
+      worker.current?.terminate()
+      worker.current = null
       view.destroy()
       cm.current = null
     }
@@ -213,9 +290,26 @@ export default function Editor({ initial, local, lang, close }: Props) {
   }, [changed, recovery])
   useEffect(() => {
     if (mode !== 'preview' && mode !== 'split') return
-    const timer = setTimeout(() => preview(render(data.markdown)), 140)
-    return () => clearTimeout(timer)
+    const renderer = (worker.current ??= new Worker(
+      new URL('./preview.worker.ts', import.meta.url),
+      { type: 'module' }
+    ))
+    const timer = setTimeout(
+      () => {
+        renderer.onmessage = e => preview(e.data)
+        renderer.onerror = () => setError(t('无法渲染预览', 'Preview failed'))
+        renderer.postMessage(data.markdown)
+      },
+      data.markdown.length > 50000 ? 400 : 140
+    )
+    return () => {
+      clearTimeout(timer)
+      renderer.onmessage = null
+    }
   }, [data.markdown, mode])
+  useEffect(() => {
+    if (output.current) return diagrams(output.current)
+  }, [html, mode])
   function switchMode(next: Mode) {
     if (next === 'live' || next === 'write')
       localStorage.setItem('inkheron.editor', next)
@@ -334,6 +428,16 @@ export default function Editor({ initial, local, lang, close }: Props) {
           {t('本机有未同步的草稿', 'Unsynced draft found')}
           <button
             onClick={() => {
+              if (
+                recovery.version !== data.version &&
+                !confirm(
+                  t(
+                    '云端版本已更新。用本地内容替换云端草稿？',
+                    'The server draft changed. Replace it with local edits?'
+                  )
+                )
+              )
+                return
               change({ ...recovery, version: data.version })
               recover(undefined)
             }}
@@ -365,6 +469,62 @@ export default function Editor({ initial, local, lang, close }: Props) {
         />
         <div className='row editActions'>
           <span>{data.locale}</span>
+          {mode !== 'preview' && (
+            <>
+              {formats.map(([Icon, name, key, left, right]) => (
+                <button
+                  key={name}
+                  className='icon'
+                  title={name + ' · ' + key.replace('Mod', 'Ctrl/⌘')}
+                  aria-label={name}
+                  onClick={() => wrap(cm.current!, left, right)}
+                >
+                  <Icon size={16} />
+                </button>
+              ))}
+              <button
+                className='icon'
+                aria-label={t('撤销', 'Undo')}
+                onClick={() => undo(cm.current!)}
+              >
+                <Undo size={16} />
+              </button>
+              <button
+                className='icon'
+                aria-label={t('重做', 'Redo')}
+                onClick={() => redo(cm.current!)}
+              >
+                <Redo size={16} />
+              </button>
+              <button
+                className='icon'
+                aria-label={t('大纲', 'Outline')}
+                aria-expanded={!!outline.length}
+                onClick={() => {
+                  if (outline.length) return expand([])
+                  const headings: typeof outline = []
+                  markdownLanguage.parser.parse(data.markdown).iterate({
+                    enter(node) {
+                      if (/^(ATX|Setext)Heading/.test(node.name))
+                        headings.push({
+                          line: node.from,
+                          text: data.markdown
+                            .slice(node.from, node.to)
+                            .split('\n')[0],
+                        })
+                    },
+                  })
+                  expand(
+                    headings.length
+                      ? headings
+                      : [{ line: 0, text: t('文首', 'Top') }]
+                  )
+                }}
+              >
+                <ListTree size={16} />
+              </button>
+            </>
+          )}
           <button disabled={busy} onClick={() => image.current?.click()}>
             <ImagePlus size={15} />
             {t('图片', 'Image')}
@@ -395,20 +555,40 @@ export default function Editor({ initial, local, lang, close }: Props) {
           />
           <input
             ref={image}
+            multiple
             hidden
             type='file'
             accept='image/png,image/jpeg,image/webp,image/gif,image/avif'
             onChange={e => {
-              const f = e.target.files?.[0]
-              if (f) act(() => sendImage(f))
+              if (e.target.files) upload(Array.from(e.target.files))
               e.target.value = ''
             }}
           />
         </div>
+        {!!outline.length && mode !== 'preview' && (
+          <nav className='stack outline'>
+            {outline.map(h => (
+              <button
+                key={h.line}
+                onClick={() => {
+                  expand([])
+                  cm.current!.dispatch({
+                    selection: { anchor: h.line },
+                    effects: EditorView.scrollIntoView(h.line, { y: 'center' }),
+                  })
+                  cm.current!.focus()
+                }}
+              >
+                {h.text}
+              </button>
+            ))}
+          </nav>
+        )}
         <div className='panes'>
           <div className='source' ref={host} hidden={mode === 'preview'} />
           {(mode === 'split' || mode === 'preview') && (
             <article
+              ref={output}
               className='prose'
               dangerouslySetInnerHTML={{ __html: html }}
             />

@@ -44,7 +44,18 @@ test('install, sign in, publish a revision and restrict its image', async ({
     '## Introduction\n\nThis is **published**. Read [the journal](/) or use `pnpm dev`.\n\n'
   const example =
     source + '### Getting started\n\n```ts\nconst day = 14\n```\n\n'
+  await body.fill('~~~mermaid\ngraph TD\nA-->B\n~~~')
+  await page.getByRole('button', { name: 'Split', exact: true }).click()
+  await expect(page.locator('article img.diagram')).toBeVisible()
+  await page.getByRole('button', { name: 'Source' }).click()
   await body.fill(example)
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.press('ControlOrMeta+b')
+  await expect(body).toContainText('****')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('button', { name: 'Outline' }).click()
+  await page.getByRole('button', { name: '### Getting started' }).click()
+  await expect(body).toBeFocused()
   await page.getByRole('button', { name: 'Live preview' }).click()
   await expect(body.locator('.live-heading')).toHaveText([
     'Introduction',

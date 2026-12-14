@@ -11,6 +11,9 @@ import sql from 'highlight.js/lib/languages/sql'
 import bash from 'highlight.js/lib/languages/bash'
 import java from 'highlight.js/lib/languages/java'
 import json from 'highlight.js/lib/languages/json'
+import css from 'highlight.js/lib/languages/css'
+import python from 'highlight.js/lib/languages/python'
+import xml from 'highlight.js/lib/languages/xml'
 import { katex } from '@mdit/plugin-katex'
 
 for (const [lang, definition] of Object.entries({
@@ -21,6 +24,9 @@ for (const [lang, definition] of Object.entries({
   bash,
   java,
   json,
+  python,
+  css,
+  xml,
 }))
   hljs.registerLanguage(lang, definition)
 const md = new MarkdownIt({
@@ -28,7 +34,7 @@ const md = new MarkdownIt({
   linkify: false,
   typographer: false,
   highlight(code, language) {
-    return hljs.getLanguage(language)
+    return code.length < 50000 && hljs.getLanguage(language)
       ? hljs.highlight(code, { language }).value
       : ''
   },
