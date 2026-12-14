@@ -77,6 +77,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
   const [busy, lock] = useState(false)
   const [changed, dirty] = useState(!!local && initial.version === 0)
   const [recovery, recover] = useState(initial.version > 0 ? local : undefined)
+  const [conflict, resolve] = useState(false)
   const host = useRef<HTMLDivElement>(null)
   const cm = useRef<EditorView | null>(null)
   const current = useRef(data)
@@ -140,6 +141,27 @@ export default function Editor({ initial, local, lang, close }: Props) {
       })
     }
   }
+  async function compare() {
+    const latest = await api<Entry>(path)
+    const local = current.current
+    await set(key, local)
+    const server = draft.parse(latest)
+    recover(local)
+    current.current = server
+    lastStored.current = server
+    update(server)
+    dirty(false)
+    setMeta(latest)
+    setVisibility(latest.visibility)
+    setDate('')
+    setPassword('')
+    resolve(false)
+    showPanel(false)
+    const view = cm.current!
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: server.markdown },
+    })
+  }
   function save() {
     const pending = queue.current.then(async () => {
       if (recovery) throw new Error('conflict')
@@ -159,6 +181,16 @@ export default function Editor({ initial, local, lang, close }: Props) {
           await del(key)
         } else await set(key, current.current)
         setError('')
+      } catch (error) {
+        if (
+          value.version &&
+          error instanceof Error &&
+          error.message === 'conflict'
+        ) {
+          resolve(true)
+          showPanel(false)
+        }
+        throw error
       } finally {
         mark(false)
       }
@@ -279,16 +311,16 @@ export default function Editor({ initial, local, lang, close }: Props) {
         setError(explain(lang, new Error('local')))
       )
     const local = setTimeout(store, 300)
-    const cloud = setTimeout(() => act(save), 5000)
+    const cloud = conflict ? undefined : setTimeout(() => act(save), 5000)
     window.addEventListener('pagehide', store)
     return () => {
       clearTimeout(local)
       clearTimeout(cloud)
       window.removeEventListener('pagehide', store)
     }
-  }, [changed, data, recovery])
+  }, [changed, data, recovery, conflict])
   useEffect(() => {
-    if (!changed || recovery) return
+    if (!changed || recovery || conflict) return
     const sync = () => {
       if (navigator.onLine) act(save)
     }
@@ -298,7 +330,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
       clearInterval(interval)
       window.removeEventListener('online', sync)
     }
-  }, [changed, recovery])
+  }, [changed, recovery, conflict])
   useEffect(() => {
     if (mode !== 'preview' && mode !== 'split') return
     const renderer = (worker.current ??= new Worker(
@@ -435,9 +467,30 @@ export default function Editor({ initial, local, lang, close }: Props) {
         </div>
       </header>
       {error && !panel && <p role='alert'>{error}</p>}
+      {conflict && (
+        <div className='row notice'>
+          <button
+            className='secondary'
+            disabled={busy}
+            onClick={() => act(compare)}
+          >
+            {t('比较云端版本', 'Compare server draft')}
+          </button>
+          <button onClick={() => downloadDraft(current.current)}>
+            {t('导出本地版本', 'Export local')}
+          </button>
+        </div>
+      )}
       {recovery && (
         <div className='row notice'>
           {t('本机有未同步的草稿', 'Unsynced draft found')}
+          {recovery.version !== data.version && (
+            <details className='localCopy'>
+              <summary>{t('本地版本', 'Local draft')}</summary>
+              <strong>{recovery.title}</strong>
+              <pre>{recovery.markdown}</pre>
+            </details>
+          )}
           <button
             onClick={() => {
               if (

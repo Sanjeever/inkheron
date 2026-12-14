@@ -514,6 +514,31 @@ test('install, sign in, publish a revision and restrict its image', async ({
   ).toBeLessThanOrEqual(390)
   await page.getByText('Offline entry', { exact: true }).click()
   await expect(body).toHaveText('Local text')
+  await test.step('resolve a concurrent draft update without losing the other device version', async () => {
+    const [row] = await (
+      await page.request.get('/api/v1/posts?q=Offline')
+    ).json()
+    const other = await (
+      await page.request.get('/api/v1/posts/' + row.id)
+    ).json()
+    expect(
+      (
+        await page.request.put('/api/v1/posts', {
+          headers,
+          data: { ...other, markdown: 'Second device' },
+        })
+      ).ok()
+    ).toBeTruthy()
+    await body.fill('Local changes')
+    await page.keyboard.press('Control+s')
+    await page.getByText('Compare server draft').click()
+    await expect(body).toHaveText('Second device')
+    await page.getByText('Local draft', { exact: true }).click()
+    await expect(page.locator('.localCopy pre')).toHaveText('Local changes')
+    await page.getByText('Use server').click()
+    await expect(page.locator('.localCopy')).toHaveCount(0)
+    await expect(body).toHaveText('Second device')
+  })
   await page.context().setOffline(true)
   await page.waitForFunction(() => !navigator.onLine)
   await body.fill('Restored after a reload')
