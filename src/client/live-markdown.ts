@@ -1,0 +1,105 @@
+import { syntaxTree } from '@codemirror/language'
+import type { Range } from '@codemirror/state'
+import {
+  Decoration,
+  EditorView,
+  ViewPlugin,
+  type ViewUpdate,
+} from '@codemirror/view'
+
+const inlineStyles: Record<string, string> = {
+  StrongEmphasis: 'live-strong',
+  Emphasis: 'live-em',
+  InlineCode: 'live-code',
+  Strikethrough: 'live-strike',
+  Link: 'live-link',
+}
+
+// 仅装饰可见语法节点。光标或选区所在行保留全部标记，便于修改。
+function decorate(view: EditorView) {
+  const { state } = view
+  const tree = syntaxTree(state)
+  const ranges: Range<Decoration>[] = []
+  const active = view.hasFocus
+    ? state.selection.ranges.map(range => ({
+        from: state.doc.lineAt(range.from).from,
+        to: state.doc.lineAt(range.to).to,
+      }))
+    : []
+  for (const { from, to } of view.visibleRanges) {
+    tree.iterate({
+      from,
+      to,
+      enter(node) {
+        const { name, from: start, to: end } = node
+        if (name === 'FencedCode' || name === 'CodeBlock' || name === 'Image')
+          return false
+        const heading = name.startsWith('ATXHeading')
+        const style = inlineStyles[name]
+        if (!heading && !style) return
+        if (start === end || active.some(r => r.from <= end && r.to >= start))
+          return
+        if (state.doc.lineAt(start).to < end) return
+        const hide = (a: number, b: number) => {
+          if (a < b) ranges.push(Decoration.replace({}).range(a, b))
+        }
+        if (heading) {
+          const line = state.doc.lineAt(start)
+          ranges.push(
+            Decoration.line({
+              class: 'live-heading live-h' + name.slice(-1),
+            }).range(line.from)
+          )
+          const first = node.node.firstChild
+          if (first?.name === 'HeaderMark') {
+            const space = state.sliceDoc(first.to, first.to + 1)
+            hide(
+              first.from,
+              first.to + (space === ' ' || space === '\t' ? 1 : 0)
+            )
+          }
+          const last = node.node.lastChild
+          if (last?.name === 'HeaderMark' && last.from !== first?.from)
+            hide(last.from, last.to)
+          return
+        }
+        if (name === 'Link') {
+          const labelEnd = node.node.getChildren('LinkMark')[1]
+          if (!labelEnd || state.sliceDoc(labelEnd.from, labelEnd.to) !== ']')
+            return
+          hide(start, start + 1)
+          hide(labelEnd.from, end)
+        } else {
+          const first = node.node.firstChild
+          const last = node.node.lastChild
+          if (!first || !last || first.to > last.from) return
+          hide(first.from, first.to)
+          hide(last.from, last.to)
+        }
+        ranges.push(Decoration.mark({ class: style }).range(start, end))
+      },
+    })
+  }
+  return Decoration.set(ranges, true)
+}
+
+export const liveMarkdown = ViewPlugin.fromClass(
+  class {
+    decorations
+    constructor(view: EditorView) {
+      this.decorations = decorate(view)
+    }
+    update(update: ViewUpdate) {
+      if (
+        update.docChanged ||
+        update.selectionSet ||
+        update.viewportChanged ||
+        update.focusChanged ||
+        syntaxTree(update.startState) !== syntaxTree(update.state)
+      ) {
+        this.decorations = decorate(update.view)
+      }
+    }
+  },
+  { decorations: plugin => plugin.decorations }
+)

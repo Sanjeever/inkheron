@@ -41,6 +41,19 @@ shared by several posts stays visible while a public or unlisted post uses it.
 Dynamic responses use `no-store` until version-aware caching is tested.
 Search fetches the public Markdown for the selected language on demand.
 
+## Writing and reading
+
+The Live preview mode uses CodeMirror syntax nodes to style headings, emphasis,
+links and inline code within the viewport. Lines under the cursor or selection
+keep their markers. Switching modes leaves the document and undo history
+intact. Use Split or Preview for the full Markdown renderer.
+
+Reading settings apply to article text. Font, size adjustment, line spacing and
+desktop width are saved in this browser. Leaving a long article partway through
+saves a relative position per translation. Returning readers can resume or
+clear it. A link to a specific heading takes precedence. The desktop outline
+tracks headings and becomes a collapsible contents list on narrow screens.
+
 ## Deployment
 
 Use a dedicated staging Worker first. Configure a D1 database named
@@ -69,7 +82,7 @@ record, short-lived single-use challenges and hashed session tokens.
    JS. Check long posts, authentication and the free plan limits separately.
 2. Complete account recovery, password-protected articles, attachment validation,
    custom permalinks, redirects, search indexing and publication cache control.
-3. Complete the editor, reading settings, series, tag pages, diagrams and media
+3. Complete the editor, series, tag pages, diagrams and media
    library. Add optional moderated comments, Turnstile, Analytics Engine and
    daily D1 rollups. Keep notifications in the dashboard.
 4. Add scoped API tokens, batch import, full backups and restore drills.

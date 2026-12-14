@@ -10,5 +10,7 @@
 - Write posts, notes and pages in Markdown with previews, local draft recovery,
   revision history, scheduled publication and image uploads.
 - Read server-rendered pages and browse the archive, search, RSS, Atom and sitemap.
+- Preview Markdown inline while editing. Move the cursor to a line to see its syntax.
+- Personalize typography, resume long articles, navigate sections and copy code.
 
 [Unreleased]: https://github.com/Sanjeever/inkheron/commits/main/

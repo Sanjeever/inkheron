@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { get, set, del } from 'idb-keyval'
-import { markdown } from '@codemirror/lang-markdown'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { Compartment } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { minimalSetup } from 'codemirror'
 import {
@@ -10,6 +11,7 @@ import {
   Eye,
   FileInput,
   ImagePlus,
+  NotebookPen,
   PenLine,
   Settings2,
   X,
@@ -25,6 +27,7 @@ import { words } from '../shared/ui'
 import { render } from '../shared/markdown'
 import { api, explain } from './api'
 import { downloadDraft, fromMarkdown } from './files'
+import { liveMarkdown } from './live-markdown'
 import 'katex/dist/katex.min.css'
 
 type Snapshot = {
@@ -34,6 +37,7 @@ type Snapshot = {
   created_at: number
 }
 type Props = { initial: Draft; lang: Locale; close: () => void }
+type Mode = 'write' | 'live' | 'split' | 'preview'
 export default function Editor({ initial, lang, close }: Props) {
   const t = words(lang)
   const [data, update] = useState(() => draft.parse(initial))
@@ -41,7 +45,10 @@ export default function Editor({ initial, lang, close }: Props) {
   const [visibility, setVisibility] = useState(meta.visibility ?? 'public')
   const [date, setDate] = useState('')
   const [history, setHistory] = useState<Snapshot[]>([])
-  const [mode, setMode] = useState<'write' | 'split' | 'preview'>('write')
+  const [mode, setMode] = useState<Mode>(() =>
+    localStorage.getItem('inkheron.editor') === 'live' ? 'live' : 'write'
+  )
+  const [formatting] = useState(() => new Compartment())
   const [panel, showPanel] = useState(false)
   const [error, setError] = useState('')
   const [saving, mark] = useState(false)
@@ -136,7 +143,8 @@ export default function Editor({ initial, lang, close }: Props) {
       doc: data.markdown,
       extensions: [
         minimalSetup,
-        markdown(),
+        markdown({ base: markdownLanguage }),
+        formatting.of(mode === 'live' ? liveMarkdown : []),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': 'Markdown' }),
         EditorView.updateListener.of(event => {
@@ -209,10 +217,20 @@ export default function Editor({ initial, lang, close }: Props) {
     }
   }, [changed, recovery])
   useEffect(() => {
-    if (mode === 'write') return
+    if (mode !== 'preview' && mode !== 'split') return
     const timer = setTimeout(() => preview(render(data.markdown)), 140)
     return () => clearTimeout(timer)
   }, [data.markdown, mode])
+  function switchMode(next: Mode) {
+    if (next === 'live' || next === 'write')
+      localStorage.setItem('inkheron.editor', next)
+    cm.current?.dispatch({
+      effects: formatting.reconfigure(next === 'live' ? liveMarkdown : []),
+    })
+    setMode(next)
+    if (next !== 'preview')
+      requestAnimationFrame(() => cm.current?.requestMeasure())
+  }
   async function publish() {
     await save()
     const version = current.current.version
@@ -266,6 +284,7 @@ export default function Editor({ initial, lang, close }: Props) {
           {(
             [
               ['write', PenLine, t('源码', 'Source')],
+              ['live', NotebookPen, t('即时渲染', 'Live preview')],
               ['split', Columns2, t('分栏', 'Split')],
               ['preview', Eye, t('预览', 'Preview')],
             ] as const
@@ -276,7 +295,7 @@ export default function Editor({ initial, lang, close }: Props) {
               aria-label={label}
               aria-pressed={mode === id}
               className={'icon ' + id}
-              onClick={() => setMode(id)}
+              onClick={() => switchMode(id)}
             >
               <Icon size={16} />
             </button>
@@ -384,7 +403,7 @@ export default function Editor({ initial, lang, close }: Props) {
         </div>
         <div className='panes'>
           <div className='source' ref={host} hidden={mode === 'preview'} />
-          {mode !== 'write' && (
+          {(mode === 'split' || mode === 'preview') && (
             <article
               className='prose'
               dangerouslySetInnerHTML={{ __html: html }}

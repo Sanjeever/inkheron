@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArticleTools } from './article-tools'
 import { ArrowRight, ArrowUp, Languages, Rss, Search, X } from 'lucide-react'
 import type { PublicItem, SiteInfo, Locale } from './shared/content'
 import { prefix, splitTags } from './shared/paths'
 import { Theme, words, Logo } from './shared/ui'
+import { defaultReading, ReadingSettings, ResumeReading } from './reading'
 import 'katex/dist/katex.min.css'
 type SiteData = {
   site: SiteInfo
@@ -42,10 +44,14 @@ function Paper({ site, lang, path, items, article }: SiteData) {
   const [results, setResults] = useState<PublicItem[]>(items)
   const [query, search] = useState('')
   const [failed, fail] = useState(false)
-  const [sections, outline] = useState<{ id: string; title: string }[]>([])
+  const markup = useMemo(
+    () => ({ __html: article?.html ?? '' }),
+    [article?.html]
+  )
   const [zoom, show] = useState('')
   const [top, back] = useState(false)
   const [limit, more] = useState(15)
+  const [reading, setReading] = useState(defaultReading)
   const notes = path === '/notes'
   const archive = path === '/archive'
   const list = items.filter(x => x.kind === (notes ? 'note' : 'post'))
@@ -85,13 +91,6 @@ function Paper({ site, lang, path, items, article }: SiteData) {
     const scroll = () => back(window.scrollY > 600)
     document.addEventListener('keydown', listener)
     window.addEventListener('scroll', scroll)
-    if (article)
-      outline(
-        Array.from(document.querySelectorAll('article h2,article h3'), h => ({
-          id: h.id,
-          title: h.textContent ?? '',
-        }))
-      )
     return () => {
       document.removeEventListener('keydown', listener)
       window.removeEventListener('scroll', scroll)
@@ -128,10 +127,13 @@ function Paper({ site, lang, path, items, article }: SiteData) {
           >
             <Languages size={17} />
           </a>
+          {article && (
+            <ReadingSettings value={reading} change={setReading} lang={lang} />
+          )}
           <Theme lang={lang} />
         </nav>
       </header>
-      <main className='paper'>
+      <main className='paper' data-width={article ? reading.width : undefined}>
         {article ? (
           <>
             <h1>{article.title}</h1>
@@ -141,22 +143,20 @@ function Paper({ site, lang, path, items, article }: SiteData) {
                 <span key={s}> #{s}</span>
               ))}
             </div>
-            {sections.length > 1 && (
-              <aside className='outline'>
-                {sections.map(s => (
-                  <a href={'#' + s.id} key={s.id}>
-                    {s.title}
-                  </a>
-                ))}
-              </aside>
-            )}
+            <ArticleTools lang={lang} key={'tools-' + article.id} />
             <article
               className='prose'
+              data-font={reading.font}
+              data-spacing={reading.spacing}
+              style={{
+                fontSize: 'calc(var(--reading-size) + ' + reading.size + 'px)',
+              }}
               onClick={e => {
                 if (e.target instanceof HTMLImageElement) show(e.target.src)
               }}
-              dangerouslySetInnerHTML={{ __html: article.html }}
+              dangerouslySetInnerHTML={markup}
             />
+            <ResumeReading key={article.id} id={article.id} lang={lang} />
           </>
         ) : (
           <>

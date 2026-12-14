@@ -35,7 +35,28 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await newPost.click()
   await page.getByLabel('Title', { exact: true }).fill('A first entry')
   const body = page.locator('.cm-content')
-  await body.fill('## Introduction\n\nThis is **published**.\n\n')
+  const source =
+    '## Introduction\n\nThis is **published**. Read [the journal](/) or use `pnpm dev`.\n\n'
+  const example =
+    source + '### Getting started\n\n```ts\nconst day = 14\n```\n\n'
+  await body.fill(example)
+  await page.getByRole('button', { name: 'Live preview' }).click()
+  await expect(body.locator('.live-heading')).toHaveText([
+    'Introduction',
+    'Getting started',
+  ])
+  await expect(body.locator('.live-strong')).toHaveText('published')
+  await expect(body.locator('.live-code')).toHaveText('pnpm dev')
+  await expect(body.locator('.live-link')).toHaveText('the journal')
+  await body.locator('.live-strong').click()
+  await expect(body).toContainText('**published**')
+  await page.keyboard.press('Control+End')
+  await expect(body.locator('.live-strong')).toHaveText('published')
+  await page.screenshot({ path: testInfo.outputPath('live.png') })
+  await page.getByRole('button', { name: 'Source' }).click()
+  await expect(body).toContainText('## Introduction')
+  await expect(body).toContainText('[the journal](/)')
+  await body.focus()
   await page.keyboard.press('Control+End')
   const upload = page.waitForResponse(r => r.url().includes('/api/v1/media?'))
   await page.locator('input[accept*="image/png"]').setInputFiles({
@@ -58,6 +79,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
   const draft = await (
     await page.request.get('/api/v1/posts/' + entry.id)
   ).json()
+  expect(draft.markdown.startsWith(example)).toBe(true)
   expect(
     (
       await page.request.put('/api/v1/posts', {
@@ -78,6 +100,48 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(visitor.locator('body')).not.toContainText('Unpublished changes')
   await visitor.screenshot({ path: testInfo.outputPath('mobile.png') })
   await visitor.close()
+  await test.step('navigate headings and copy the original code', async () => {
+    const reader = await page.context().newPage()
+    await reader
+      .context()
+      .grantPermissions(['clipboard-write', 'clipboard-read'])
+    await reader.goto('/posts/a-first-entry')
+    const chapter = reader.getByRole('navigation', { name: 'On this page' })
+    await expect(chapter.getByText('Introduction')).toHaveAttribute(
+      'aria-current',
+      'location'
+    )
+    await reader.getByRole('button', { name: 'Copy code' }).click()
+    await expect(reader.getByRole('button', { name: 'Copied' })).toBeVisible()
+    const clipboard = await reader.evaluate(() =>
+      navigator.clipboard.readText()
+    )
+    expect(clipboard.replaceAll('\r\n', '\n')).toBe('const day = 14\n')
+    await reader.screenshot({ path: testInfo.outputPath('contents.png') })
+    await reader.setViewportSize({ width: 390, height: 600 })
+    await reader.locator('summary').filter({ hasText: 'On this page' }).click()
+    await chapter.getByText('Getting started').click()
+    await expect(reader).toHaveURL(/#section-\d+$/)
+    await expect(reader.locator('.inlineOutline')).not.toHaveAttribute('open')
+    await reader.close()
+  })
+  await test.step('read and adjust text with browser storage disabled', async () => {
+    const reader = await page.context().newPage()
+    await reader.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('Storage blocked', 'SecurityError')
+        },
+      })
+    })
+    await reader.goto('/posts/a-first-entry')
+    await reader.getByLabel('Reading settings').click()
+    await expect(reader.getByRole('alert')).toContainText('could not be saved')
+    await reader.getByRole('button', { name: 'Larger text' }).click()
+    await expect(reader.locator('article')).toHaveCSS('font-size', '19px')
+    await expect(reader.locator('article strong')).toHaveText('published')
+    await reader.close()
+  })
   expect(await (await request.get('/feed.xml')).text()).toContain(
     'A first entry'
   )
@@ -95,7 +159,12 @@ test('install, sign in, publish a revision and restrict its image', async ({
   const sample = process.env.INKHERON_SAMPLE
   const content = sample
     ? fromMarkdown(readFileSync(sample, 'utf8'))
-    : fromMarkdown('# 中文长文\n\n' + '春天'.repeat(28000))
+    : fromMarkdown(
+        '# 中文长文\n\n## 春天的风\n\n' +
+          '三月，江边的柳树开始发芽。清晨的渡船离开码头，水面漾开一圈波纹。\n\n'.repeat(
+            1600
+          )
+      )
   const longPost = {
     ...content,
     slug: '中文长文',
@@ -139,6 +208,56 @@ test('install, sign in, publish a revision and restrict its image', async ({
     (await page.request.post(endpoint, { headers, data })).ok()
   ).toBeTruthy()
   expect((await request.get(publicPath)).status()).toBe(200)
+  await test.step('remember reading preferences and resume without overriding deep links', async () => {
+    const reader = await page.context().newPage()
+    const article = reader.locator('article')
+    await reader.goto(publicPath)
+    await reader.getByLabel('阅读设置').click()
+    await reader.getByRole('button', { name: '增大字号' }).click()
+    await reader.getByRole('button', { name: '宽', exact: true }).click()
+    await reader.getByRole('button', { name: '衬线', exact: true }).click()
+    await reader.getByRole('button', { name: '宽松' }).click()
+    await expect(article).toHaveCSS('font-size', '19px')
+    await expect(reader.locator('.fontSize output')).toHaveText('19px')
+    await expect(article).toHaveAttribute('data-spacing', 'loose')
+    await expect(reader.locator('.paper')).toHaveAttribute('data-width', 'wide')
+    await reader.screenshot({
+      path: testInfo.outputPath('reader.png'),
+      animations: 'disabled',
+    })
+    await reader.keyboard.press('Escape')
+    await expect(reader.getByRole('button', { name: '增大字号' })).toBeHidden()
+    await reader.evaluate(() => scrollTo(0, 4200))
+    await expect(reader.getByLabel('返回顶部')).toBeVisible()
+    await reader.goto('/')
+    await reader.goto(publicPath)
+    await expect(article).toHaveAttribute('data-font', 'serif')
+    await expect(article).toHaveCSS('font-size', '19px')
+    await reader.getByRole('button', { name: /继续阅读/ }).click()
+    await expect
+      .poll(() => reader.evaluate(() => scrollY))
+      .toBeGreaterThan(3500)
+    await reader.goto('/')
+    await reader.goto(publicPath + '#section-0')
+    await expect(reader.getByRole('button', { name: /继续阅读/ })).toHaveCount(
+      0
+    )
+    await reader.setViewportSize({ width: 390, height: 844 })
+    await reader.emulateMedia({ colorScheme: 'dark' })
+    await reader.getByLabel('阅读设置').click()
+    await reader.screenshot({
+      path: testInfo.outputPath('reading-mobile.png'),
+      animations: 'disabled',
+    })
+    await expect(article).toHaveCSS('font-size', '17px')
+    await expect(reader.locator('.fontSize output')).toHaveText('17px')
+    await reader.getByRole('button', { name: '重置' }).click()
+    await expect(article).toHaveCSS('font-size', '16px')
+    expect(
+      await reader.evaluate(() => document.documentElement.scrollWidth)
+    ).toBeLessThanOrEqual(390)
+    await reader.close()
+  })
   await page.getByLabel('Close', { exact: true }).click()
   await page.getByLabel('Back', { exact: true }).click()
   await newPost.click()

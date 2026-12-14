@@ -364,6 +364,48 @@ p[role='alert'] {
 .cm-editor .cm-cursor {
   border-color: var(--fg);
 }
+.live .cm-editor .cm-scroller {
+  font:
+    17px/1.85 'Geist Variable',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+}
+.live .live-heading {
+  font-size: 1.12em;
+  font-weight: 610;
+  letter-spacing: -0.02em;
+}
+.live .live-h1 {
+  font-size: 1.56em;
+}
+.live .live-h2 {
+  font-size: 1.34em;
+}
+.live .live-strong,
+.live .live-strong * {
+  font-weight: 680;
+}
+.live .live-em {
+  font-style: italic;
+}
+.live .live-strike {
+  text-decoration: line-through;
+}
+.live .live-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.live .live-code {
+  font: 0.88em/1.65 var(--mono);
+  padding: 2px 4px;
+  background: var(--surface);
+  border-radius: 4px;
+}
+.live .cm-editor .cm-line span:not(.live-link, .live-strike) {
+  text-decoration-line: inherit;
+}
 .panel {
   position: fixed;
   inset: 61px 0 0 auto;
@@ -384,8 +426,106 @@ p[role='alert'] {
   gap: 19px;
   font-size: 14px;
 }
-.mast nav .icon + .icon {
+.mast nav .icon + .icon,
+.mast nav .readingMenu,
+.mast nav .readingMenu + .icon {
   margin-left: -12px;
+}
+.readingMenu {
+  position: relative;
+}
+.readingMenu > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.readingMenu > summary::-webkit-details-marker {
+  display: none;
+}
+.readingMenu[open] > summary {
+  background: var(--surface);
+  color: var(--accent);
+}
+.readingOptions {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: -38px;
+  z-index: 4;
+  width: min(326px, calc(100vw - 32px));
+  padding: 18px;
+  display: grid;
+  gap: 15px;
+  font-size: 13px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 32px #0001;
+}
+.readingOptions h2 {
+  font-size: 14px;
+}
+.readingOptions span,
+.readingOptions h2 + button {
+  color: var(--muted);
+}
+.fontSize {
+  gap: 7px;
+}
+.fontSize output {
+  min-width: 3ch;
+  text-align: center;
+  font: 13px var(--mono);
+}
+.readingChoice [role='group'] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  background: var(--surface);
+  border-radius: 7px;
+  width: 73%;
+}
+.readingChoice button {
+  min-height: 30px;
+  font-size: 12px;
+  border-radius: 5px;
+}
+.readingChoice [aria-pressed='true'] {
+  background: var(--bg);
+  box-shadow: 0 1px 4px #0002;
+  font-weight: 560;
+}
+.paper[data-width='narrow'] {
+  max-width: 652px;
+}
+.paper[data-width='wide'] {
+  max-width: 888px;
+}
+.paper .prose {
+  --reading-size: 18px;
+}
+.reader .paper .prose[data-font='serif'] {
+  font-family: var(--serif);
+}
+.reader .paper .prose[data-font='sans'] {
+  font-family: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+.reader .paper .prose[data-spacing='tight'] {
+  line-height: 1.55;
+}
+.reader .paper .prose[data-spacing='loose'] {
+  line-height: 2.12;
+}
+.resume {
+  position: fixed;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  padding: 4px 5px 4px 14px;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 4px 18px #0001;
 }
 .paper {
   position: relative;
@@ -450,15 +590,66 @@ time {
 .byline span {
   margin-left: 6px;
 }
-.outline {
+.desktopOutline {
   position: absolute;
   left: calc(100% + 32px);
   width: 190px;
+  top: 0;
+  bottom: 0;
+}
+.desktopOutline .chapters {
+  position: sticky;
+  top: 36px;
+  padding-top: 6px;
+  max-height: calc(100svh - 72px);
+  overflow: auto;
+}
+.chapters {
   display: flex;
   flex-direction: column;
   gap: 8px;
   font-size: 13px;
   color: var(--muted);
+}
+.chapters a {
+  overflow-wrap: anywhere;
+  padding: 2px;
+}
+.chapters .nested {
+  padding-left: 16px;
+}
+.chapters [aria-current] {
+  color: var(--accent);
+  font-weight: 550;
+}
+.inlineOutline {
+  display: none;
+  color: var(--muted);
+  margin: -19px 0 32px;
+  font-size: 14px;
+}
+.inlineOutline summary {
+  cursor: pointer;
+}
+.inlineOutline .chapters {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.reader .prose pre {
+  position: relative;
+  padding-right: 54px;
+}
+.copyCode {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  color: var(--muted);
+  font:
+    12px 'Geist Variable',
+    sans-serif;
+}
+.copyCode:hover {
+  color: var(--accent);
 }
 .paper footer {
   margin-top: 86px;
@@ -578,8 +769,19 @@ time {
   background: var(--surface);
 }
 @media (max-width: 1250px) {
-  .outline {
+  .desktopOutline {
     display: none;
+  }
+  .inlineOutline {
+    display: block;
+  }
+}
+@media (max-width: 1360px) {
+  .paper[data-width='wide'] .desktopOutline {
+    display: none;
+  }
+  .paper[data-width='wide'] .inlineOutline {
+    display: block;
   }
 }
 @media (max-width: 760px) {
@@ -591,6 +793,22 @@ time {
   .mast nav {
     gap: 13px;
     flex-wrap: wrap;
+  }
+  .mast {
+    position: relative;
+  }
+  .readingMenu {
+    position: static;
+  }
+  .readingOptions {
+    right: 16px;
+    top: calc(100% - 6px);
+  }
+  .readingChoice.width {
+    display: none;
+  }
+  .paper .prose {
+    --reading-size: 16px;
   }
   .paper {
     padding: 0 20px;
