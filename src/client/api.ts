@@ -1,0 +1,72 @@
+import type { Locale } from '../shared/content'
+import { words } from '../shared/ui'
+export async function api<T = void>(
+  path: string,
+  method = 'GET',
+  body?: unknown
+): Promise<T> {
+  const file = body instanceof File
+  const res = await fetch('/api/v1/' + path, {
+    method,
+    headers: body && !file ? { 'Content-Type': 'application/json' } : {},
+    body: file ? body : JSON.stringify(body),
+  })
+  if (!res.headers.get('Content-Type')?.includes('application/json'))
+    throw new Error('server')
+  const data = await res.json()
+  if (!res.ok)
+    throw new Error(
+      typeof data === 'object' && data && 'error' in data
+        ? String(data.error)
+        : 'server'
+    )
+  return data as T
+}
+export function explain(lang: Locale, error: unknown) {
+  const t = words(lang)
+  const messages: Record<string, string> = {
+    key: t('初始化密钥不正确。', 'Incorrect setup key.'),
+    config: t(
+      '缺少认证密钥，请检查 Worker 配置。',
+      'Check the Worker authentication secrets.'
+    ),
+    credentials: t(
+      '请检查用户名和密码，或重新登录。',
+      'Check your credentials or sign in again.'
+    ),
+    conflict: t(
+      '版本冲突。本地修改已保留，请对照云端版本。',
+      'Version conflict. Local changes kept. Compare with the saved draft.'
+    ),
+    limit: t('请求太频繁，请稍后再试。', 'Too many attempts. Try again later.'),
+    invalid: t(
+      '请检查输入内容和文件格式。',
+      'Check your fields and file format.'
+    ),
+    path: t('此地址已被占用。', 'This URL is already in use.'),
+    scheduled: t(
+      '已发布的文章暂不支持定时替换。',
+      'Scheduling a replacement for a live post is not available yet.'
+    ),
+    incomplete: t(
+      '请检查标题、永久链接和正文。',
+      'Check the title, slug and body.'
+    ),
+    large: t('内容或图片过大。', 'Content or image too large.'),
+    local: t(
+      '本地保存失败，请导出草稿。',
+      'Local storage failed. Export the draft.'
+    ),
+    offline: t(
+      '暂时无法同步，修改已保留在本机。',
+      'Cannot sync. Changes kept on this device.'
+    ),
+  }
+  return (
+    (error instanceof Error && messages[error.message]) ||
+    t(
+      '操作失败，请检查连接和服务日志。',
+      'Request failed. Check connectivity and server logs.'
+    )
+  )
+}

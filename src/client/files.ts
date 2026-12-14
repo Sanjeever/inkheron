@@ -1,0 +1,46 @@
+import { parse, stringify } from 'yaml'
+import type { Draft } from '../shared/content'
+
+export function fromMarkdown(source: string) {
+  const front = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source)
+  const meta = front ? parse(front[1], { maxAliasCount: 10 }) : {}
+  let body = source.slice(front?.[0].length ?? 0).trimStart()
+  const heading = /^# (.+)(?:\r?\n|$)/.exec(body)
+  const title = String(meta?.title ?? heading?.[1] ?? '')
+  if (heading && heading[1].trim() === title)
+    body = body.slice(heading[0].length).trimStart()
+  const summary = /^<!-- DESC SEP -->([\s\S]*?)<!-- DESC SEP -->/.exec(body)
+  return {
+    title,
+    slug: String(meta?.slug ?? ''),
+    description: String(meta?.description ?? summary?.[1]?.trim() ?? ''),
+    tags: Array.isArray(meta?.tags) ? meta.tags.join(', ') : '',
+    markdown: body.slice(summary?.[0].length ?? 0).trimStart(),
+  }
+}
+
+export function downloadDraft(d: Draft) {
+  const { title, description, slug, tags, content_id, kind, locale } = d
+  const header = stringify({
+    id: content_id,
+    type: kind,
+    title,
+    slug,
+    language: locale,
+    description,
+    tags: tags
+      .split(/[,，]/)
+      .map(s => s.trim())
+      .filter(Boolean),
+  })
+  const url = URL.createObjectURL(
+    new Blob(['---\n', header, '---\n\n', d.markdown], {
+      type: 'text/markdown',
+    })
+  )
+  const link = document.createElement('a')
+  link.href = url
+  link.download = (slug || d.id) + '.md'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

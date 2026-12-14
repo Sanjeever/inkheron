@@ -1,0 +1,488 @@
+import { useEffect, useRef, useState } from 'react'
+import { get, set, del } from 'idb-keyval'
+import { markdown } from '@codemirror/lang-markdown'
+import { EditorView } from '@codemirror/view'
+import { minimalSetup } from 'codemirror'
+import {
+  ArrowLeft,
+  Columns2,
+  Download,
+  Eye,
+  FileInput,
+  ImagePlus,
+  PenLine,
+  Settings2,
+  X,
+} from 'lucide-react'
+import {
+  draft,
+  slugify,
+  type Draft,
+  type Entry,
+  type Locale,
+} from '../shared/content'
+import { words } from '../shared/ui'
+import { render } from '../shared/markdown'
+import { api, explain } from './api'
+import { downloadDraft, fromMarkdown } from './files'
+import 'katex/dist/katex.min.css'
+
+type Snapshot = {
+  id: string
+  title: string
+  version: number
+  created_at: number
+}
+type Props = { initial: Draft; lang: Locale; close: () => void }
+export default function Editor({ initial, lang, close }: Props) {
+  const t = words(lang)
+  const [data, update] = useState(() => draft.parse(initial))
+  const [meta, setMeta] = useState(initial as Partial<Entry>)
+  const [visibility, setVisibility] = useState(meta.visibility ?? 'public')
+  const [date, setDate] = useState('')
+  const [history, setHistory] = useState<Snapshot[]>([])
+  const [mode, setMode] = useState<'write' | 'split' | 'preview'>('write')
+  const [panel, showPanel] = useState(false)
+  const [error, setError] = useState('')
+  const [saving, mark] = useState(false)
+  const [busy, lock] = useState(false)
+  const [changed, dirty] = useState(false)
+  const [recovery, recover] = useState<Draft>()
+  const recoveryPending = useRef(true)
+  const host = useRef<HTMLDivElement>(null)
+  const cm = useRef<EditorView | null>(null)
+  const current = useRef(data)
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const key = 'draft:' + data.id
+  const lastStored = useRef(data)
+  const file = useRef<HTMLInputElement>(null)
+  const image = useRef<HTMLInputElement>(null)
+  const [html, preview] = useState('')
+  const path = 'posts/' + data.id
+  function change(patch: Partial<Draft>) {
+    const next = { ...current.current, ...patch }
+    current.current = next
+    update(next)
+    dirty(true)
+    if (
+      patch.markdown !== undefined &&
+      cm.current &&
+      cm.current.state.doc.toString() !== patch.markdown
+    ) {
+      cm.current.dispatch({
+        changes: {
+          from: 0,
+          to: cm.current.state.doc.length,
+          insert: patch.markdown,
+        },
+      })
+    }
+  }
+  function save() {
+    const pending = queue.current.then(async () => {
+      if (recoveryPending.current) throw new Error('conflict')
+      const value = current.current
+      if (lastStored.current === value && value.version > 0) return
+      mark(true)
+      try {
+        await set(key, value)
+        if (!navigator.onLine) throw new Error('offline')
+        const result = await api<{ version: number }>('posts', 'PUT', value)
+        const untouched = current.current === value
+        current.current = { ...current.current, version: result.version }
+        update(current.current)
+        if (untouched) {
+          lastStored.current = current.current
+          dirty(false)
+          await del(key)
+        } else await set(key, current.current)
+        setError('')
+      } finally {
+        mark(false)
+      }
+    })
+    queue.current = pending.catch(e => setError(explain(lang, e)))
+    return pending
+  }
+  function act(action: () => Promise<void>) {
+    lock(true)
+    setError('')
+    action()
+      .catch(e => setError(explain(lang, e)))
+      .finally(() => lock(false))
+  }
+  async function sendImage(blob: File) {
+    await save()
+    const { url } = await api<{ url: string }>(
+      'media?owner=' + data.id + '&name=' + encodeURIComponent(blob.name),
+      'POST',
+      blob
+    )
+    const view = cm.current
+    if (view)
+      view.dispatch(
+        view.state.replaceSelection(
+          '![' +
+            blob.name.replaceAll('[', '').replaceAll(']', '') +
+            '](' +
+            url +
+            ')'
+        )
+      )
+  }
+  useEffect(() => {
+    const view = new EditorView({
+      parent: host.current!,
+      doc: data.markdown,
+      extensions: [
+        minimalSetup,
+        markdown(),
+        EditorView.lineWrapping,
+        EditorView.contentAttributes.of({ 'aria-label': 'Markdown' }),
+        EditorView.updateListener.of(event => {
+          if (
+            event.docChanged &&
+            event.state.doc.toString() !== current.current.markdown
+          )
+            change({ markdown: event.state.doc.toString() })
+        }),
+        EditorView.domEventHandlers({
+          paste(e) {
+            const blob = e.clipboardData?.files[0]
+            if (!blob) return false
+            e.preventDefault()
+            act(() => sendImage(blob))
+            return true
+          },
+        }),
+      ],
+    })
+    cm.current = view
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (!recoveryPending.current) act(save)
+      }
+      if (e.key === 'Escape') showPanel(false)
+    }
+    get<Draft>(key)
+      .then(v => {
+        if (v && initial.version > 0) recover(v)
+        else {
+          recoveryPending.current = false
+          if (v) dirty(true)
+        }
+      })
+      .catch(() => setError(explain(lang, new Error('local'))))
+    window.addEventListener('keydown', onKey)
+    return () => {
+      view.destroy()
+      cm.current = null
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
+  useEffect(() => {
+    if (!changed || recovery || recoveryPending.current) return
+    const store = () =>
+      set(key, current.current).catch(() =>
+        setError(explain(lang, new Error('local')))
+      )
+    const local = setTimeout(store, 300)
+    const cloud = setTimeout(() => act(save), 5000)
+    window.addEventListener('pagehide', store)
+    return () => {
+      clearTimeout(local)
+      clearTimeout(cloud)
+      window.removeEventListener('pagehide', store)
+    }
+  }, [changed, data, recovery])
+  useEffect(() => {
+    if (!changed || recovery) return
+    const sync = () => {
+      if (navigator.onLine) act(save)
+    }
+    const interval = setInterval(sync, 30000)
+    window.addEventListener('online', sync)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('online', sync)
+    }
+  }, [changed, recovery])
+  useEffect(() => {
+    if (mode === 'write') return
+    const timer = setTimeout(() => preview(render(data.markdown)), 140)
+    return () => clearTimeout(timer)
+  }, [data.markdown, mode])
+  async function publish() {
+    await save()
+    const version = current.current.version
+    await api(path + '/publish', 'POST', {
+      version,
+      visibility,
+      published_at: date ? new Date(date).getTime() : undefined,
+    })
+    setMeta(await api<Entry>(path))
+    showPanel(false)
+  }
+  return (
+    <main className='editor'>
+      <header className='row between'>
+        <div className='row'>
+          <button
+            aria-label={t('返回', 'Back')}
+            className='icon'
+            disabled={busy}
+            onClick={() =>
+              act(async () => {
+                if (changed) await save()
+                close()
+              })
+            }
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <small>
+            {saving
+              ? t('同步中', 'Syncing')
+              : changed
+                ? t('未同步', 'Unsynced')
+                : meta.path && meta.published_version === data.version
+                  ? meta.published_at! > Date.now()
+                    ? t('定时', 'Scheduled')
+                    : t('已发布', 'Published')
+                  : data.version
+                    ? t('已保存', 'Saved')
+                    : t('草稿', 'Draft')}
+          </small>
+          {meta.path &&
+            meta.published_at! <= Date.now() &&
+            meta.visibility !== 'private' && (
+              <a href={meta.path} target='_blank' rel='noreferrer'>
+                {t('查看', 'View')}
+              </a>
+            )}
+        </div>
+        <div className='row'>
+          {(
+            [
+              ['write', PenLine, t('源码', 'Source')],
+              ['split', Columns2, t('分栏', 'Split')],
+              ['preview', Eye, t('预览', 'Preview')],
+            ] as const
+          ).map(([id, Icon, label]) => (
+            <button
+              key={id}
+              title={label}
+              aria-label={label}
+              aria-pressed={mode === id}
+              className={'icon ' + id}
+              onClick={() => setMode(id)}
+            >
+              <Icon size={16} />
+            </button>
+          ))}
+          <button
+            className='icon'
+            aria-label={t('文章设置', 'Post settings')}
+            onClick={() => {
+              showPanel(!panel)
+              if (data.version)
+                act(async () =>
+                  setHistory(await api<Snapshot[]>(path + '/history'))
+                )
+            }}
+          >
+            <Settings2 size={17} />
+          </button>
+          <button
+            className='primary'
+            disabled={busy || !!recovery}
+            onClick={() => act(publish)}
+          >
+            {date ? t('定时发布', 'Schedule') : t('发布', 'Publish')}
+          </button>
+        </div>
+      </header>
+      {error && <p role='alert'>{error}</p>}
+      {recovery && (
+        <div className='row notice'>
+          {t('本机有未同步的草稿', 'Unsynced draft found')}
+          <button
+            onClick={() => {
+              recoveryPending.current = false
+              change({ ...recovery, version: data.version })
+              recover(undefined)
+            }}
+          >
+            {t('载入本地版本', 'Load local')}
+          </button>
+          <button
+            onClick={() =>
+              act(async () => {
+                await del(key)
+                recoveryPending.current = false
+                recover(undefined)
+              })
+            }
+          >
+            {t('使用云端版本', 'Use server')}
+          </button>
+          <button onClick={() => downloadDraft(recovery)}>
+            {t('导出本地版本', 'Export local')}
+          </button>
+        </div>
+      )}
+      <div className={'sheet ' + mode} inert={!!recovery}>
+        <input
+          className='title'
+          aria-label={t('标题', 'Title')}
+          placeholder={t('标题', 'Title')}
+          value={data.title}
+          onChange={e => change({ title: e.target.value })}
+        />
+        <div className='row editActions'>
+          <span>{data.locale}</span>
+          <button disabled={busy} onClick={() => image.current?.click()}>
+            <ImagePlus size={15} />
+            {t('图片', 'Image')}
+          </button>
+          <button onClick={() => file.current?.click()}>
+            <FileInput size={15} />
+            {t('导入', 'Import')}
+          </button>
+          <button onClick={() => downloadDraft(data)}>
+            <Download size={15} />
+            {t('导出', 'Export')}
+          </button>
+          <input
+            ref={file}
+            hidden
+            type='file'
+            accept='.md,.markdown'
+            onChange={e => {
+              const f = e.target.files?.[0]
+              if (
+                f &&
+                (!data.markdown ||
+                  confirm(t('替换当前草稿？', 'Replace this draft?')))
+              )
+                act(async () => change(fromMarkdown(await f.text())))
+              e.target.value = ''
+            }}
+          />
+          <input
+            ref={image}
+            hidden
+            type='file'
+            accept='image/png,image/jpeg,image/webp,image/gif,image/avif'
+            onChange={e => {
+              const f = e.target.files?.[0]
+              if (f) act(() => sendImage(f))
+              e.target.value = ''
+            }}
+          />
+        </div>
+        <div className='panes'>
+          <div className='source' ref={host} hidden={mode === 'preview'} />
+          {mode !== 'write' && (
+            <article
+              className='prose'
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
+          )}
+        </div>
+      </div>
+      {panel && (
+        <aside className='panel stack'>
+          <div className='row between'>
+            <h2>{t('文章设置', 'Post settings')}</h2>
+            <button
+              className='icon'
+              aria-label={t('关闭', 'Close')}
+              onClick={() => showPanel(false)}
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <label>
+            {t('永久链接', 'Slug')}
+            <input
+              value={data.slug}
+              placeholder={slugify(data.title)}
+              onChange={e => change({ slug: e.target.value })}
+            />
+          </label>
+          <label>
+            {t('摘要', 'Description')}
+            <textarea
+              value={data.description}
+              onChange={e => change({ description: e.target.value })}
+            />
+          </label>
+          <label>
+            {t('标签', 'Tags')}
+            <input
+              value={data.tags}
+              onChange={e => change({ tags: e.target.value })}
+            />
+          </label>
+          <label>
+            {t('访问权限', 'Visibility')}
+            <select
+              value={visibility}
+              onChange={e => setVisibility(e.target.value)}
+            >
+              <option value='public'>{t('公开', 'Public')}</option>
+              <option value='unlisted'>{t('不公开列出', 'Unlisted')}</option>
+              <option value='private'>{t('私密', 'Private')}</option>
+            </select>
+          </label>
+          <label>
+            {t('发布时间（本机时区）', 'Publish at (local time)')}
+            <input
+              type='datetime-local'
+              value={date}
+              onChange={e => setDate(e.target.value)}
+            />
+          </label>
+          <button
+            className='secondary'
+            disabled={busy || !!recovery}
+            onClick={() => act(save)}
+          >
+            {t('保存草稿', 'Save draft')}
+          </button>
+          {meta.path && (
+            <button
+              className='secondary'
+              onClick={() =>
+                act(async () => {
+                  await api(path + '/withdraw', 'POST')
+                  setMeta(await api<Entry>(path))
+                })
+              }
+            >
+              {t('撤回发布', 'Withdraw')}
+            </button>
+          )}
+          {history.length > 0 && (
+            <h2>{t('载入历史版本', 'Load a revision')}</h2>
+          )}
+          {history.map(h => (
+            <button
+              key={h.id}
+              onClick={() =>
+                act(async () => {
+                  change(await api<Partial<Draft>>(path + '/' + h.id))
+                  showPanel(false)
+                })
+              }
+            >
+              v{h.version} · {new Date(h.created_at).toLocaleString(lang)}
+            </button>
+          ))}
+        </aside>
+      )}
+    </main>
+  )
+}

@@ -1,0 +1,1 @@
+CREATE INDEX `revision_images` ON `media_references` (`revision_id`);
