@@ -31,8 +31,20 @@ Check offline edits on other devices before permanently deleting an image.
 
 Use **New** to write a post, then **Publish**. Editing the draft leaves the
 published revision intact. Use **Post settings** for visibility, scheduling,
-history and withdrawal. Export downloads a single Markdown file. Back up
-images separately. Local data lives under `.wrangler/state`.
+history and withdrawal. For password protection set a reading password of at
+least eight characters. Leaving it blank on a protected post keeps the current
+one. An unlocked browser can read the post and its images for 24 hours.
+
+The default article URL is `/posts/{slug}`. Change **Post permalink pattern**
+in Settings to use a path such as `/journal/{year}/{month}/{slug}`. The next
+publication of each post applies the pattern and preserves previous URLs.
+
+**Settings → Site backup** exports an encrypted ZIP with saved content,
+revisions, redirects, settings and images. Keep the backup password separately.
+Initialize an empty destination, sign in and select **Restore backup** there.
+The destination keeps its administrator. Unsynced local edits and deployment
+secrets are excluded. Editor export still downloads a single Markdown file.
+Local development data lives under `.wrangler/state`.
 
 ## Check a build
 
@@ -42,7 +54,8 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Browser tests start a built Worker with isolated D1 and R2 storage. Set
+Browser tests start two local Workers with separate D1 and R2 storage for
+the backup and restore drill. Set
 `PLAYWRIGHT_CHANNEL=chrome` to use an installed Chrome instead. Set
 `INKHERON_SAMPLE` to the path of a long Markdown article to replace the
 generated long-text test case. Use a non-sensitive local sample.

@@ -58,6 +58,41 @@ up to 25 unused files at a time. Deletion checks drafts and retained revisions
 again in D1. If R2 deletion fails, scan again to retry the pending deletion.
 Local-only drafts on other devices cannot be checked.
 
+## Protected posts and URLs
+
+The browser derives a reading key with PBKDF2-SHA-256, 600,000 iterations and
+a fresh salt per password. D1 stores a digest. The derived proof is sensitive.
+Use HTTPS and keep request bodies out of logs. After a rate-limited unlock,
+an HttpOnly cookie identifies the browser. D1 grants access per translation
+for 24 hours. Changing the password, withdrawing, trashing or changing
+visibility revokes access. A shared image remains accessible through any
+other visible reference. Locked HTML excludes the title, body and attachments.
+
+Post paths end in `{slug}`. Optional `{year}`, `{month}` and `{day}` segments
+use the publication date in the site time zone. A D1 trigger reserves old
+paths for the same translation. A 308 redirect resolves the current address
+directly and stops when the destination becomes unavailable. Protected,
+unlisted and private posts stay out of the sitemap, feeds and public search.
+Public pages include canonical and social metadata. Public translations
+include absolute language alternates.
+
+## Backup and restore
+
+The browser creates a password-encrypted `inkheron-1` ZIP. Entries contain a
+manifest, drafts, revision sources and original media. The manifest includes
+reading password digests and salts. File names expose opaque IDs. Keep the
+archive private. The administrator, session records, reader grants, recovery
+code and Worker secrets stay outside the archive.
+
+Use a newly initialized destination with its own D1 database and R2 bucket.
+The Worker checks each record, validates images, regenerates HTML from
+Markdown and stages data before committing the D1 changes in a single batch.
+The transaction checks that the site is still empty and rebuilds publication
+pointers and search indexes. After interruption retry the same file or use
+**Clear incomplete restores** in Settings. Check pending image deletions if
+R2 cleanup fails. Allow space for both staged and final data, plus the ZIP
+in browser memory. Test with representative data before a large restore.
+
 ## Writing and reading
 
 The Live preview mode uses CodeMirror syntax nodes to style headings, emphasis,
@@ -120,8 +155,7 @@ or guarantee zero cost.
 1. Measure Worker CPU, compressed JS, D1 reads and R2 operations in staging.
    Target 5 ms P95 for ordinary article requests and 100 KB gzip of initial
    JS. Check long posts, authentication and the free plan limits separately.
-2. Add password-protected articles, custom permalinks, redirects and richer
-   social metadata. Exercise full backups and recovery before launch.
+2. Repeat the local recovery drill in staging with representative data.
 3. Complete the editor, series, tag pages, diagrams and media
    library. Add optional moderated comments, Turnstile, Analytics Engine and
    daily D1 rollups. Keep notifications in the dashboard.

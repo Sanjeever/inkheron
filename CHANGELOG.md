@@ -14,6 +14,10 @@
 - Personalize typography, resume long articles, navigate sections and copy code.
 - Change your password, generate a one-time recovery code and revoke sessions.
 - Review unused images in Settings and confirm each permanent deletion.
+- Protect posts and their images with a reading password and time-limited access.
+- Customize post URLs and redirect previous addresses after republication.
+- Publish canonical URLs, language links, Open Graph tags and JSON-LD.
+- Export an encrypted site backup and restore it on an empty site.
 
 ### Changed
 
