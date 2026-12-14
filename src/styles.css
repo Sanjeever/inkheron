@@ -744,7 +744,8 @@ label.row:has(> input:disabled) {
   min-height: 36px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .filePicker button:disabled svg {
+  .filePicker button:disabled svg,
+  .searchBox .loading {
     animation: rotateIcon 1s linear infinite;
   }
 }
@@ -2303,8 +2304,21 @@ html:has(dialog:modal) {
   max-height: 78dvh;
 }
 .searchBox > .row {
-  padding: 10px 12px 10px 18px;
+  padding: 8px 12px 8px 18px;
   color: var(--muted);
+}
+.searchBox > .row > svg {
+  flex-shrink: 0;
+}
+.searchClose {
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: var(--radius);
+}
+.searchClose:hover {
+  background: var(--hover);
 }
 .searchBox input[type='search'] {
   color: var(--fg);
@@ -2322,20 +2336,40 @@ html:has(dialog:modal) {
   border-top: 1px solid var(--line);
   overflow: auto;
   overscroll-behavior: contain;
+  transition: opacity var(--quick);
+}
+.searchResults[inert] {
+  opacity: 0.55;
 }
 .searchResults p {
   padding: 12px;
 }
 .searchBox a {
   overflow-wrap: anywhere;
-  display: block;
-  padding: 10px 12px;
-  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px;
+  border-radius: var(--radius);
   font-weight: 550;
   outline-offset: -2px;
 }
-.searchBox a:is(:hover, :focus-visible) {
-  background: var(--surface);
+.searchBox a svg {
+  visibility: hidden;
+  flex-shrink: 0;
+}
+.searchBox a:is(:hover, :focus-visible),
+.searchBox:has(input:focus) .searchResults:not([inert], :hover) a:first-child {
+  background: var(--selected);
+  color: var(--accent);
+}
+.searchBox a:focus-visible svg,
+.searchBox:has(input:focus)
+  .searchResults:not([inert], :hover)
+  a:first-child
+  svg {
+  visibility: visible;
 }
 .searchBox small {
   display: block;
@@ -2345,7 +2379,8 @@ html:has(dialog:modal) {
   line-height: 1.5;
 }
 .searchBox mark {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 2px;
   color: var(--fg);
 }
 .zoom {

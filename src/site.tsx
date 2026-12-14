@@ -7,7 +7,9 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
+  CornerDownLeft,
   Languages,
+  LoaderCircle,
   Menu,
   Rss,
   Search,
@@ -161,9 +163,14 @@ function Paper({
   const dialog = useRef<HTMLDialogElement>(null)
   const { menu, setMenu, menuButton, navigation, closeMenu } =
     useNavigationMenu('(max-width: 1140px)')
-  const [results, setResults] = useState<Result[]>()
+  const [response, setResponse] = useState<{
+    term: string
+    items: Result[] | null
+  }>()
   const [query, search] = useState('')
-  const [failed, fail] = useState(false)
+  const term = query.trim()
+  const pending = !!term && term !== response?.term
+  const SearchIcon = pending ? LoaderCircle : Search
   const markup = useMemo(
     () => ({ __html: article?.html ?? '' }),
     [article?.html]
@@ -202,33 +209,34 @@ function Paper({
     }).format(v)
   function open() {
     setMenu(false)
-    dialog.current?.showModal()
+    if (dialog.current?.open) dialog.current.querySelector('input')?.select()
+    else dialog.current?.showModal()
   }
   useEffect(() => {
-    setResults(undefined)
-    fail(false)
-    if (!query.trim()) return
+    if (!term) {
+      setResponse(undefined)
+      return
+    }
     const controller = new AbortController()
     const timer = setTimeout(() => {
       fetch(
-        '/api/v1/search?' +
-          new URLSearchParams({ locale: lang, q: query.trim() }),
+        '/api/v1/search?' + new URLSearchParams({ locale: lang, q: term }),
         { signal: controller.signal }
       )
         .then(async r => {
           if (!r.ok) throw new Error()
           const items = (await r.json()) as Result[]
-          if (!controller.signal.aborted) setResults(items)
+          if (!controller.signal.aborted) setResponse({ term, items })
         })
         .catch(() => {
-          if (!controller.signal.aborted) fail(true)
+          if (!controller.signal.aborted) setResponse({ term, items: null })
         })
     }, 220)
     return () => {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [query, lang])
+  }, [term, lang])
   useEffect(() => {
     document.documentElement.lang = lang
     const listener = (event: KeyboardEvent) => {
@@ -553,6 +561,15 @@ function Paper({
             event.currentTarget.close()
             return
           }
+          if (pending || !term) return
+          if (
+            event.key === 'Enter' &&
+            event.target instanceof HTMLInputElement
+          ) {
+            event.preventDefault()
+            event.currentTarget.querySelector('a')?.click()
+            return
+          }
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
           const items = Array.from(
             event.currentTarget.querySelectorAll<HTMLElement>('input, a')
@@ -567,7 +584,11 @@ function Paper({
         }}
       >
         <div className='row'>
-          <Search size={18} aria-hidden />
+          <SearchIcon
+            size={18}
+            aria-hidden
+            className={pending ? 'loading' : undefined}
+          />
           <input
             type='search'
             maxLength={96}
@@ -577,28 +598,32 @@ function Paper({
             onChange={e => search(e.target.value)}
           />
           <button
-            className='icon'
-            aria-label={t('关闭', 'Close')}
+            className='searchClose'
             onClick={() => dialog.current?.close()}
           >
-            <X size={17} />
+            {t('关闭', 'Close')}
           </button>
         </div>
-        <div className='searchResults'>
-          {failed && (
+        <div className='searchResults' aria-busy={pending} inert={pending}>
+          {response?.items === null && (
             <p role='alert'>
               {t('无法加载搜索索引', 'Could not load the search index')}
             </p>
           )}
-          {results?.length === 0 && (
+          {response?.items?.length === 0 && (
             <p role='status'>{t('没有匹配的内容', 'No matches')}</p>
           )}
-          {results?.map(x => (
+          {response?.items?.map(x => (
             <a key={x.id} href={x.path}>
-              <Highlight text={x.title || x.path} query={query} />
-              <small>
-                <Highlight text={x.excerpt} query={query} />
-              </small>
+              <span>
+                <Highlight text={x.title || x.path} query={response.term} />
+                {x.excerpt && (
+                  <small>
+                    <Highlight text={x.excerpt} query={response.term} />
+                  </small>
+                )}
+              </span>
+              <CornerDownLeft size={15} aria-hidden />
             </a>
           ))}
         </div>
