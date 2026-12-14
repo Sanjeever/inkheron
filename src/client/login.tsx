@@ -110,7 +110,11 @@ export function Login({
         <button onClick={toggle}>{t('English', '简体中文')}</button>
         <Theme lang={lang} />
       </div>
-      <form key={String(reset)} onSubmit={submit} className='stack'>
+      <form
+        key={String(reset)}
+        onSubmit={submit}
+        className={setup ? 'stack setup' : 'stack'}
+      >
         <Logo />
         <h1>
           {reset
