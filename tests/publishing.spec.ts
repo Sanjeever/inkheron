@@ -715,6 +715,24 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await expect(visitor.locator('.discussion')).toContainText(guest.body)
       await expect(visitor.locator('.discussion img')).toHaveCount(0)
       await expect(visitor.getByText('Thanks')).toBeVisible()
+      await visitor
+        .locator('.lineItem')
+        .filter({ hasText: 'Thanks' })
+        .getByText('Reply', { exact: true })
+        .click()
+      await visitor.getByLabel('Name', { exact: true }).fill('Second visitor')
+      await visitor.getByLabel('Comment', { exact: true }).fill('Follow up')
+      await visitor.getByText('Submit comment').click()
+      await expect(visitor.getByRole('status')).toContainText(
+        'Awaiting moderation'
+      )
+      await page.getByRole('button', { name: '评论', exact: true }).click()
+      await page.getByText('标为垃圾').click()
+      await page.getByRole('button', { name: '垃圾评论', exact: true }).click()
+      await expect(page.locator('.lineItem')).toContainText('Follow up')
+      page.once('dialog', d => d.accept())
+      await page.getByText('删除', { exact: true }).click()
+      await expect(page.locator('.lineItem')).toHaveCount(0)
       await visitor.close()
       for (const enabled of [false, true]) {
         expect(
@@ -764,6 +782,26 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await enabled.click()
     await expect(enabled).not.toBeChecked()
     await expect(page.getByText('站内')).toBeVisible()
+    const [record] = await (
+      await page.request.get('/api/v1/posts?q=page-1&sort=title')
+    ).json()
+    expect(record.title).toBe('Page 1')
+    const pub = '/api/v1/posts/' + record.id + '/publish'
+    for (const visibility of ['private', 'public']) {
+      expect(
+        (
+          await page.request.post(pub, {
+            headers,
+            data: { version: record.version, visibility },
+          })
+        ).ok()
+      ).toBeTruthy()
+      const visible = visibility === 'public'
+      expect((await report()).pages).toHaveLength(visible ? 1 : 0)
+      expect(
+        await (await request.get('/api/v1/comments/' + record.id)).json()
+      ).toHaveLength(visible ? 2 : 0)
+    }
     await page.getByRole('button', { name: '设置', exact: true }).click()
   })
   await test.step('preview a bilingual ZIP, retry one failed draft and prevent duplicates', async () => {
@@ -926,6 +964,54 @@ test('install, sign in, publish a revision and restrict its image', async ({
     expect(tokenList[0].last_used_at).toBeGreaterThan(0)
     expect(tokenList[0]).not.toHaveProperty('digest')
     expect(JSON.stringify(tokenList)).not.toContain(secret)
+    const writer = await page.request.post('/api/v1/tokens', {
+      headers,
+      data: {
+        name: 'Scoped writer',
+        days: 1,
+        scopes: ['drafts:write', 'publish'],
+      },
+    })
+    const auth = { Authorization: 'Bearer ' + (await writer.json()).token }
+    const id = randomUUID()
+    expect(
+      (await request.get('/api/v1/posts', { headers: auth })).status()
+    ).toBe(403)
+    expect(
+      (
+        await request.put('/api/v1/posts', {
+          headers: auth,
+          data: {
+            ...draft,
+            id,
+            content_id: randomUUID(),
+            version: 0,
+            title: 'Token entry',
+            slug: 'via-api',
+            markdown: 'Published via API',
+          },
+        })
+      ).ok()
+    ).toBeTruthy()
+    expect(
+      (
+        await request.post('/api/v1/posts/' + id + '/publish', {
+          headers: auth,
+          data: { version: 1, visibility: 'public' },
+        })
+      ).ok()
+    ).toBeTruthy()
+    expect(await (await request.get('/posts/via-api')).text()).toContain(
+      'Published via API'
+    )
+    expect(
+      (
+        await request.post('/api/v1/posts/' + id + '/withdraw', {
+          headers: auth,
+        })
+      ).ok()
+    ).toBeTruthy()
+    expect((await request.get('/posts/via-api')).status()).toBe(404)
     await page.getByText('关闭', { exact: true }).click()
     const archivePassword = randomUUID()
     const before = await (await page.request.get('/api/v1/backup')).json()
@@ -936,6 +1022,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       showcases: 4,
     })
     expect(JSON.stringify(before)).not.toContain('Reader test')
+    expect(JSON.stringify(before)).not.toContain('Scoped writer')
     page.once('dialog', d => d.accept())
     await page.getByText('撤销令牌', { exact: true }).click()
     await expect(page.getByText('Reader test')).toHaveCount(0)
