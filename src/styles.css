@@ -1028,7 +1028,13 @@ label.row:has(> input:disabled) {
   justify-content: flex-end;
   color: var(--muted);
 }
-.entryActions .danger:is(:hover, :focus-visible) {
+.entry > .danger {
+  border-radius: 6px;
+  min-height: 36px;
+  padding-inline: 8px;
+  color: var(--muted);
+}
+.entry .danger:is(:hover, :focus-visible) {
   color: var(--alert);
   background: color-mix(in srgb, var(--alert) 10%, transparent);
 }
@@ -2273,7 +2279,8 @@ html:has(dialog:modal) {
     min-width: 38px;
     min-height: 40px;
   }
-  .dashboard :is(input:not([type='checkbox']), textarea, select) {
+  :is(.dashboard, .login, .panel)
+    :is(input:not([type='checkbox']), textarea, select) {
     font-size: 16px;
   }
   .dashboard .filters {
@@ -2411,6 +2418,12 @@ html:has(dialog:modal) {
   }
   .split article {
     display: none;
+  }
+}
+@media (max-width: 480px) {
+  .login .pair,
+  .settingsBody fieldset > .pair:not(.tokenFields) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 370px) {

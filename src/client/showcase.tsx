@@ -324,6 +324,7 @@ export default function Manage({ lang }: { lang: Locale }) {
                 {row.visible ? t('公开', 'Public') : t('隐藏', 'Hidden')}
               </small>
               <button
+                className='danger'
                 disabled={busy}
                 onClick={() => {
                   if (
