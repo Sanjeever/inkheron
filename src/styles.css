@@ -925,16 +925,66 @@ label.row:has(> input:disabled) {
   padding: 16px 0;
   border-bottom: 1px solid var(--line);
 }
-.albums {
-  margin-top: 24px;
-  grid-template-columns: repeat(auto-fill, minmax(min(165px, 100%), 1fr));
+.showcase {
+  margin-top: 32px;
+  display: grid;
+  gap: 28px 20px;
 }
-.albums .lineItem {
-  border: 0;
-  gap: 6px;
+.showcase section {
+  min-width: 0;
+  gap: 8px;
 }
-.paper .lineItem a {
+.showcase img {
+  max-height: 280px;
+  object-fit: contain;
+  border-radius: var(--radius);
+  margin-bottom: 6px;
+}
+.showcase a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 32px;
   color: var(--accent);
+}
+.showcase a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.showcase:not(.albums) section + section {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.showcase:not(.albums) h2 {
+  font: 600 22px/1.35 var(--serif);
+}
+.showcase:not(.albums) p {
+  font-size: 16px;
+  line-height: 1.75;
+}
+.albums {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.albums img {
+  width: 100%;
+  max-height: none;
+  aspect-ratio: 1;
+  background: var(--surface);
+}
+.albums h2 {
+  line-height: 1.3;
+}
+.albums p {
+  color: var(--muted);
+}
+@media (max-width: 620px) {
+  .albums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 14px;
+  }
+  .albums p {
+    font-size: 13px;
+  }
 }
 .lineItem summary {
   cursor: pointer;

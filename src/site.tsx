@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ArrowUpRight,
   Languages,
   Menu,
   Rss,
@@ -444,29 +445,30 @@ function Paper({
             ))}
             {!!showcase?.length && (
               <section
-                className={path === '/~albums' ? 'gallery albums' : 'stack'}
+                className={path === '/~albums' ? 'showcase albums' : 'showcase'}
               >
                 {showcase.map(item => (
-                  <section className='lineItem stack' key={item.id}>
+                  <section className='stack' key={item.id}>
                     {item.image_id && (
                       <img
-                        className='fullImage'
                         loading='lazy'
                         src={'/media/' + item.image_id}
-                        alt={item.title}
+                        alt=''
                       />
                     )}
                     <h2>{item.title}</h2>
                     {item.description && (
                       <p className='whitespace-pre-wrap'>{item.description}</p>
                     )}
-                    <div className='row wrap'>
-                      {item.links.map((link, i) => (
-                        <a key={i} href={link.url} rel='noreferrer'>
-                          {link.name} ↗
-                        </a>
-                      ))}
-                    </div>
+                    {!!item.links.length && (
+                      <div className='row wrap'>
+                        {item.links.map((link, i) => (
+                          <a key={i} href={link.url} rel='noreferrer'>
+                            {link.name} <ArrowUpRight size={14} aria-hidden />
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </section>
                 ))}
               </section>
