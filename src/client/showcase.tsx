@@ -95,6 +95,7 @@ export default function Manage({ lang }: { lang: Locale }) {
         <label className='row'>
           <input
             type='checkbox'
+            role='switch'
             disabled={!data}
             checked={data?.enabled ?? false}
             onChange={e => run('POST', { kind, enabled: e.target.checked })}

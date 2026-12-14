@@ -142,13 +142,14 @@ export function Traffic({ lang }: { lang: Locale }) {
               )}
             </small>
             <label className='row'>
-              {t('开启访问统计', 'Enable analytics')}
               <input
                 type='checkbox'
+                role='switch'
                 disabled={busy}
                 checked={report.enabled}
                 onChange={e => load(e.target.checked)}
               />
+              {t('开启访问统计', 'Enable analytics')}
             </label>
           </div>
           {!report.days.length ? (

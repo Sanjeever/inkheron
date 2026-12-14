@@ -179,6 +179,7 @@ export default function Library({
               </button>
             )}
             <button
+              className='danger'
               disabled={!!busy || !refs || !!refs.length || start > 0}
               onClick={() => {
                 if (confirm(t('永久删除图片？', 'Permanently delete image?')))

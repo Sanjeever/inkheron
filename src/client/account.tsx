@@ -277,7 +277,11 @@ export function UnusedImages({ lang }: { lang: Locale }) {
                 ) : (
                   <small>{t('等待删除', 'Pending deletion')}</small>
                 )}
-                <button disabled={busy} onClick={() => select(image.id)}>
+                <button
+                  className='danger'
+                  disabled={busy}
+                  onClick={() => select(image.id)}
+                >
                   {t('删除', 'Delete')}
                 </button>
               </div>
@@ -291,7 +295,7 @@ export function UnusedImages({ lang }: { lang: Locale }) {
                   </small>
                   <div className='row'>
                     <button
-                      className='secondary'
+                      className='secondary danger'
                       disabled={busy}
                       onClick={() => scan(image.id)}
                     >

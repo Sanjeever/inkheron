@@ -570,7 +570,7 @@ export function Admin() {
                       {status.sample && (
                         <button
                           type='button'
-                          className='secondary'
+                          className='secondary danger'
                           onClick={() =>
                             run(async () => {
                               if (

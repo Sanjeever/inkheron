@@ -1107,7 +1107,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await section(page, '扩展')
     for (const width of [1920, 768, 320, 390]) {
       await page.setViewportSize({ width, height: 872 })
-      const toggle = page.getByRole('checkbox', { name: '启用', exact: true })
+      const toggle = page.getByRole('switch', { name: '启用', exact: true })
       await expect(toggle).toBeChecked()
       const geometry = await toggle.evaluate(input => {
         const text = document.createRange()

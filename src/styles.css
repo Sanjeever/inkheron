@@ -533,7 +533,7 @@ p[role='alert'] {
 .reportHeader {
   gap: 4px;
 }
-.reportHeader input[type='checkbox'] {
+input[type='checkbox'][role='switch'] {
   appearance: none;
   width: 32px;
   height: 19px;
@@ -541,10 +541,10 @@ p[role='alert'] {
   border-radius: 12px;
   background: var(--muted);
 }
-.reportHeader input:checked {
-  background: var(--fg);
+input[role='switch']:checked {
+  background: var(--accent);
 }
-.reportHeader input::before {
+input[role='switch']::before {
   display: block;
   content: '';
   background: var(--bg);
@@ -553,8 +553,13 @@ p[role='alert'] {
   border-radius: 50%;
   transition: translate var(--quick);
 }
-.reportHeader input:checked::before {
+input[role='switch']:checked::before {
   translate: 13px;
+}
+@media (forced-colors: active) {
+  input[type='checkbox'][role='switch'] {
+    appearance: auto;
+  }
 }
 .reportTotal {
   display: flex;
@@ -1029,6 +1034,19 @@ label.row:has(> input:disabled) {
 .dashboard .discussion .lineItem.stack p {
   margin: 0;
 }
+.commentMeta {
+  gap: 2px 16px;
+  justify-content: space-between;
+}
+.commentMeta time {
+  font: inherit;
+}
+.commentActions {
+  gap: 0 16px;
+}
+.commentActions .danger {
+  margin-left: auto;
+}
 .lineItem {
   overflow-wrap: anywhere;
   padding: 16px 0;
@@ -1193,11 +1211,15 @@ label.row:has(> input:disabled) {
   justify-content: flex-end;
   color: var(--muted);
 }
-.entry > .danger {
-  border-radius: 6px;
+:is(.entry, .account, .lineItem, .mediaDetail)
+  button.danger:where(:not(.icon, .secondary)) {
+  border-radius: var(--radius);
   min-height: 36px;
   padding-inline: 8px;
   color: var(--muted);
+}
+.secondary.danger {
+  color: var(--alert);
 }
 .danger:enabled:is(:hover, :focus-visible) {
   color: var(--alert);

@@ -56,6 +56,7 @@ export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
         <label className='row'>
           <input
             type='checkbox'
+            role='switch'
             checked={data.enabled}
             onChange={e => run('configure', { enabled: e.target.checked })}
           />
@@ -94,10 +95,18 @@ export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
       )}
       {rows.map(c => (
         <section className='lineItem stack' key={c.id}>
-          <small>
-            {inbox && !c.read_at && labels.unread + ' · '}
-            {c.title} · {labels[c.state]} ·{' '}
-            {new Date(c.created_at).toLocaleString(lang)}
+          <small className='row wrap commentMeta'>
+            <span>
+              {inbox && !c.read_at && labels.unread + ' · '}
+              {c.title}
+              {inbox && ' · ' + labels[c.state]}
+            </span>
+            <time dateTime={new Date(c.created_at).toISOString()}>
+              {new Date(c.created_at).toLocaleString(lang, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
+            </time>
           </small>
           <p>
             <strong>
@@ -105,7 +114,7 @@ export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
             </strong>
             　{c.body}
           </p>
-          <div className='row wrap'>
+          <div className='row wrap commentActions'>
             {inbox && (
               <button
                 onClick={() => run('mark', { read: !!c.read_at, ids: [c.id] })}
@@ -141,6 +150,7 @@ export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
               </button>
             )}
             <button
+              className='danger'
               onClick={() => {
                 if (confirm(t('永久删除评论？', 'Permanently delete comment?')))
                   void run('delete', { id: c.id })
