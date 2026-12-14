@@ -455,7 +455,7 @@ export function Admin() {
         ) : tab === 'settings' ? (
           <>
             <div
-              className='settingsNav'
+              className='sectionTabs settingsNav'
               role='navigation'
               aria-label={label('settings')}
             >
@@ -612,7 +612,7 @@ export function Admin() {
         ) : (
           <>
             <div className='listTools'>
-              <div className='row wrap filters'>
+              <div className='row filters'>
                 <div className='searchField'>
                   <Search size={16} aria-hidden />
                   <input
@@ -646,7 +646,7 @@ export function Admin() {
                   <optgroup label={t('访问权限', 'Visibility')}>
                     {Object.entries(access).map(([key, title]) => (
                       <option value={key} key={key}>
-                        {title}
+                        {key === 'password' ? t('密码保护', 'Password') : title}
                       </option>
                     ))}
                   </optgroup>
@@ -666,7 +666,7 @@ export function Admin() {
                   </option>
                   <option value='title'>{t('标题', 'Title')}</option>
                   <option value='published'>
-                    {t('发布时间', 'Publication date')}
+                    {t('发布时间', 'Published')}
                   </option>
                 </select>
               </div>
@@ -743,7 +743,9 @@ export function Admin() {
                     {d.title || d.slug || t('未命名', 'Untitled')}
                   </button>
                   <div className='entryMeta'>
-                    <small>{d.locale}</small>
+                    <small lang={d.locale}>
+                      {d.locale === 'en' ? 'English' : '中文'}
+                    </small>
                     <small
                       className='entryAccess'
                       title={t('访问权限', 'Visibility')}
@@ -756,7 +758,11 @@ export function Admin() {
                       {label(state)}
                     </small>
                     <small>
-                      {new Date(d.updated_at).toLocaleDateString(lang)}
+                      {new Date(d.updated_at).toLocaleDateString(lang, {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
                     </small>
                   </div>
                   <div className='entryActions'>

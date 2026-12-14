@@ -138,10 +138,7 @@ export function Login({
               >
                 <option value='empty'>{t('空白站点', 'Empty site')}</option>
                 <option value='sample'>
-                  {t(
-                    '候鸟来信（双语示例）',
-                    'Letters from Migratory Birds (bilingual sample)'
-                  )}
+                  {t('双语示例博客', 'Bilingual sample blog')}
                 </option>
               </select>
               {sample && (

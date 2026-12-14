@@ -95,7 +95,7 @@ export function Groups({
   }, [q, offset, version, lang, directory, page, size])
   return (
     <>
-      <div className='row wrap discussion groupTabs'>
+      <div className='row wrap sectionTabs groupTabs'>
         {[
           ['series', t('合集', 'Series')],
           ['tags', t('草稿标签', 'Draft tags')],

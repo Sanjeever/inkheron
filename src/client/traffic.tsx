@@ -160,7 +160,7 @@ export function Traffic({ lang }: { lang: Locale }) {
                 <small>{t('访问样本', 'View samples')}</small>
               </div>
               <DailyChart lang={lang} report={report} />
-              <div className='reportTabs row'>
+              <div className='reportTabs row sectionTabs'>
                 {(
                   [
                     ['pages', t('热门内容', 'Top pages')],

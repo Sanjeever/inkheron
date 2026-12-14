@@ -62,13 +62,12 @@ export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
           {t('开启全站评论', 'Enable comments')}
         </label>
       )}
-      <div className='row wrap'>
+      <div className='row wrap sectionTabs'>
         {(inbox
           ? (['inbox', 'unread'] as const)
           : (['pending', 'approved', 'spam'] as const)
         ).map(key => (
           <button
-            className={filter === key ? 'primary' : 'secondary'}
             aria-pressed={filter === key}
             key={key}
             onClick={() => {
