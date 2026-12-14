@@ -1,5 +1,8 @@
 // SVG 以图片方式隔离，解析失败时保留原始代码。
-export function diagrams(root: HTMLElement) {
+export function diagrams(
+  root: HTMLElement,
+  prepare?: (image: HTMLImageElement) => void
+) {
   const blocks = Array.from(
     root.querySelectorAll<HTMLElement>(
       'pre:not([hidden]) > code.language-mermaid'
@@ -28,6 +31,7 @@ export function diagrams(root: HTMLElement) {
       image.className = 'diagram'
       image.onload = () => {
         if (code.isConnected) {
+          prepare?.(image)
           code.parentNode!.parentNode!.insertBefore(image, code.parentNode)
           code.parentElement!.hidden = true
         }

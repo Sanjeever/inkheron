@@ -38,6 +38,8 @@
 
 ### Changed
 
+- Use arrow keys to browse search results and Enter to enlarge an article image. Escape closes either dialog and returns focus.
+
 - Long titles wrap in the editor. Press Enter in the title to start writing. Settings and media appear alongside the draft on larger screens.
 
 - Forms, menus and dialogs share clearer focus and selection states across light and dark themes. Transitions respect reduced motion.

@@ -53,7 +53,22 @@ export function ArticleTools({ lang }: { lang: Locale }) {
   const [blocks, setBlocks] = useState<HTMLPreElement[]>([])
   const [active, select] = useState('')
   const inline = useRef<HTMLDetailsElement>(null)
-  useEffect(() => diagrams(document.querySelector('article')!), [])
+  useEffect(() => {
+    const article = document.querySelector('article')!
+    const prepare = (image: HTMLImageElement) => {
+      if (image.closest('a')) return
+      image.tabIndex = 0
+      image.setAttribute('role', 'button')
+      image.setAttribute('aria-haspopup', 'dialog')
+      image.setAttribute(
+        'aria-label',
+        words(lang)('放大图片', 'Enlarge image') +
+          (image.alt ? ' · ' + image.alt : '')
+      )
+    }
+    article.querySelectorAll('img').forEach(prepare)
+    return diagrams(article, prepare)
+  }, [lang])
   useEffect(() => {
     const article = document.querySelector('article')!
     const headings = Array.from(

@@ -338,6 +338,12 @@ test('install, sign in, publish a revision and restrict its image', async ({
       '**published**'
     )
     await reader.screenshot({ path: testInfo.outputPath('search.png') })
+    await reader.keyboard.press('ArrowDown')
+    await expect(reader.locator('.searchBox a').first()).toBeFocused()
+    await reader.keyboard.press('ArrowUp')
+    await expect(reader.getByRole('searchbox')).toBeFocused()
+    await reader.keyboard.press('Escape')
+    await expect(reader.locator('.searchBox')).toBeHidden()
     await reader.close()
   })
   await test.step('read and adjust text with browser storage disabled', async () => {

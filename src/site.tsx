@@ -180,7 +180,8 @@ function Paper({
     () => ({ __html: article?.html ?? '' }),
     [article?.html]
   )
-  const [zoom, show] = useState('')
+  const viewer = useRef<HTMLDialogElement>(null)
+  const [zoom, show] = useState<HTMLImageElement>()
   const [top, back] = useState(false)
   const [reading, setReading] = useState(defaultReading)
   const notes = path === '/notes'
@@ -242,9 +243,8 @@ function Paper({
     const listener = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        open()
+        if (!viewer.current?.open) open()
       }
-      if (event.key === 'Escape') show('')
     }
     const scroll = () => back(window.scrollY > 600)
     document.addEventListener('keydown', listener)
@@ -370,7 +370,23 @@ function Paper({
                 fontSize: 'calc(var(--reading-size) + ' + reading.size + 'px)',
               }}
               onClick={e => {
-                if (e.target instanceof HTMLImageElement) show(e.target.src)
+                if (
+                  e.target instanceof HTMLImageElement &&
+                  e.target.matches('[role="button"]')
+                ) {
+                  e.target.focus({ preventScroll: true })
+                  show(e.target)
+                  viewer.current?.showModal()
+                }
+              }}
+              onKeyDown={e => {
+                if (
+                  e.target instanceof HTMLImageElement &&
+                  (e.key === 'Enter' || e.key === ' ')
+                ) {
+                  e.preventDefault()
+                  e.target.click()
+                }
               }}
               dangerouslySetInnerHTML={markup}
             />
@@ -514,8 +530,33 @@ function Paper({
           </a>
         </footer>
       </main>
-      <dialog ref={dialog} className='searchBox' onClose={() => search('')}>
+      <dialog
+        ref={dialog}
+        className='searchBox'
+        aria-label={t('搜索', 'Search')}
+        onClose={() => search('')}
+        onKeyDown={event => {
+          if (event.nativeEvent.isComposing) return
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.currentTarget.close()
+            return
+          }
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+          const items = Array.from(
+            event.currentTarget.querySelectorAll<HTMLElement>('input, a')
+          )
+          const index = items.indexOf(event.target as HTMLElement)
+          if (index < 0 || items.length < 2) return
+          event.preventDefault()
+          items[
+            (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) %
+              items.length
+          ].focus()
+        }}
+      >
         <div className='row'>
+          <Search size={18} aria-hidden />
           <input
             type='search'
             maxLength={96}
@@ -532,32 +573,41 @@ function Paper({
             <X size={17} />
           </button>
         </div>
-        {failed && (
-          <p role='alert'>
-            {t('无法加载搜索索引', 'Could not load the search index')}
-          </p>
-        )}
-        {results?.length === 0 && (
-          <p role='status'>{t('没有匹配的内容', 'No matches')}</p>
-        )}
-        {results?.map(x => (
-          <a key={x.id} href={x.path}>
-            <Highlight text={x.title || x.path} query={query} />
-            <small>
-              <Highlight text={x.excerpt} query={query} />
-            </small>
-          </a>
-        ))}
+        <div className='searchResults'>
+          {failed && (
+            <p role='alert'>
+              {t('无法加载搜索索引', 'Could not load the search index')}
+            </p>
+          )}
+          {results?.length === 0 && (
+            <p role='status'>{t('没有匹配的内容', 'No matches')}</p>
+          )}
+          {results?.map(x => (
+            <a key={x.id} href={x.path}>
+              <Highlight text={x.title || x.path} query={query} />
+              <small>
+                <Highlight text={x.excerpt} query={query} />
+              </small>
+            </a>
+          ))}
+        </div>
       </dialog>
-      {zoom && (
+      <dialog
+        ref={viewer}
+        className='zoom'
+        aria-label={t('图片预览', 'Image preview')}
+        onClose={() => show(undefined)}
+      >
         <button
-          className='zoom'
-          onClick={() => show('')}
+          onClick={() => viewer.current?.close()}
           aria-label={t('关闭', 'Close')}
         >
-          <img src={zoom} alt='' />
+          {zoom && (
+            <img className={zoom.className} src={zoom.src} alt={zoom.alt} />
+          )}
+          <X size={20} />
         </button>
-      )}
+      </dialog>
       {top && (
         <button
           className='icon toTop'
