@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useEffectEvent, useRef } from 'react'
+import { ImagePlus, Link2, Plus } from 'lucide-react'
 import { api, explain } from './api'
 import { labels, sections } from '../shared/paths'
 import { words } from '../shared/ui'
 import type { Locale } from '../shared/content'
 import type { Showcase } from '../shared/showcase'
-import Library, { Pager } from './library'
+import Library from './library'
+import { Pager, usePager } from './pager'
 export default function Manage({ lang }: { lang: Locale }) {
   const t = words(lang)
   const [kind, choose] = useState<Showcase['kind']>('projects')
@@ -12,32 +14,45 @@ export default function Manage({ lang }: { lang: Locale }) {
   const [data, load] = useState<{ enabled: boolean; rows: Showcase[] }>()
   const [item, edit] = useState<Showcase>()
   const [images, browse] = useState(false)
-  const [offset, page] = useState(0)
+  const { offset, page, size } = usePager(52, 240, 335)
   const [busy, set] = useState(false)
   const [error, fail] = useState('')
   const [version, refresh] = useState(0)
+  const picker = useRef<HTMLDivElement>(null)
+  const imageButton = useRef<HTMLButtonElement>(null)
+  const report = useEffectEvent((e: unknown) => fail(explain(lang, e)))
+  useEffect(() => {
+    if (images) picker.current?.querySelector('button')?.focus()
+    else imageButton.current?.focus()
+  }, [images])
   useEffect(() => {
     let active = true
+    fail('')
     load(undefined)
-    edit(undefined)
-    browse(false)
     api<NonNullable<typeof data>>(
       'showcase?' +
         new URLSearchParams({ kind, locale, offset: String(offset) })
     )
       .then(d => {
-        if (active) load(d)
+        if (active) {
+          if (!d.rows.length && offset) page(offset - size)
+          else load(d)
+        }
       })
-      .catch(e => fail(explain(lang, e)))
+      .catch(e => {
+        if (active) report(e)
+      })
     return () => {
       active = false
     }
-  }, [locale, kind, offset, version, lang])
+  }, [locale, kind, offset, version])
   async function run(method: string, value?: unknown, id = '') {
     set(true)
     fail('')
     try {
       await api('showcase' + id, method, value)
+      edit(undefined)
+      browse(false)
       refresh(v => v + 1)
     } catch (e) {
       fail(explain(lang, e))
@@ -47,7 +62,11 @@ export default function Manage({ lang }: { lang: Locale }) {
   }
   return (
     <section className='stack discussion'>
-      <fieldset className='row wrap filters' disabled={busy || !!item}>
+      <fieldset
+        hidden={images}
+        className='row wrap filters extensionFilters'
+        disabled={busy || !!item}
+      >
         <select
           aria-label={t('扩展', 'Extension')}
           value={kind}
@@ -73,18 +92,18 @@ export default function Manage({ lang }: { lang: Locale }) {
           <option value='en'>English</option>
           <option value='zh-CN'>简体中文</option>
         </select>
-        {data && (
-          <label className='row'>
-            <input
-              type='checkbox'
-              checked={data.enabled}
-              onChange={e => run('POST', { kind, enabled: e.target.checked })}
-            />
-            {t('启用', 'Enable')}
-          </label>
-        )}
+        <label className='row'>
+          <input
+            type='checkbox'
+            disabled={!data}
+            checked={data?.enabled ?? false}
+            onChange={e => run('POST', { kind, enabled: e.target.checked })}
+          />
+          {t('启用', 'Enable')}
+        </label>
         <button
-          className='secondary'
+          className='primary'
+          disabled={!data}
           onClick={() =>
             edit({
               id: crypto.randomUUID(),
@@ -99,14 +118,25 @@ export default function Manage({ lang }: { lang: Locale }) {
             })
           }
         >
+          <Plus size={16} />
           {t('添加', 'Add')}
         </button>
       </fieldset>
-      {error && <p role='alert'>{error}</p>}
+      {error && (
+        <div className='row wrap'>
+          <p role='alert'>{error}</p>
+          {!data && (
+            <button className='secondary' onClick={() => refresh(v => v + 1)}>
+              {t('重试', 'Retry')}
+            </button>
+          )}
+        </div>
+      )}
       {item ? (
         <>
           <form
-            className='stack'
+            hidden={images}
+            className='stack extensionForm'
             onSubmit={e => {
               e.preventDefault()
               void run('PUT', item)
@@ -132,7 +162,7 @@ export default function Manage({ lang }: { lang: Locale }) {
               />
             </label>
             {item.links.map((link, i) => (
-              <div className='row' key={i}>
+              <div className='extensionLink' key={i}>
                 <input
                   aria-label={t('链接名称', 'Link label')}
                   placeholder={t('名称', 'Label')}
@@ -176,15 +206,32 @@ export default function Manage({ lang }: { lang: Locale }) {
                 </button>
               </div>
             ))}
-            <button
-              type='button'
-              disabled={item.links.length >= 12}
-              onClick={() =>
-                edit({ ...item, links: [...item.links, { name: '', url: '' }] })
-              }
-            >
-              {t('添加链接', 'Add link')}
-            </button>
+            <div className='row wrap'>
+              <button
+                className='secondary'
+                type='button'
+                disabled={item.links.length >= 12}
+                onClick={() =>
+                  edit({
+                    ...item,
+                    links: [...item.links, { name: '', url: '' }],
+                  })
+                }
+              >
+                <Link2 size={16} />
+                {t('添加链接', 'Add link')}
+              </button>
+              <button
+                ref={imageButton}
+                className='secondary'
+                type='button'
+                aria-expanded={images}
+                onClick={() => browse(!images)}
+              >
+                <ImagePlus size={16} />
+                {t('选择图片', 'Choose image')}
+              </button>
+            </div>
             {item.image_id && (
               <>
                 <img
@@ -200,57 +247,75 @@ export default function Manage({ lang }: { lang: Locale }) {
                 </button>
               </>
             )}
-            <button type='button' onClick={() => browse(!images)}>
-              {t('选择图片', 'Choose image')}
-            </button>
-            <label>
-              {t('顺序', 'Order')}
-              <input
-                type='number'
-                min='0'
-                max='99999'
-                value={item.position}
-                onChange={e =>
-                  edit({ ...item, position: Number(e.target.value) })
-                }
-              />
-            </label>
-            <label className='row'>
-              <input
-                type='checkbox'
-                checked={!!item.visible}
-                onChange={e =>
-                  edit({ ...item, visible: e.target.checked ? 1 : 0 })
-                }
-              />
-              {t('公开展示', 'Public')}
-            </label>
-            <button disabled={busy} className='primary'>
-              {t('保存', 'Save')}
-            </button>
-            <button
-              type='button'
-              onClick={() => {
-                edit(undefined)
-                browse(false)
-              }}
-            >
-              {t('取消', 'Cancel')}
-            </button>
+            <div className='pair'>
+              <label>
+                {t('顺序', 'Order')}
+                <input
+                  type='number'
+                  min='0'
+                  max='99999'
+                  value={item.position}
+                  onChange={e =>
+                    edit({ ...item, position: Number(e.target.value) })
+                  }
+                />
+              </label>
+              <label className='row'>
+                <input
+                  type='checkbox'
+                  checked={!!item.visible}
+                  onChange={e =>
+                    edit({ ...item, visible: e.target.checked ? 1 : 0 })
+                  }
+                />
+                {t('公开展示', 'Public')}
+              </label>
+            </div>
+            <div className='row'>
+              <button disabled={busy} className='primary'>
+                {t('保存', 'Save')}
+              </button>
+              <button
+                type='button'
+                disabled={busy}
+                onClick={() => {
+                  edit(undefined)
+                  browse(false)
+                  fail('')
+                }}
+              >
+                {t('取消', 'Cancel')}
+              </button>
+            </div>
           </form>
           {images && (
-            <Library
-              lang={lang}
-              choose={img => {
-                edit({ ...item, image_id: img.id })
-                browse(false)
-              }}
-            />
+            <div ref={picker}>
+              <div className='row between'>
+                <h2>{t('媒体库', 'Media')}</h2>
+                <button onClick={() => browse(false)}>
+                  {t('关闭', 'Close')}
+                </button>
+              </div>
+              <Library
+                lang={lang}
+                choose={img => {
+                  edit({ ...item, image_id: img.id })
+                  browse(false)
+                }}
+              />
+            </div>
           )}
         </>
       ) : (
         <>
-          {data?.rows.slice(0, 20).map(row => (
+          {!error && !data?.rows.length && (
+            <p className='empty' role='status'>
+              {data
+                ? t('暂无内容', 'No entries yet')
+                : t('加载中…', 'Loading…')}
+            </p>
+          )}
+          {data?.rows.slice(0, size).map(row => (
             <div key={row.id} className='entry'>
               <button className='entryTitle' onClick={() => edit(row)}>
                 {row.title}
@@ -275,7 +340,8 @@ export default function Manage({ lang }: { lang: Locale }) {
             lang={lang}
             offset={offset}
             set={page}
-            more={(data?.rows.length ?? 0) > 20}
+            size={size}
+            more={(data?.rows.length ?? 0) > size}
           />
         </>
       )}
