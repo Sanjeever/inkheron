@@ -147,6 +147,8 @@ export async function groups(
     }
   }
   const name = Buffer.from(key, 'hex').toString()
+  if (Buffer.from(name).toString('hex') !== key)
+    return { posts: [], more: false }
   const order =
     kind === 'series' ? 'g.position,t.id' : 't.published_at desc,t.id'
   const rows = await env.DB.prepare(

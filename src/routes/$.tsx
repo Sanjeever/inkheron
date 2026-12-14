@@ -79,13 +79,11 @@ const loadSite = createServerFn({ method: 'GET' })
           ? 'zh-CN'
           : site.locale
     const path = data.slice(prefix(lang, site.locale).length) || '/'
+    if ((group || extension) && before && !before.startsWith('p'))
+      throw notFound()
     if (extension) {
       const kind = extension[1] as keyof typeof sections
-      if (
-        !((site.extensions ?? 0) & sections[kind]) ||
-        (before && !before.startsWith('p'))
-      )
-        throw notFound()
+      if (!((site.extensions ?? 0) & sections[kind])) throw notFound()
       const n = before ? Number(before.slice(1)) : 0
       const rows = await (
         await import('../server/showcase')

@@ -135,6 +135,14 @@ test('install, sign in, publish a revision and restrict its image', async ({
   expect(
     (
       await page.request.put('/api/v1/posts', {
+        headers,
+        data: { ...draft, locale: 'zh-CN' },
+      })
+    ).status()
+  ).toBe(409)
+  expect(
+    (
+      await page.request.put('/api/v1/posts', {
         data: { ...draft, version: draft.version - 1 },
         headers: { Origin: new URL(page.url()).origin },
       })
@@ -625,6 +633,10 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(links).toHaveCount(1)
     await reader.goto('/series')
     await reader.getByText('Routes').click()
+    const map = await (await request.get('/sitemap.xml?part=1')).text()
+    expect(map).toContain(new URL(reader.url()).pathname)
+    expect(map).toContain('/tags/' + Buffer.from('风景').toString('hex'))
+    expect(map).not.toContain('/locked')
     await expect(links.locator('h3')).toHaveText(['Page 0', 'Page 1', 'Page 2'])
     await links.nth(1).click()
     await expect(reader.locator('.seriesNav')).toContainText(

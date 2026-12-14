@@ -42,7 +42,7 @@ export async function manageMedia(request: Request, url: URL, id?: string) {
       (
         await db
           .prepare(
-            'select id,name,size from media where instr(lower(name),lower(?)) order by created_at desc,id limit 21 offset ?'
+            "select id,name,size from media where (?1='' or instr(lower(name),lower(?1))) order by created_at desc,id limit 21 offset ?2"
           )
           .bind(q, offset)
           .all()

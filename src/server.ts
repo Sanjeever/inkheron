@@ -10,7 +10,7 @@ import {
   sitemapPaths,
 } from './server/content'
 import { locale } from './shared/content'
-import { prefix } from './shared/paths'
+import { prefix, sections } from './shared/paths'
 import { unlock } from './server/reader'
 import { backup } from './server/backup'
 import { traffic } from './server/traffic'
@@ -33,17 +33,47 @@ async function feed(url: URL) {
         : site.locale
   const root = url.origin + prefix(lang, site.locale) + '/'
   if (url.pathname === '/sitemap.xml') {
-    const links = [
-      ...(['zh-CN', 'en'] as const).map(l => prefix(l, site.locale) + '/'),
-      ...(await sitemapPaths()).map(p => p.path),
+    const part = z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(10000)
+      .parse(url.searchParams.get('part'))
+    const { paths, parts } = await sitemapPaths(part, site.locale)
+    const index = !part && parts > 1
+    const element = index ? 'sitemap' : 'url'
+    const wrapper = index ? 'sitemapindex' : 'urlset'
+    const directory = [
+      '/',
+      '/tags',
+      '/series',
+      ...Object.entries(sections)
+        .filter(([, flag]) => flag & (site.extensions ?? 0))
+        .map(([key]) => '/~' + key),
     ]
+    const links = index
+      ? Array.from({ length: parts }, (_, i) => '/sitemap.xml?part=' + (i + 1))
+      : [
+          ...(part <= 1
+            ? (['zh-CN', 'en'] as const).flatMap(l =>
+                directory.map(p => prefix(l, site.locale) + p)
+              )
+            : []),
+          ...paths,
+        ]
     return new Response(
-      `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${links
+      `<?xml version="1.0" encoding="UTF-8"?><${wrapper} xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${links
         .map(
           path =>
-            '<url><loc>' + xml(new URL(path, url.origin).href) + '</loc></url>'
+            '<' +
+            element +
+            '><loc>' +
+            xml(new URL(path, url.origin).href) +
+            '</loc></' +
+            element +
+            '>'
         )
-        .join('')}</urlset>`,
+        .join('')}</${wrapper}>`,
       {
         headers: {
           'Content-Type': 'application/xml; charset=utf-8',

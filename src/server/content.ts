@@ -58,14 +58,15 @@ export async function save(
           .bind(d.content_id, d.kind, now),
         db
           .prepare(
-            'insert into content_translations(id,content_id,locale,import_key,suggested_at) values(?,?,?,?,?)'
+            'insert into content_translations(id,content_id,locale,import_key,suggested_at) select ?,id,?,?,? from contents where id=? and kind=?'
           )
           .bind(
             d.id,
-            d.content_id,
             d.locale,
             source?.key ?? null,
-            source?.date ?? null
+            source?.date ?? null,
+            d.content_id,
+            d.kind
           ),
         db
           .prepare(
@@ -74,15 +75,15 @@ export async function save(
           .bind(d.id, ...params),
       ])
     } catch (e) {
-      if (String(e).includes('UNIQUE constraint'))
-        throw new HttpError(409, 'conflict')
+      if (String(e).includes('constraint')) throw new HttpError(409, 'conflict')
       throw e
     }
   } else {
     const result = await db
       .prepare(`update content_drafts set title=?,slug=?,description=?,tags=?,markdown=?,updated_at=?,version=version+1
-      where id=? and version=? and exists(select 1 from content_translations where id=? and trashed_at is null)`)
-      .bind(...params, d.id, d.version, d.id)
+      where id=? and version=? and exists(select 1 from content_translations t join contents c on t.content_id=c.id
+      where t.id=? and t.trashed_at is null and t.content_id=? and t.locale=? and c.kind=?)`)
+      .bind(...params, d.id, d.version, d.id, d.content_id, d.locale, d.kind)
       .run()
     if (!result.meta.changes) throw new HttpError(409, 'conflict')
   }
@@ -152,13 +153,11 @@ async function publishDraft(id: string, input: unknown) {
       db
         .prepare('insert into content_renders(id,html) values(?,?)')
         .bind(rid, html),
-      ...images.map(key =>
-        db
-          .prepare(
-            'insert into media_references(revision_id,media_id) values(?,?)'
-          )
-          .bind(rid, key)
-      ),
+      db
+        .prepare(
+          'insert into media_references(revision_id,media_id) select ?,value from json_each(?)'
+        )
+        .bind(rid, JSON.stringify(images)),
       activate,
       db
         .prepare(`delete from content_revisions where translation_id=? and id not in
@@ -266,14 +265,14 @@ export async function manage(request: Request, parts: string[]) {
               metadata +
                 ' ' +
                 joins +
-                ` where ${where} and ${condition} and instr(lower(d.title||' '||d.tags||' '||d.slug),lower(?)) order by ${order},t.id limit 21 offset ?`
+                ` where ${where} and ${condition} ${q ? "and instr(lower(d.title||' '||d.tags||' '||d.slug),lower(?))" : ''} order by ${order},t.id limit 21 offset ?`
             )
             .bind(
               ...(category && category !== 'trash' ? [category] : []),
               ...(condition.includes('?')
                 ? [condition.startsWith('t.published_at') ? Date.now() : filter]
                 : []),
-              q,
+              ...(q ? [q] : []),
               offset
             )
             .all<EntrySummary>()
@@ -397,13 +396,25 @@ export async function listPublic(
       .all<PublicItem>()
   ).results
 }
-export async function sitemapPaths() {
-  return (
-    await env.DB.prepare(`select path from content_translations t where ${visible}
-    and visibility='public' and current_revision is not null`)
-      .bind(Date.now())
-      .all<{ path: string }>()
-  ).results
+export async function sitemapPaths(part: number, base: Locale) {
+  const source = `with live as (
+    select id,current_revision,path,case when locale=?1 then '' else '/'||locale end as root
+    from content_translations where trashed_at is null and visibility='public' and current_revision is not null and published_at<=?2
+  ), urls as (
+    select path from live
+    union all select distinct l.root||'/tags/'||lower(hex(g.name)) from live l join revision_tags g on g.revision_id=l.current_revision
+    union all select distinct l.root||'/series/'||lower(hex(s.name)) from live l join series s on s.translation_id=l.id
+  )`
+  const size = 5000
+  const rows = await env.DB.prepare(
+    source +
+      ' select path,count(*) over() as total from urls order by path limit ?3 offset ?4'
+  )
+    .bind(base, Date.now(), size, Math.max(0, part - 1) * size)
+    .all<{ path: string; total: number }>()
+  const parts = Math.ceil((rows.results[0]?.total ?? 0) / size)
+  if (part > 0 && !rows.results.length) throw new HttpError(404, 'missing')
+  return { paths: rows.results.map(r => r.path), parts }
 }
 export async function searchPublic(lang: Locale, raw: string) {
   const query = z
@@ -452,7 +463,8 @@ export async function readPublic(path: string, origin: string) {
       .prepare(`with target as (select content_id,locale from content_translations where path=?)
       ${listing} ${published} where ${visible} and t.visibility='public'
       and t.content_id in (select id from contents where kind='page' union all select content_id from target)
-      and (t.locale=(select locale from target) or t.content_id=(select content_id from target))`)
+      and (t.locale=(select locale from target) or t.content_id=(select content_id from target))
+      order by (t.content_id=(select content_id from target)) desc,t.id limit 26`)
       .bind(path, now),
   ])
   const site = settings.results[0] as SiteInfo | undefined
@@ -520,7 +532,7 @@ export async function articleLinks(lang: Locale) {
         published +
         ' where ' +
         visible +
-        " and t.visibility='public' and t.content_id in (select id from contents where kind='page') and t.locale=?"
+        " and t.visibility='public' and t.content_id in (select id from contents where kind='page') and t.locale=? order by t.id limit 24"
     )
       .bind(Date.now(), lang)
       .all<PublicItem>()
