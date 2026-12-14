@@ -6,6 +6,8 @@
 
 ### Added
 
+- See who can read each entry alongside its publication status in the admin list.
+- Compare the title, description, tags and Markdown with a revision before loading it into the draft.
 - Start with an optional bilingual literary journal and remove unchanged samples from site settings.
 
 - Manage expiring tokens for the [v1 API](docs/api.md).
@@ -35,6 +37,9 @@
 
 ### Changed
 
+- Browse 30 days of traffic samples in an interactive chart and compare shares by page or source.
+- Public lists use small text links and arrows for pagination. Previous page replaces First page.
+- The header marks the current section.
 - Admin lists adapt to the viewport. Settings now has separate sections for the site, account, API tokens, image cleanup and backups.
 - Upload images and preview imports with a file picker or drag and drop. Failed uploads identify the affected files.
 
@@ -44,6 +49,8 @@
 
 ### Fixed
 
+- Approved comments appear below the article without opening the comment form.
+- Page links stay in the same order and position when moving between the home page and articles.
 - Refreshing an admin section or saved draft keeps it open. Browser history now follows admin navigation.
 - Keep the sidebar within the viewport and align extension controls and API permissions with their labels.
 

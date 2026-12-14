@@ -41,8 +41,10 @@ Check offline edits on other devices before permanently deleting an image.
 
 Use **New** to write a post, then **Publish**. Editing the draft leaves the
 published revision intact. Use **Post settings** for visibility, scheduling,
-history and withdrawal. For password protection set a reading password of at
-least eight characters. Leaving it blank on a protected post keeps the current
+history and withdrawal. The admin list shows who can read each entry. In the
+revision history, compare a revision with the current draft before loading it.
+For password protection, set a reading password of at least eight characters.
+Leaving it blank on a protected post keeps the current
 one. An unlocked browser can read the post and its images for 24 hours.
 
 The default article URL is `/posts/{slug}`. Change **Post permalink pattern**
@@ -57,6 +59,9 @@ Use a `mermaid` fence for diagrams.
 
 Comments and analytics start disabled. Enable them in **Comments** and
 **Analytics**. Use **Notifications** to review guest submissions.
+Approved comments appear below articles with comments enabled. Analytics
+shows a 25% random sample of eligible visits over the last 30 days, grouped by UTC date.
+
 Drop images into **Media** or select **Upload images**. **Import** accepts
 Markdown, linked images and ZIP files by drop or file picker. Review the
 preview before importing. New entries start as drafts by default.
