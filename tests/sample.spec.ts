@@ -51,6 +51,23 @@ test('install a bilingual journal and clean up without losing edits or reused im
     .innerText()
   expect(code.split('\n').filter(line => line.trim())).toHaveLength(17)
   await page.goto('/')
+  const nav = page.locator('.mast nav a:not(.icon)')
+  const order = await nav.allTextContents()
+  for (const path of [
+    '/now',
+    '/books',
+    '/about',
+    '/archive',
+    '/series',
+    '/~albums',
+  ]) {
+    await page.locator(`.mast nav a[href="${path}"]`).click()
+    await expect(nav).toHaveText(order)
+    await expect(
+      page.locator('.mast nav a[aria-current=page]')
+    ).toHaveAttribute('href', path)
+  }
+  await page.goto('/')
   await expect(page.locator('.post')).toHaveCount(15)
   await page.getByRole('link', { name: 'Next page' }).click()
   await expect(page.locator('.post')).toHaveCount(3)

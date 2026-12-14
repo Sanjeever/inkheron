@@ -454,6 +454,11 @@ export async function searchPublic(lang: Locale, raw: string) {
     excerpt: excerptText(row.excerpt, query),
   }))
 }
+const pageLinks = (
+  language: string
+) => `select t.id ${published} where ${visible}
+  and t.visibility='public' and t.locale=${language} and c.kind='page' order by t.id limit 24`
+
 export async function readPublic(path: string, origin: string) {
   const db = env.DB
   const now = Date.now()
@@ -469,12 +474,12 @@ export async function readPublic(path: string, origin: string) {
       where ${visible} and t.visibility in ('public','unlisted','password') and t.path=?`)
       .bind(readerDigest(getRequest()), now, now, path),
     db
-      .prepare(`with target as (select content_id,locale from content_translations where path=?)
+      .prepare(`with target as (select content_id,locale from content_translations where path=?),
+        pages as (${pageLinks('(select locale from target)')})
       ${listing} ${published} where ${visible} and t.visibility='public'
-      and t.content_id in (select id from contents where kind='page' union all select content_id from target)
-      and (t.locale=(select locale from target) or t.content_id=(select content_id from target))
-      order by (t.content_id=(select content_id from target)) desc,t.id limit 26`)
-      .bind(path, now),
+      and (t.id in (select id from pages) or t.content_id=(select content_id from target))
+      order by t.id`)
+      .bind(path, now, now),
   ])
   const site = settings.results[0] as SiteInfo | undefined
   const meta = current.results[0] as
@@ -536,12 +541,7 @@ export async function readPublic(path: string, origin: string) {
 export async function articleLinks(lang: Locale) {
   return (
     await env.DB.prepare(
-      listing +
-        ' ' +
-        published +
-        ' where ' +
-        visible +
-        " and t.visibility='public' and t.content_id in (select id from contents where kind='page') and t.locale=? order by t.id limit 24"
+      `${listing} ${published} where t.id in (${pageLinks('?')}) order by t.id`
     )
       .bind(Date.now(), lang)
       .all<PublicItem>()

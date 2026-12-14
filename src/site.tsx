@@ -159,6 +159,12 @@ function Paper({
   const [reading, setReading] = useState(defaultReading)
   const notes = path === '/notes'
   const archive = path === '/archive'
+  const current = (href: string) =>
+    path === href
+      ? 'page'
+      : (href === '/tags' || href === '/series') && path.startsWith(href + '/')
+        ? 'location'
+        : undefined
   const list =
     group?.posts ?? items.filter(x => x.kind === (notes ? 'note' : 'post'))
   const date = (v: number) =>
@@ -221,28 +227,45 @@ function Paper({
   return (
     <div className='reader' lang={lang}>
       <header className='mast row between'>
-        <a className='logo' href={base + '/'}>
+        <a className='logo' href={base + '/'} aria-current={current('/')}>
           <img src='/heron.svg' width='26' height='26' alt='' />
           {site.name}
         </a>
         <nav className='row'>
-          <a href={base + '/archive'}>{t('归档', 'Archive')}</a>
-          <a href={base + '/notes'}>{t('动态', 'Notes')}</a>
-          <a href={base + '/tags'}>{t('标签', 'Tags')}</a>
-          <a href={base + '/series'}>{t('合集', 'Series')}</a>
+          <a href={base + '/archive'} aria-current={current('/archive')}>
+            {t('归档', 'Archive')}
+          </a>
+          <a href={base + '/notes'} aria-current={current('/notes')}>
+            {t('动态', 'Notes')}
+          </a>
+          <a href={base + '/tags'} aria-current={current('/tags')}>
+            {t('标签', 'Tags')}
+          </a>
+          <a href={base + '/series'} aria-current={current('/series')}>
+            {t('合集', 'Series')}
+          </a>
           {!!site.extensions &&
             Object.entries(sections).map(
               ([key, bit]) =>
                 (site.extensions! & bit) !== 0 && (
-                  <a key={key} href={base + '/~' + key}>
+                  <a
+                    key={key}
+                    href={base + '/~' + key}
+                    aria-current={current('/~' + key)}
+                  >
                     {labels(lang)[key as keyof typeof sections]}
                   </a>
                 )
             )}
           {items
             .filter(d => d.kind === 'page' && d.locale === lang)
+            .slice(0, 24)
             .map(d => (
-              <a key={d.id} href={d.path}>
+              <a
+                key={d.id}
+                href={d.path}
+                aria-current={d.path === base + path ? 'page' : undefined}
+              >
                 {d.title}
               </a>
             ))}

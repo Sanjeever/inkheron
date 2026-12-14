@@ -1016,6 +1016,11 @@ label.row:has(> input:disabled) {
   gap: 19px;
   font-size: 14px;
 }
+.mast nav a[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1.5px;
+}
 .mast nav .icon + .icon,
 .mast nav .readingMenu,
 .mast nav .readingMenu + .icon {
