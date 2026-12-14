@@ -2063,7 +2063,11 @@ html:has(dialog:modal) {
   width: 100%;
   height: 100%;
   cursor: zoom-out;
-  outline-offset: -3px;
+  outline: none;
+}
+.zoom button:focus-visible svg {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .zoom svg {
   position: absolute;
@@ -2081,7 +2085,11 @@ html:has(dialog:modal) {
   max-width: 94vw;
 }
 .zoom img.diagram {
+  width: min(94vw, 1280px);
+  object-fit: contain;
   background: white;
+  padding: 12px;
+  border-radius: 6px;
 }
 .toTop {
   position: fixed;
