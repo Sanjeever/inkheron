@@ -47,32 +47,36 @@ export function useNavigationMenu(breakpoint: string) {
 export function Theme({ lang }: { lang: Locale }) {
   const [value, set] = useState('system')
   const t = words(lang)
-  const modes = ['system', 'light', 'dark']
+  const modes: Record<string, string> = {
+    system: t('跟随系统', 'System'),
+    light: t('浅色', 'Light'),
+    dark: t('深色', 'Dark'),
+  }
   useEffect(() => {
     set(document.documentElement.dataset.theme ?? 'system')
   }, [])
-  const label =
-    t('主题', 'Theme') +
-    ' · ' +
-    [t('跟随系统', 'System'), t('浅色', 'Light'), t('深色', 'Dark')][
-      modes.indexOf(value)
-    ]
+  const label = t('主题', 'Theme')
   const Icon = value === 'system' ? Monitor : value === 'light' ? Sun : Moon
   return (
-    <button
-      type='button'
-      className='icon'
-      title={label}
-      aria-label={label}
-      onClick={() => {
-        const next = modes[(modes.indexOf(value) + 1) % 3]
-        localStorage.setItem('theme', next)
-        document.documentElement.dataset.theme = next
-        set(next)
-      }}
-    >
-      <Icon size={17} />
-    </button>
+    <span className='icon themePicker' title={label + ' · ' + modes[value]}>
+      <Icon size={17} aria-hidden />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={event => {
+          const next = event.target.value
+          localStorage.setItem('theme', next)
+          document.documentElement.dataset.theme = next
+          set(next)
+        }}
+      >
+        {Object.entries(modes).map(([key, name]) => (
+          <option key={key} value={key}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </span>
   )
 }
 export function Logo() {
