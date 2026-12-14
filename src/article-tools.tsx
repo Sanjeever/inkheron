@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Copy } from 'lucide-react'
+import { Check, ChevronDown, Copy, List } from 'lucide-react'
 import type { Locale } from './shared/content'
 import { words } from './shared/ui'
 import { diagrams } from './client/diagrams'
@@ -123,7 +123,11 @@ export function ArticleTools({ lang }: { lang: Locale }) {
             </nav>
           </aside>
           <details className='inlineOutline' ref={inline}>
-            <summary>{title}</summary>
+            <summary>
+              <List size={16} aria-hidden />
+              {title}
+              <ChevronDown size={16} aria-hidden />
+            </summary>
             <nav className='chapters' aria-label={title}>
               {links}
             </nav>
