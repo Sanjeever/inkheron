@@ -38,6 +38,8 @@
 
 ### Changed
 
+- The homepage opens with the latest post and its summary. Index view also shows its cover when available. Dates under year headings use a shorter format.
+
 - Use arrow keys to browse search results and Enter to enlarge an article image. Escape closes either dialog and returns focus.
 
 - Long titles wrap in the editor. Press Enter in the title to start writing. Settings and media appear alongside the draft on larger screens.

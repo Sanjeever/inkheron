@@ -186,6 +186,7 @@ function Paper({
   const [reading, setReading] = useState(defaultReading)
   const notes = path === '/notes'
   const archive = path === '/archive'
+  const home = path === '/'
   const page = before?.startsWith('p') ? Number(before.slice(1)) : 0
   const prev = page > 1 ? 'p' + (page - 1) : previous
   const current = (href: string) =>
@@ -197,10 +198,12 @@ function Paper({
         : undefined
   const list =
     group?.posts ?? items.filter(x => x.kind === (notes ? 'note' : 'post'))
-  const date = (v: number) =>
+  const layout = archive ? 'index' : site.layout
+  const featured = home && !before ? list[0] : undefined
+  const date = (v: number, withYear = true) =>
     new Intl.DateTimeFormat(lang, {
       timeZone: site.timezone,
-      year: 'numeric',
+      year: withYear ? 'numeric' : undefined,
       month: 'short',
       day: 'numeric',
     }).format(v)
@@ -420,7 +423,7 @@ function Paper({
           </>
         ) : (
           <>
-            <h1>
+            <h1 className={home && list.length ? 'sr-only' : undefined}>
               {group
                 ? group.title
                 : notes
@@ -473,35 +476,53 @@ function Paper({
                 {t('尚未发布内容', 'Nothing published yet')}
               </p>
             )}
-            {list.map((item, i) => (
-              <div key={item.id}>
-                {!group &&
-                  (!i ||
-                    year(list[i - 1].published_at) !==
-                      year(item.published_at)) && (
+            {list.map((item, i) => {
+              const lead = item === featured
+              const previousItem = list[i - 1]
+              const showYear =
+                !group &&
+                !lead &&
+                (!previousItem ||
+                  previousItem === featured ||
+                  year(previousItem.published_at) !== year(item.published_at))
+              const cover = layout === 'journal' || (lead && layout === 'index')
+              const title = item.title || item.description
+              return (
+                <div key={item.id}>
+                  {showYear && (
                     <h2 className='year'>{year(item.published_at)}</h2>
                   )}
-                <a
-                  href={item.path}
-                  className={'post ' + (archive ? 'index' : site.layout)}
-                >
-                  <div>
-                    {!archive && site.layout === 'journal' && item.cover && (
-                      <img loading='lazy' src={'/media/' + item.cover} alt='' />
+                  <a
+                    href={item.path}
+                    className={'post ' + layout + (lead ? ' lead' : '')}
+                  >
+                    {cover && item.cover && (
+                      <img
+                        loading={lead ? 'eager' : 'lazy'}
+                        src={'/media/' + item.cover}
+                        alt=''
+                      />
                     )}
-                    <h3>
-                      {item.title ||
-                        item.description ||
-                        date(item.published_at)}
-                    </h3>
-                    {!archive &&
-                      site.layout !== 'index' &&
-                      item.description && <p>{item.description}</p>}
-                  </div>
-                  <time>{date(item.published_at)}</time>
-                </a>
-              </div>
-            ))}
+                    <div>
+                      <h3>{title || date(item.published_at)}</h3>
+                      {(lead || layout !== 'index') &&
+                        item.description &&
+                        item.description !== title && <p>{item.description}</p>}
+                    </div>
+                    {title && (
+                      <time
+                        dateTime={new Date(item.published_at).toISOString()}
+                      >
+                        {date(
+                          item.published_at,
+                          lead || !!group || layout === 'journal'
+                        )}
+                      </time>
+                    )}
+                  </a>
+                </div>
+              )
+            })}
             {(next || before) && (
               <nav
                 className='readerPages row'

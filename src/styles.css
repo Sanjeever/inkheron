@@ -1137,7 +1137,9 @@ label.row:has(> input:disabled) {
 .readingChoice button[aria-pressed='true'] {
   background: var(--raised);
   color: var(--fg);
-  box-shadow: 0 0 0 1px var(--line), 0 1px 3px #0002;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 3px #0002;
   font-weight: 550;
 }
 @media (min-width: 761px) {
@@ -1747,7 +1749,7 @@ html:has(.reader) {
   padding: 0 24px;
   overflow-wrap: anywhere;
 }
-.paper h1 {
+.paper > h1:not(.sr-only) {
   font: 600 clamp(32px, 4vw, 42px)/1.32 var(--serif);
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
@@ -1759,7 +1761,14 @@ html:has(.reader) {
   gap: 16px;
   color: var(--accent);
   font: 500 13px var(--mono);
-  margin: 36px 0 10px;
+  margin: 32px 0 10px;
+}
+.paper > .sr-only + div .year {
+  margin-top: 0;
+}
+.paper > h1 + .post,
+.paper > h1:not(.sr-only) + div:has(.post):not(:has(.year)) {
+  margin-top: 20px;
 }
 .year::after {
   content: '';
@@ -1771,16 +1780,27 @@ html:has(.reader) {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  padding: 13px 0;
+  gap: 20px;
+  padding: 12px 0;
+  border-radius: var(--radius);
+  transition:
+    color var(--quick),
+    background-color var(--quick),
+    box-shadow var(--quick);
+}
+.post:not(.lead, .journal):is(:hover, :focus-visible) {
+  background: var(--surface);
+  box-shadow: 0 0 0 8px var(--surface);
+  outline-offset: 8px;
 }
 .post h3 {
   font-size: 17px;
   line-height: 1.6;
   font-weight: 480;
+  text-wrap: pretty;
   overflow-wrap: anywhere;
 }
-.post:is(:hover, :focus-visible) time {
+.post:is(:hover, :focus-visible) :is(time, small) {
   color: inherit;
 }
 time {
@@ -1789,26 +1809,65 @@ time {
 }
 .post p {
   color: var(--muted);
-  margin-top: 6px;
-  line-height: 1.8;
+  margin-top: 8px;
+  line-height: 1.7;
+  font-size: 15px;
 }
-.post.journal h3 {
-  font: 600 26px/1.5 var(--serif);
+.post.journal h3,
+.post.lead h3 {
+  font: 600 26px/1.35 var(--serif);
+  text-wrap: balance;
+  letter-spacing: -0.02em;
 }
 .post.journal {
   display: block;
   margin-bottom: 32px;
 }
-.post.journal img {
+.post img {
   width: 100%;
-  aspect-ratio: 2/1;
+  aspect-ratio: 16/9;
   object-fit: cover;
-  border-radius: 5px;
+  border-radius: var(--radius);
   margin-bottom: 18px;
 }
 .post.journal time {
   display: block;
   margin-top: 10px;
+}
+.post.lead {
+  padding: 0;
+  margin-bottom: 0;
+}
+.post.lead h3 {
+  font-size: clamp(28px, 4vw, 36px);
+  line-height: 1.2;
+}
+.post.lead p {
+  margin-top: 12px;
+}
+.lead:not(.journal) {
+  display: grid;
+  gap: 16px 32px;
+}
+.lead:not(.journal) time {
+  grid-row: 1;
+  align-self: end;
+}
+.lead:not(.journal) img {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+  width: clamp(200px, 32vw, 288px);
+  aspect-ratio: 4/3;
+  margin: 0;
+}
+.lead:not(.journal) div {
+  align-self: start;
+}
+.post.list:not(.lead) {
+  padding-block: 18px;
+}
+.post.list:not(.lead) h3 {
+  font-weight: 580;
 }
 .byline {
   display: flex;
@@ -2229,9 +2288,24 @@ html:has(dialog:modal) {
   .prose {
     font-size: 16px;
   }
-  .post:has(time) {
+  .post.list:not(.lead) {
     display: grid;
-    gap: 4px;
+    gap: 8px;
+  }
+  .lead:not(.journal) {
+    gap: 12px;
+  }
+  .lead:not(.journal) img {
+    grid-area: auto;
+    width: 100%;
+    aspect-ratio: 16/9;
+    margin-bottom: 6px;
+  }
+  .lead:not(.journal) time {
+    grid-row: auto;
+  }
+  .post.index:not(.lead) h3 {
+    font-size: 16px;
   }
   .dashboard {
     display: block;
