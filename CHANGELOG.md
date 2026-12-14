@@ -49,6 +49,7 @@
 
 ### Fixed
 
+- Display equations no longer show a vertical scrollbar around fractions. Wide equations can still scroll horizontally.
 - Approved comments appear below the article without opening the comment form.
 - Page links stay in the same order and position when moving between the home page and articles.
 - Refreshing an admin section or saved draft keeps it open. Browser history now follows admin navigation.

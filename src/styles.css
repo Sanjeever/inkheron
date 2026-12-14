@@ -1648,7 +1648,13 @@ time {
   border: 1px solid var(--line);
 }
 .prose .katex-display {
-  overflow: auto;
+  margin-block: 0.4em;
+  padding-block: 0.6em;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.prose .katex-display > .katex {
+  min-width: max-content;
 }
 .searchBox {
   margin: 12vh auto 0;

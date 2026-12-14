@@ -116,6 +116,18 @@ test('install a bilingual journal and clean up without losing edits or reused im
   await page.goto('/posts/rain')
   await expect(page.locator('article img.diagram')).toBeVisible()
   await expect(page.locator('article .katex')).toHaveCount(3)
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+  const formula = page.locator('article .katex-display')
+  const viewport = page.viewportSize()!
+  for (const width of [320, viewport.width]) {
+    await page.setViewportSize({ ...viewport, width })
+    expect(
+      await formula.evaluate(el => [
+        el.scrollWidth - el.clientWidth,
+        el.scrollHeight - el.clientHeight,
+      ])
+    ).toEqual([0, 0])
+  }
   await expect(page.locator('article table')).toBeVisible()
   await expect(page.locator('article .hljs-keyword').first()).toBeVisible()
   await page.locator('article summary').click()
