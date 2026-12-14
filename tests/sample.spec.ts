@@ -86,6 +86,8 @@ test('install a bilingual journal and clean up without losing edits or reused im
   await page.goto('/')
   const nav = page.locator('.mast nav a:not(.icon)')
   const order = await nav.allTextContents()
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+  const firstLink = await nav.first().boundingBox()
   for (const path of [
     '/now',
     '/books',
@@ -96,10 +98,17 @@ test('install a bilingual journal and clean up without losing edits or reused im
   ]) {
     await page.locator(`.mast nav a[href="${path}"]`).click()
     await expect(nav).toHaveText(order)
+    await page.evaluate(() => document.fonts.ready.then(() => true))
+    expect((await nav.first().boundingBox())?.x).toBe(firstLink?.x)
     await expect(
       page.locator('.mast nav a[aria-current=page]')
     ).toHaveAttribute('href', path)
   }
+  await page.goto('/archive')
+  await expect(page.getByRole('link', { name: '简体中文' })).toHaveAttribute(
+    'href',
+    '/zh-CN/archive'
+  )
   await page.goto('/')
   await expect(page.locator('.post')).toHaveCount(15)
   await page.getByRole('link', { name: 'Next page' }).click()

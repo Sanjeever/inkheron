@@ -155,7 +155,7 @@ function Paper({
       item => item.content_id === article?.content_id && item.locale !== lang
     )?.path ??
     prefix(lang === 'en' ? 'zh-CN' : 'en', site.locale) +
-      (showcase ? path : '/')
+      (article || group?.posts ? '/' : path)
   const dialog = useRef<HTMLDialogElement>(null)
   const [results, setResults] = useState<Result[]>()
   const [query, search] = useState('')
@@ -174,7 +174,8 @@ function Paper({
   const current = (href: string) =>
     path === href
       ? 'page'
-      : (href === '/tags' || href === '/series') && path.startsWith(href + '/')
+      : (href === '/tags' || href === '/series' || href === '/notes') &&
+          path.startsWith(href + '/')
         ? 'location'
         : undefined
   const list =
@@ -243,7 +244,7 @@ function Paper({
           <img src='/heron.svg' width='26' height='26' alt='' />
           {site.name}
         </a>
-        <nav className='row'>
+        <nav className='row' aria-label={t('主导航', 'Main navigation')}>
           <a href={base + '/archive'} aria-current={current('/archive')}>
             {t('归档', 'Archive')}
           </a>
@@ -281,24 +282,32 @@ function Paper({
                 {d.title}
               </a>
             ))}
-          <button
-            className='icon'
-            aria-label={t('搜索', 'Search')}
-            onClick={open}
-          >
-            <Search size={16} />
-          </button>
-          <a
-            href={switchTo}
-            className='icon'
-            aria-label={t('English', '简体中文')}
-          >
-            <Languages size={17} />
-          </a>
-          {article && (
-            <ReadingSettings value={reading} change={setReading} lang={lang} />
-          )}
-          <Theme lang={lang} />
+          <div className='readerTools row'>
+            <button
+              className='icon'
+              aria-label={t('搜索', 'Search')}
+              title={t('搜索', 'Search')}
+              onClick={open}
+            >
+              <Search size={16} />
+            </button>
+            <a
+              href={switchTo}
+              className='icon'
+              aria-label={t('English', '简体中文')}
+              title={t('English', '简体中文')}
+            >
+              <Languages size={17} />
+            </a>
+            {article && (
+              <ReadingSettings
+                value={reading}
+                change={setReading}
+                lang={lang}
+              />
+            )}
+            <Theme lang={lang} />
+          </div>
         </nav>
       </header>
       <main className='paper' data-width={article ? reading.width : undefined}>
@@ -346,6 +355,7 @@ function Paper({
             {article.comments && (
               <Comments
                 key={article.id}
+                timezone={site.timezone}
                 id={article.id}
                 lang={lang}
                 siteKey={article.turnstile}

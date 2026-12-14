@@ -7,11 +7,13 @@ import { api, explain } from './api'
 export default function Comments({
   lang,
   id,
+  timezone,
   siteKey,
   initial,
 }: {
   lang: Locale
   id: string
+  timezone: string
   siteKey?: string
   initial: CommentRow[]
 }) {
@@ -164,7 +166,7 @@ export default function Comments({
             )}
             <time dateTime={new Date(c.created_at).toISOString()}>
               {new Date(c.created_at).toLocaleDateString(lang, {
-                timeZone: 'UTC',
+                timeZone: timezone,
               })}
             </time>
           </div>
