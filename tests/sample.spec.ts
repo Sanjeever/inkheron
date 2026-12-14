@@ -51,6 +51,29 @@ test('install a bilingual journal and clean up without losing edits or reused im
     analytics: 0,
   })
   expect(before.media).toHaveLength(15)
+  await page.getByLabel('Filter', { exact: true }).selectOption('en')
+  await page.getByText('What an Egret Wrote in Water', { exact: true }).click()
+  await page.getByLabel('Post settings').click()
+  await page.getByText(/Revision history/).click()
+  const first = page.locator('.panel details button').last()
+  await first.click()
+  const diff = page.getByRole('dialog')
+  await expect(diff.locator('del').first()).toHaveText(/What an Egret/)
+  await expect(diff.locator('ins').first()).toContainText(
+    'The Flats in December'
+  )
+  await page.keyboard.press('Escape')
+  await expect(first).toBeVisible()
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
+    'What an Egret Wrote in Water'
+  )
+  await first.click()
+  await diff.getByText('Load into draft').click()
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
+    'The Flats in December'
+  )
+  await page.getByLabel('Back', { exact: true }).click()
+  await expect(page.locator('.dashboard')).toBeVisible()
   await page.goto('/zh-CN/~projects')
   await expect(
     page.getByRole('link', { name: '阅读手记' }).nth(2)
@@ -105,6 +128,7 @@ test('install a bilingual journal and clean up without losing edits or reused im
   expect((await request.get(image!)).ok()).toBe(true)
   const [entry] = await get('posts?q=egret&filter=en&kind=post')
   const original = await get('posts/' + entry.id)
+  expect(original.title).toBe('The Flats in December')
   const own = {
     ...makeDraft('en'),
     title: 'My entry',

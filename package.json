@@ -36,6 +36,7 @@
     "@zip.js/zip.js": "^2.25.1",
     "beautiful-mermaid": "^1.1.3",
     "codemirror": "^6.0.2",
+    "diff": "^9.0.0",
     "drizzle-orm": "^0.45.4",
     "highlight.js": "^11.12.0",
     "i18next": "^27.2.12",

@@ -42,6 +42,7 @@ import Library from './library'
 import { api, explain } from './api'
 import { downloadDraft, fromMarkdown } from './files'
 import { liveMarkdown } from './live-markdown'
+import { RevisionPreview, type Revision } from './revision'
 import { deriveReaderKey } from '../shared/reader-key'
 import 'katex/dist/katex.min.css'
 
@@ -67,6 +68,10 @@ export default function Editor({ initial, local, lang, close }: Props) {
       .slice(0, 16)
   })
   const [history, setHistory] = useState<Snapshot[]>([])
+  const [selected, setSelected] = useState<{
+    version: number
+    revision: Revision
+  }>()
   const [mode, setMode] = useState<Mode>(() =>
     localStorage.getItem('inkheron.editor') === 'live' ? 'live' : 'write'
   )
@@ -845,24 +850,41 @@ export default function Editor({ initial, local, lang, close }: Props) {
           {history.length > 0 && (
             <details>
               <summary>
-                {t('载入历史版本', 'Load a revision')} · {history.length}
+                {t('历史版本', 'Revision history')} · {history.length}
               </summary>
               {history.map(h => (
                 <button
                   key={h.id}
+                  disabled={busy || !!recovery}
                   onClick={() =>
                     act(async () => {
-                      change(await api<Partial<Draft>>(path + '/' + h.id))
-                      showPanel(false)
+                      const revision = await api<Revision>(path + '/' + h.id)
+                      setSelected({ version: h.version, revision })
                     })
                   }
                 >
-                  v{h.version} · {new Date(h.created_at).toLocaleString(lang)}
+                  <span>
+                    v{h.version} · {new Date(h.created_at).toLocaleString(lang)}
+                  </span>
+                  <small>{t('对比', 'Compare')}</small>
                 </button>
               ))}
             </details>
           )}
         </aside>
+      )}
+      {selected && !recovery && !conflict && (
+        <RevisionPreview
+          lang={lang}
+          draft={data}
+          {...selected}
+          cancel={() => setSelected(undefined)}
+          apply={() => {
+            change(selected.revision)
+            setSelected(undefined)
+            dismiss()
+          }}
+        />
       )}
     </main>
   )
