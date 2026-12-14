@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { FilePicker } from './file-picker'
+import { Pager, usePager } from './pager'
 import { api, explain } from './api'
 import type { Locale } from '../shared/content'
 import { words } from '../shared/ui'
@@ -7,32 +9,6 @@ type Ref = {
   title: string
   version: number
   state: 'draft' | 'current' | 'history' | 'extension'
-}
-export function Pager({
-  lang,
-  offset,
-  set,
-  more,
-}: {
-  lang: Locale
-  offset: number
-  set: (n: number) => void
-  more: boolean
-}) {
-  const t = words(lang)
-  return (
-    (offset > 0 || more) && (
-      <div className='row between'>
-        <button disabled={!offset} onClick={() => set(offset - 20)}>
-          {t('上一页', 'Previous')}
-        </button>
-        <small>{offset / 20 + 1}</small>
-        <button disabled={!more} onClick={() => set(offset + 20)}>
-          {t('下一页', 'Next')}
-        </button>
-      </div>
-    )
-  )
 }
 export default function Library({
   lang,
@@ -44,27 +20,39 @@ export default function Library({
   const t = words(lang)
   const [images, list] = useState<ImageFile[]>([])
   const [selected, select] = useState<ImageFile>()
-  const [refs, show] = useState<Ref[]>([])
-  const [offset, page] = useState(0)
-  const [start, move] = useState(0)
+  const [refs, show] = useState<Ref[]>()
+  const [copied, copy] = useState(false)
+  const [loading, load] = useState(true)
+  const detail = useRef<HTMLElement>(null)
+  const { offset, page, size } = usePager(154, 360, 428, true)
+  const { offset: start, page: move, size: refSize } = usePager(38, 538, 570)
   const [query, search] = useState('')
   const [error, fail] = useState('')
-  const [busy, set] = useState(false)
+  const [busy, set] = useState('')
   const [version, refresh] = useState(0)
   useEffect(() => {
     let active = true
-    fail('')
-    const timer = setTimeout(() => {
-      api<ImageFile[]>(
-        'media?library&offset=' + offset + '&q=' + encodeURIComponent(query)
-      )
-        .then(rows => {
-          if (active) list(rows)
-        })
-        .catch(e => {
-          if (active) fail(explain(lang, e))
-        })
-    }, 180)
+    load(true)
+    const timer = setTimeout(
+      () => {
+        api<ImageFile[]>(
+          'media?library&offset=' + offset + '&q=' + encodeURIComponent(query)
+        )
+          .then(rows => {
+            if (active) {
+              if (!rows.length && offset) page(offset - size)
+              else list(rows)
+            }
+          })
+          .catch(e => {
+            if (active) fail(explain(lang, e))
+          })
+          .finally(() => {
+            if (active) load(false)
+          })
+      },
+      query ? 180 : 0
+    )
     return () => {
       clearTimeout(timer)
       active = false
@@ -73,7 +61,7 @@ export default function Library({
   useEffect(() => {
     if (!selected) return
     let active = true
-    show([])
+    show(undefined)
     api<Ref[]>('media/' + selected.id + '?library&offset=' + start)
       .then(rows => {
         if (active) show(rows)
@@ -85,54 +73,77 @@ export default function Library({
       active = false
     }
   }, [selected, start, lang])
-  async function run(action: () => Promise<void>) {
-    set(true)
+  useEffect(() => {
+    copy(false)
+    if (selected) {
+      detail.current?.focus({ preventScroll: true })
+      detail.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [selected])
+  async function upload(files: File[]) {
+    const failures: string[] = []
     fail('')
-    try {
-      await action()
-      refresh(v => v + 1)
+    select(undefined)
+    for (const [i, f] of files.entries()) {
+      set(t('上传中', 'Uploading') + ' ' + (i + 1) + ' / ' + files.length)
+      try {
+        if (f.size > 10 * 1024 * 1024) throw new Error('large')
+        await api('media?name=' + encodeURIComponent(f.name), 'POST', f)
+      } catch (e) {
+        failures.push(f.name + ' · ' + explain(lang, e))
+      }
+    }
+    set('')
+    fail(failures.join('\n'))
+    if (failures.length < files.length) {
       page(0)
       search('')
+      refresh(v => v + 1)
+    }
+  }
+  async function remove(id: string) {
+    set(t('删除中…', 'Deleting…'))
+    fail('')
+    try {
+      await api('media/' + id, 'DELETE')
+      refresh(v => v + 1)
       select(undefined)
     } catch (e) {
       fail(explain(lang, e))
     } finally {
-      set(false)
+      set('')
     }
   }
   return (
-    <section className='stack'>
-      <input
-        type='search'
-        className='filter'
-        aria-label={t('文件名', 'File name')}
-        placeholder={t('搜索图片', 'Search images')}
-        value={query}
-        onChange={e => {
-          page(0)
-          search(e.target.value)
-        }}
-      />
-      <label>
-        {t('上传图片', 'Upload images')}
-        <input
-          disabled={busy}
-          type='file'
-          multiple
-          accept='image/png,image/jpeg,image/webp,image/gif,image/avif'
-          onChange={e => {
-            const files = Array.from(e.target.files ?? [])
-            e.target.value = ''
-            void run(async () => {
-              for (const f of files)
-                await api('media?name=' + encodeURIComponent(f.name), 'POST', f)
-            })
-          }}
-        />
-      </label>
+    <section className='stack library'>
+      {!selected && (
+        <>
+          <FilePicker lang={lang} images busy={busy} onFiles={upload} />
+          <input
+            type='search'
+            className='filter'
+            maxLength={255}
+            disabled={!!busy}
+            aria-label={t('文件名', 'File name')}
+            placeholder={t('搜索图片', 'Search images')}
+            value={query}
+            onChange={e => {
+              fail('')
+              select(undefined)
+              page(0)
+              search(e.target.value)
+            }}
+          />
+        </>
+      )}
       {error && <p role='alert'>{error}</p>}
       {selected && (
-        <section className='stack'>
+        <section
+          key={selected.id}
+          ref={detail}
+          tabIndex={-1}
+          className='stack mediaDetail'
+        >
           <a href={'/media/' + selected.id} target='_blank' rel='noreferrer'>
             <img
               className='fullImage'
@@ -150,24 +161,28 @@ export default function Library({
               </button>
             ) : (
               <button
+                className='secondary'
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(
                       '![](/media/' + selected.id + ')'
                     )
+                    copy(true)
                   } catch (e) {
                     fail(explain(lang, e))
                   }
                 }}
               >
-                {t('复制 Markdown', 'Copy Markdown')}
+                {copied
+                  ? t('已复制', 'Copied')
+                  : t('复制 Markdown', 'Copy Markdown')}
               </button>
             )}
             <button
-              disabled={busy || !!refs.length}
+              disabled={!!busy || !refs || !!refs.length || start > 0}
               onClick={() => {
                 if (confirm(t('永久删除图片？', 'Permanently delete image?')))
-                  void run(() => api('media/' + selected.id, 'DELETE'))
+                  void remove(selected.id)
               }}
             >
               {t('删除', 'Delete')}
@@ -176,7 +191,15 @@ export default function Library({
               {t('收起', 'Collapse')}
             </button>
           </div>
-          {refs.slice(0, 20).map((r, i) => (
+          {!refs && !error && (
+            <small role='status'>
+              {t('检查引用中…', 'Checking references…')}
+            </small>
+          )}
+          {refs?.length === 0 && !start && (
+            <small>{t('暂无引用', 'No references')}</small>
+          )}
+          {refs?.slice(0, refSize).map((r, i) => (
             <small key={i}>
               {
                 {
@@ -193,26 +216,51 @@ export default function Library({
             lang={lang}
             offset={start}
             set={move}
-            more={refs.length > 20}
+            size={refSize}
+            more={(refs?.length ?? 0) > refSize}
           />
         </section>
       )}
-      <div className='gallery'>
-        {images.slice(0, 20).map(item => (
-          <button
-            key={item.id}
-            aria-pressed={item.id === selected?.id}
-            onClick={() => {
-              move(0)
-              select(item)
+      {!selected && (
+        <>
+          {!images.length && !error && (
+            <p className='empty' role='status'>
+              {loading
+                ? t('加载中…', 'Loading…')
+                : query
+                  ? t('没有匹配的图片', 'No matching images')
+                  : t('暂无图片', 'No images yet')}
+            </p>
+          )}
+          <div className='gallery' aria-busy={loading}>
+            {images.slice(0, size).map(item => (
+              <button
+                key={item.id}
+                disabled={!!busy}
+                onClick={() => {
+                  fail('')
+                  show(undefined)
+                  move(0)
+                  select(item)
+                }}
+              >
+                <img loading='lazy' src={'/media/' + item.id} alt='' />
+                <span title={item.name}>{item.name}</span>
+              </button>
+            ))}
+          </div>
+          <Pager
+            lang={lang}
+            offset={offset}
+            set={n => {
+              page(n)
+              select(undefined)
             }}
-          >
-            <img loading='lazy' src={'/media/' + item.id} alt='' />
-            {item.name}
-          </button>
-        ))}
-      </div>
-      <Pager lang={lang} offset={offset} set={page} more={images.length > 20} />
+            size={size}
+            more={images.length > size}
+          />
+        </>
+      )}
     </section>
   )
 }

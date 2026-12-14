@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { prepare, unpack } from './import-files'
+import { FilePicker } from './file-picker'
+import { PageList } from './pager'
 import { api, explain } from './api'
 import { words } from '../shared/ui'
 import type { Locale, SiteInfo } from '../shared/content'
@@ -141,19 +143,24 @@ export default function Imports({
   const ready = rows.filter(r => !r.done && !r.blocked)
   return (
     <fieldset className='stack discussion' disabled={busy}>
-      <label>
-        {t('Markdown、图片或 ZIP', 'Markdown, images or ZIP')}
-        <input
-          type='file'
-          multiple
-          accept='.md,.markdown,.zip,image/*'
-          onChange={e => {
-            const files = Array.from(e.target.files ?? [])
-            e.target.value = ''
-            if (files.length) void preview(files)
-          }}
-        />
-      </label>
+      <FilePicker
+        lang={lang}
+        onFiles={preview}
+        busy={
+          !busy
+            ? ''
+            : rows.length
+              ? t('导入中…', 'Importing…')
+              : t('正在检查文件…', 'Checking files…')
+        }
+      />
+      {!!rows.length && (
+        <small role='status'>
+          {t('共', 'Total')} {rows.length} · {t('已完成', 'Completed')}{' '}
+          {rows.filter(r => r.done).length} · {t('失败', 'Failed')}{' '}
+          {rows.filter(r => r.error).length}
+        </small>
+      )}
       {error && <p role='alert'>{error}</p>}
       {!!ready.length && (
         <>
@@ -179,31 +186,40 @@ export default function Imports({
           </button>
         </>
       )}
-      {rows.map(({ path, item, error, saved, done }) => (
-        <details className='lineItem' key={path}>
-          <summary>
-            {path} · {item?.entry.title} {item?.entry.locale}{' '}
-            {done
-              ? publish
-                ? t('已提交发布', 'Publication saved')
-                : t('草稿已保存', 'Draft saved')
-              : saved
-                ? t('草稿已保存', 'Draft saved')
-                : ''}{' '}
-            {error && <span role='alert'>{error}</span>}
-          </summary>
-          {item && (
-            <>
-              <small>
-                {item.entry.slug} · {item.entry.tags}{' '}
-                {item.date !== null && new Date(item.date).toLocaleString(lang)}{' '}
-                · {item.links.length} {t('张图片', 'images')}
-              </small>
-              <p>{item.entry.markdown.slice(0, 1200)}</p>
-            </>
+      {!!rows.length && (
+        <PageList
+          lang={lang}
+          rows={rows}
+          reserved={456}
+          rowHeight={74}
+          render={({ path, item, error, saved, done }) => (
+            <details className='lineItem' key={path}>
+              <summary>
+                {path} · {item?.entry.title} {item?.entry.locale}{' '}
+                {done
+                  ? publish
+                    ? t('已提交发布', 'Publication saved')
+                    : t('草稿已保存', 'Draft saved')
+                  : saved
+                    ? t('草稿已保存', 'Draft saved')
+                    : ''}{' '}
+                {error && <span role='alert'>{error}</span>}
+              </summary>
+              {item && (
+                <>
+                  <small>
+                    {item.entry.slug} · {item.entry.tags}{' '}
+                    {item.date !== null &&
+                      new Date(item.date).toLocaleString(lang)}{' '}
+                    · {item.links.length} {t('张图片', 'images')}
+                  </small>
+                  <p>{item.entry.markdown.slice(0, 1200)}</p>
+                </>
+              )}
+            </details>
           )}
-        </details>
-      ))}
+        />
+      )}
     </fieldset>
   )
 }
