@@ -1276,6 +1276,22 @@ label.row:has(> input:disabled) {
   border-bottom: 1px solid var(--line);
   z-index: 5;
 }
+.editStatus small {
+  font-variant-numeric: tabular-nums;
+}
+.editStatus a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+.editStatus a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .editModes,
 .readingChoice [role='group'] {
   padding: 2px;
@@ -1373,13 +1389,27 @@ label.row:has(> input:disabled) {
 }
 .editActions > span {
   font: 12px var(--mono);
-  padding-right: 8px;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+  margin-right: 4px;
+  white-space: nowrap;
 }
 .fileAction {
   gap: 5px;
   padding-inline: 5px;
 }
 @container (min-width: 611px) {
+  .editActions .undo {
+    margin-left: 12px;
+    position: relative;
+  }
+  .editActions .undo::before {
+    content: '';
+    position: absolute;
+    left: -9px;
+    height: 16px;
+    border-left: 1px solid var(--line);
+  }
   .editActions :not(.fileAction) + .fileAction {
     margin-left: auto;
   }
@@ -1399,7 +1429,10 @@ label.row:has(> input:disabled) {
     gap: 2px;
   }
   .editActions > span {
+    grid-area: 2 / 1;
     text-align: center;
+    border: 0;
+    margin: 0;
     padding: 0;
     font-size: 11px;
   }
@@ -1517,7 +1550,7 @@ label.row:has(> input:disabled) {
   inset: 61px 0 0 auto;
   width: min(100%, var(--panel-width));
   z-index: 3;
-  background: var(--bg);
+  background: var(--surface);
   border-left: 1px solid var(--line);
   overflow: auto;
   padding: 16px 22px;
@@ -1527,7 +1560,7 @@ label.row:has(> input:disabled) {
 .panel > .row:first-child {
   position: sticky;
   top: -16px;
-  background: var(--bg);
+  background: var(--surface);
   z-index: 1;
   padding-block: 8px;
   margin-top: -8px;
@@ -2626,18 +2659,13 @@ html:has(dialog:modal) {
     padding-inline: 9px;
   }
   .editor header small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .editor header .icon:focus-visible {
     outline-offset: 0;
   }
   .editor .title {
     font-size: clamp(23px, 7vw, 27px);
-  }
-  .editor header a {
-    font-size: 12px;
-    margin-left: 4px;
-    color: var(--accent);
   }
   .sheet {
     padding-inline: 18px;
@@ -2661,9 +2689,26 @@ html:has(dialog:modal) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 370px) {
-  .editor header a {
-    display: none;
+@media (max-width: 439px) {
+  .editor > header {
+    padding-inline: 5px 8px;
+  }
+  .editor header .editStatus {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    row-gap: 0;
+    line-height: 16px;
+  }
+  .editStatus button {
+    grid-row: 1 / 3;
+  }
+  .editStatus a {
+    min-height: 20px;
+    font-size: 12px;
+  }
+  .editor header .primary {
+    padding-inline: 7px;
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

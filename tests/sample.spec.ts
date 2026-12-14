@@ -52,7 +52,21 @@ test('install a bilingual journal and clean up without losing edits or reused im
   })
   expect(before.media).toHaveLength(15)
   await page.getByLabel('Filter', { exact: true }).selectOption('en')
-  await page.getByText('What an Egret Wrote in Water', { exact: true }).click()
+  await test.step('open a post from its metadata and keep View available on a phone', async () => {
+    const viewport = page.viewportSize()!
+    await page.setViewportSize({ width: 320, height: 640 })
+    const row = page.getByRole('button', {
+      name: 'What an Egret Wrote in Water',
+    })
+    await row.getByText('Modified').click()
+    const view = page.getByRole('link', { name: 'View', exact: true })
+    await expect(view).toBeInViewport()
+    await expect(view).toHaveAttribute('href', '/posts/egret')
+    await expect(page.getByRole('button', { name: 'Publish' })).toBeInViewport({
+      ratio: 1,
+    })
+    await page.setViewportSize(viewport)
+  })
   await page.getByLabel('Post settings').click()
   await test.step('edit series without republishing or changing the draft', async () => {
     const [post] = await get('posts?q=egret&filter=en&kind=post')

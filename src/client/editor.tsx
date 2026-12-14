@@ -16,6 +16,7 @@ import { cursorDocEnd, cursorDocStart, undo, redo } from '@codemirror/commands'
 import { minimalSetup } from 'codemirror'
 import {
   ArrowLeft,
+  ArrowUpRight,
   Columns2,
   Download,
   Eye,
@@ -444,7 +445,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
   return (
     <main className='editor'>
       <header className='row between'>
-        <div className='row'>
+        <div className='row editStatus'>
           <button
             aria-label={t('返回', 'Back')}
             className='icon'
@@ -471,7 +472,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
             meta.published_at! <= Date.now() &&
             meta.visibility !== 'private' && (
               <a href={meta.path} target='_blank' rel='noreferrer'>
-                {t('查看', 'View')}
+                {t('查看', 'View')} <ArrowUpRight size={13} aria-hidden />
               </a>
             )}
         </div>
@@ -610,7 +611,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
           }}
         />
         <div className='row editActions'>
-          <span>{data.locale}</span>
+          <span lang={data.locale}>{data.locale === 'en' ? 'EN' : '中文'}</span>
           {mode !== 'preview' && (
             <>
               {formats.map(([Icon, name, key, left, right]) => (
@@ -625,7 +626,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
                 </button>
               ))}
               <button
-                className='icon'
+                className='icon undo'
                 aria-label={t('撤销', 'Undo')}
                 title={t('撤销', 'Undo') + ' · Ctrl/⌘ Z'}
                 onClick={() => undo(cm.current!)}
