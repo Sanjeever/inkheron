@@ -587,6 +587,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await page.getByRole('button', { name: 'sample.png' }).click()
   await expect(page.locator('.panel')).toContainText('History')
   await page.getByRole('button', { name: 'Use image' }).click()
+  await expect(body).toBeFocused()
   await expect(body).toContainText(image)
   await page.context().setOffline(true)
   await page.waitForFunction(() => !navigator.onLine)
@@ -640,8 +641,11 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(body).toHaveText('Local text')
     await body.fill('Local text revised')
     await page.goBack()
-    await expect(page.getByText('Offline entry', { exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Offline entry', exact: true })
+    ).toBeVisible()
     await page.goForward()
+    await expect(body).toBeEditable()
     await expect(body).toHaveText('Local text revised')
   })
   await test.step('resolve a concurrent draft update without losing the other device version', async () => {

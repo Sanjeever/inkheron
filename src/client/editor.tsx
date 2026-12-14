@@ -1,4 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { set, del } from 'idb-keyval'
 import { useBlocker } from '@tanstack/react-router'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
@@ -86,12 +92,15 @@ export default function Editor({ initial, local, lang, close }: Props) {
   const closePanel = useRef<HTMLButtonElement>(null)
   const panelButton = useRef<HTMLButtonElement>(null)
   const mediaButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
+  const returnFocus = useRef<HTMLButtonElement | EditorView | null>(null)
+  useLayoutEffect(() => {
     if (panel || media) closePanel.current?.focus()
+    else returnFocus.current?.focus()
+    returnFocus.current = null
   }, [panel, media])
   function dismiss() {
-    if (panel) panelButton.current?.focus()
-    if (media) requestAnimationFrame(() => mediaButton.current?.focus())
+    if (panel) returnFocus.current = panelButton.current
+    if (media) returnFocus.current = mediaButton.current
     showPanel(false)
     browse(false)
   }
@@ -773,7 +782,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
                   '![](/media/' + item.id + ')'
                 )
               )
-              requestAnimationFrame(() => cm.current?.focus())
+              returnFocus.current = cm.current
             }}
           />
         </aside>
