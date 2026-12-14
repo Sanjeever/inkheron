@@ -32,6 +32,16 @@ test('install a bilingual journal and clean up without losing edits or reused im
   await page.getByLabel('Confirm password').fill(password)
   await page.getByRole('button', { name: 'Create blog' }).click()
   await expect(page.locator('.dashboard')).toBeVisible({ timeout: 20000 })
+  for (const [key, title] of [
+    ['private', 'Private'],
+    ['password', 'Password protected'],
+    ['unlisted', 'Unlisted'],
+    ['public', 'Public'],
+    ['draft', 'Author only'],
+  ]) {
+    await page.getByLabel('Filter', { exact: true }).selectOption(key)
+    await expect(page.locator('.entryAccess').first()).toHaveText(title)
+  }
   const before = await get('backup')
   expect(before.drafts).toHaveLength(90)
   expect(before.features).toMatchObject({

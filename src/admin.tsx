@@ -33,7 +33,7 @@ import {
 } from 'lucide-react'
 import { api, explain } from './client/api'
 import { Login } from './client/login'
-import { Logo, words, Theme } from './shared/ui'
+import { Logo, words, Theme, visibilityLabels } from './shared/ui'
 import {
   makeDraft,
   type Draft,
@@ -79,6 +79,7 @@ export function Admin() {
   const [active, setActive] = useState<{ initial: Draft; local?: Draft }>()
   const [error, setError] = useState('')
   const t = words(lang)
+  const access = visibilityLabels(lang)
   const { t: label } = useTranslation(undefined, { i18n: adminI18n, lng: lang })
   function openDraft(target: string | Draft) {
     if (typeof target === 'string') {
@@ -633,12 +634,13 @@ export function Admin() {
                     </option>
                   )
                 )}
-                <option value='private'>{t('私密', 'Private')}</option>
-                <option value='password'>
-                  {t('密码保护', 'Password protected')}
-                </option>
-                <option value='public'>{t('公开', 'Public')}</option>
-                <option value='unlisted'>{t('不公开列出', 'Unlisted')}</option>
+                <optgroup label={t('访问权限', 'Visibility')}>
+                  {Object.entries(access).map(([key, title]) => (
+                    <option value={key} key={key}>
+                      {title}
+                    </option>
+                  ))}
+                </optgroup>
                 <option value='en'>English</option>
                 <option value='zh-CN'>简体中文</option>
               </select>
@@ -695,7 +697,7 @@ export function Admin() {
               </div>
             )}
             {visible.map(d => (
-              <div className='entry' key={d.id}>
+              <div className='entry postEntry' key={d.id}>
                 <input
                   type='checkbox'
                   aria-label={
@@ -718,55 +720,67 @@ export function Admin() {
                 >
                   {d.title || d.slug || t('未命名', 'Untitled')}
                 </button>
-                <small>{d.locale}</small>
-                <small>
-                  {label(
-                    !d.path
-                      ? 'draft'
-                      : d.published_at! > Date.now()
-                        ? 'scheduled'
-                        : d.version !== d.published_version
-                          ? 'edited'
-                          : 'published'
+                <div className='entryMeta'>
+                  <small>{d.locale}</small>
+                  <small
+                    className='entryAccess'
+                    title={t('访问权限', 'Visibility')}
+                  >
+                    {d.path ? access[d.visibility] : t('仅作者', 'Author only')}
+                  </small>
+                  <small>
+                    {label(
+                      !d.path
+                        ? 'draft'
+                        : d.published_at! > Date.now()
+                          ? 'scheduled'
+                          : d.version !== d.published_version
+                            ? 'edited'
+                            : 'published'
+                    )}
+                  </small>
+                  <small>
+                    {new Date(d.updated_at).toLocaleDateString(lang)}
+                  </small>
+                </div>
+                <div className='entryActions'>
+                  {!d.trashed_at && !d.translated && (
+                    <button
+                      className='icon'
+                      aria-label={label('translate')}
+                      title={label('translate')}
+                      onClick={() =>
+                        openDraft(
+                          makeDraft(
+                            d.locale === 'en' ? 'zh-CN' : 'en',
+                            d.kind,
+                            d.content_id
+                          )
+                        )
+                      }
+                    >
+                      <Languages size={15} />
+                    </button>
                   )}
-                </small>
-                <small>{new Date(d.updated_at).toLocaleDateString(lang)}</small>
-                {!d.trashed_at && !d.translated && (
                   <button
                     className='icon'
-                    aria-label={label('translate')}
-                    title={label('translate')}
+                    aria-label={label(d.trashed_at ? 'restore' : 'remove')}
+                    title={label(d.trashed_at ? 'restore' : 'remove')}
                     onClick={() =>
-                      openDraft(
-                        makeDraft(
-                          d.locale === 'en' ? 'zh-CN' : 'en',
-                          d.kind,
-                          d.content_id
+                      run(async () => {
+                        await api(
+                          'posts/' +
+                            d.id +
+                            (d.trashed_at ? '/restore' : '/trash'),
+                          'POST'
                         )
-                      )
+                        await refresh()
+                      })
                     }
                   >
-                    <Languages size={15} />
+                    {d.trashed_at ? label('restore') : <Trash2 size={15} />}
                   </button>
-                )}
-                <button
-                  className='icon'
-                  aria-label={label(d.trashed_at ? 'restore' : 'remove')}
-                  title={label(d.trashed_at ? 'restore' : 'remove')}
-                  onClick={() =>
-                    run(async () => {
-                      await api(
-                        'posts/' +
-                          d.id +
-                          (d.trashed_at ? '/restore' : '/trash'),
-                        'POST'
-                      )
-                      await refresh()
-                    })
-                  }
-                >
-                  {d.trashed_at ? label('restore') : <Trash2 size={15} />}
-                </button>
+                </div>
               </div>
             ))}
             <Pager

@@ -4,6 +4,15 @@ import type { Locale } from './content'
 
 export const words = (lang: Locale) => (zh: string, en: string) =>
   lang === 'zh-CN' ? zh : en
+export function visibilityLabels(lang: Locale): Record<string, string> {
+  const t = words(lang)
+  return {
+    public: t('公开', 'Public'),
+    unlisted: t('不公开列出', 'Unlisted'),
+    password: t('密码保护', 'Password protected'),
+    private: t('私密', 'Private'),
+  }
+}
 export function Theme({ lang }: { lang: Locale }) {
   const [value, set] = useState('system')
   const t = words(lang)

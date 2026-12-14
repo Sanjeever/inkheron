@@ -36,7 +36,7 @@ import {
   type Entry,
   type Locale,
 } from '../shared/content'
-import { words } from '../shared/ui'
+import { words, visibilityLabels } from '../shared/ui'
 import { diagrams } from './diagrams'
 import Library from './library'
 import { api, explain } from './api'
@@ -768,12 +768,11 @@ export default function Editor({ initial, local, lang, close }: Props) {
               value={visibility}
               onChange={e => setVisibility(e.target.value)}
             >
-              <option value='public'>{t('公开', 'Public')}</option>
-              <option value='unlisted'>{t('不公开列出', 'Unlisted')}</option>
-              <option value='password'>
-                {t('密码保护', 'Password protected')}
-              </option>
-              <option value='private'>{t('私密', 'Private')}</option>
+              {Object.entries(visibilityLabels(lang)).map(([key, title]) => (
+                <option value={key} key={key}>
+                  {title}
+                </option>
+              ))}
             </select>
           </label>
           <label className='row'>
