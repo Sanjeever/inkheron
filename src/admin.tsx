@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { entries, get } from 'idb-keyval'
 import { Account, UnusedImages } from './client/account'
@@ -34,7 +34,13 @@ import {
 } from 'lucide-react'
 import { api, explain } from './client/api'
 import { Login } from './client/login'
-import { Logo, words, Theme, visibilityLabels } from './shared/ui'
+import {
+  Logo,
+  words,
+  Theme,
+  visibilityLabels,
+  useNavigationMenu,
+} from './shared/ui'
 import {
   makeDraft,
   type Draft,
@@ -62,8 +68,8 @@ export function Admin() {
   const { tab = 'post', edit, section = 'site' } = useSearch({ from: '/admin' })
   const navigate = useNavigate({ from: '/admin' })
   const router = useRouter()
-  const [menu, setMenu] = useState(false)
-  const menuButton = useRef<HTMLButtonElement>(null)
+  const { menu, setMenu, menuButton, navigation, closeMenu } =
+    useNavigationMenu('(max-width: 760px)')
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
   const [filter, filterBy] = useState('all')
@@ -351,12 +357,10 @@ export function Admin() {
     <div className='dashboard'>
       <aside
         onKeyDown={e => {
-          if (menu && e.key === 'Escape') {
-            setMenu(false)
-            menuButton.current?.focus()
-          }
+          if (e.key === 'Escape') closeMenu()
         }}
       >
+        <Logo />
         <button
           ref={menuButton}
           className='icon menuToggle'
@@ -367,8 +371,11 @@ export function Admin() {
         >
           {menu ? <X size={19} /> : <Menu size={19} />}
         </button>
-        <Logo />
-        <nav id='admin-nav' aria-label={t('后台导航', 'Admin navigation')}>
+        <nav
+          ref={navigation}
+          id='admin-nav'
+          aria-label={t('后台导航', 'Admin navigation')}
+        >
           {nav.map(([key, label, Icon]) => (
             <Link
               key={key}
@@ -376,10 +383,7 @@ export function Admin() {
               search={{ tab: key }}
               activeOptions={{ exact: true }}
               aria-current={tab === key ? 'page' : undefined}
-              onClick={() => {
-                if (menu) menuButton.current?.focus()
-                setMenu(false)
-              }}
+              onClick={closeMenu}
             >
               <Icon size={16} />
               {label}

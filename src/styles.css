@@ -304,9 +304,11 @@ p[role='alert'] {
   background: var(--selected);
   color: var(--accent);
 }
-.dashboard nav a:nth-child(6),
-.dashboard nav a:nth-child(9) {
-  margin-top: 10px;
+@media (min-width: 761px) {
+  .dashboard nav a:nth-child(6),
+  .dashboard nav a:nth-child(9) {
+    margin-top: 10px;
+  }
 }
 .bottom {
   margin-top: auto;
@@ -2368,13 +2370,13 @@ html:has(dialog:modal) {
     display: grid;
     align-items: center;
     grid-template-columns: auto 1fr auto;
-    grid-template-rows: auto minmax(0, 1fr);
     column-gap: 6px;
     row-gap: 0;
     border: 0;
     border-bottom: 1px solid var(--line);
   }
   .dashboard .logo {
+    grid-area: 1 / 2;
     padding: 0;
     align-self: center;
     justify-self: start;
@@ -2385,14 +2387,22 @@ html:has(dialog:modal) {
     width: 24px;
   }
   .dashboard .menuToggle {
+    grid-area: 1 / 1;
     display: inline-flex;
   }
   .dashboard nav {
     display: none;
-    grid-column: 1/-1;
-    grid-row: 2;
-    margin: 0 -5px;
-    max-height: calc(100dvh - 60px);
+    position: absolute;
+    top: calc(100% - 4px);
+    left: 12px;
+    width: min(360px, 100% - 24px);
+    margin: 0;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+    max-height: calc(100dvh - 68px);
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
   }

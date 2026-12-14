@@ -16,7 +16,7 @@ import {
 import type { PublicItem, SiteInfo, Locale } from './shared/content'
 import { prefix, splitTags, groupKey, labels, sections } from './shared/paths'
 import type { Showcase } from './shared/showcase'
-import { Theme, words, Logo } from './shared/ui'
+import { Theme, words, Logo, useNavigationMenu } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
 import 'katex/dist/katex.min.css'
 import { deriveReaderKey } from './shared/reader-key'
@@ -159,21 +159,8 @@ function Paper({
     prefix(lang === 'en' ? 'zh-CN' : 'en', site.locale) +
       (article || group?.posts ? '/' : path)
   const dialog = useRef<HTMLDialogElement>(null)
-  const menuButton = useRef<HTMLButtonElement>(null)
-  const [menu, setMenu] = useState(false)
-  useEffect(() => {
-    if (!menu) return
-    const dismiss = (event: Event) => {
-      if (event.target instanceof Element && !event.target.closest('.siteMenu'))
-        setMenu(false)
-    }
-    document.addEventListener('pointerdown', dismiss)
-    document.addEventListener('focusin', dismiss)
-    return () => {
-      document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('focusin', dismiss)
-    }
-  }, [menu])
+  const { menu, setMenu, menuButton, navigation, closeMenu } =
+    useNavigationMenu('(max-width: 1140px)')
   const [results, setResults] = useState<Result[]>()
   const [query, search] = useState('')
   const [failed, fail] = useState(false)
@@ -281,10 +268,7 @@ function Paper({
         <div
           className='siteMenu'
           onKeyDown={event => {
-            if (event.key === 'Escape' && menu) {
-              setMenu(false)
-              menuButton.current?.focus()
-            }
+            if (event.key === 'Escape') closeMenu()
           }}
         >
           <button
@@ -297,7 +281,11 @@ function Paper({
           >
             {menu ? <X size={19} /> : <Menu size={19} />}
           </button>
-          <nav id='site-nav' aria-label={t('主导航', 'Main navigation')}>
+          <nav
+            ref={navigation}
+            id='site-nav'
+            aria-label={t('主导航', 'Main navigation')}
+          >
             <div className='menuLinks'>
               <a href={base + '/archive'} aria-current={current('/archive')}>
                 {t('归档', 'Archive')}

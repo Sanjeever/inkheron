@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import type { Locale } from './content'
 
@@ -12,6 +12,37 @@ export function visibilityLabels(lang: Locale): Record<string, string> {
     password: t('密码保护', 'Password protected'),
     private: t('私密', 'Private'),
   }
+}
+export function useNavigationMenu(breakpoint: string) {
+  const [menu, setMenu] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const navigation = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!menu) return
+    const screen = matchMedia(breakpoint)
+    const close = () => setMenu(false)
+    const dismiss = (event: Event) => {
+      if (
+        event.target instanceof Node &&
+        !menuButton.current?.contains(event.target) &&
+        !navigation.current?.contains(event.target)
+      )
+        close()
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('focusin', dismiss)
+    screen.addEventListener('change', close)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('focusin', dismiss)
+      screen.removeEventListener('change', close)
+    }
+  }, [menu, breakpoint])
+  function closeMenu() {
+    if (menu) menuButton.current?.focus()
+    setMenu(false)
+  }
+  return { menu, setMenu, menuButton, navigation, closeMenu }
 }
 export function Theme({ lang }: { lang: Locale }) {
   const [value, set] = useState('system')
