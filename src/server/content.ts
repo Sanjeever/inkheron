@@ -468,10 +468,18 @@ export async function searchPublic(lang: Locale, raw: string) {
   const result = await env.DB.prepare(sql)
     .bind(query, term, Date.now(), lang)
     .all<{ id: string; path: string; title: string; excerpt: string }>()
-  return result.results.map(row => ({
-    ...row,
-    excerpt: excerptText(row.excerpt, query),
-  }))
+  const needle = query.toLowerCase()
+  return result.results.map(row => {
+    // 截取的片段可能从代码块中间开始，优先从匹配段落起点解析 Markdown。
+    const at = row.excerpt.toLowerCase().indexOf(needle)
+    const start = at > 1 ? row.excerpt.lastIndexOf('\n\n', at - 2) : -1
+    const end = at >= 0 ? row.excerpt.indexOf('\n\n', at + needle.length) : -1
+    const source = row.excerpt.slice(
+      start < 0 ? 0 : start + 2,
+      end < 0 ? undefined : end
+    )
+    return { ...row, excerpt: excerptText(source, query) }
+  })
 }
 const pageLinks = (
   language: string

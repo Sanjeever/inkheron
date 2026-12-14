@@ -159,6 +159,14 @@ test('install a bilingual journal and clean up without losing edits or reused im
     await expect(search).toBeFocused()
     await search.fill('rain')
     await expect(first).toHaveAttribute('href', '/posts/rain')
+    const poem = page.locator('.searchResults a[href="/posts/refrain"] small')
+    await expect(poem).toContainText(
+      'At the ferry I wait for last night’s rain'
+    )
+    await expect(poem).not.toContainText('>')
+    const river = page.locator('.searchResults a[href="/posts/river"] small')
+    await expect(river).toContainText('April rain')
+    await expect(river).not.toContainText('North Creek')
     await search.press('Enter')
     await expect(page).toHaveURL(origin + '/posts/rain')
   })

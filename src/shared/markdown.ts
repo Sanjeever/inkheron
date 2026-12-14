@@ -64,9 +64,14 @@ export function render(source: string) {
 }
 
 export function excerptText(source: string, query: string) {
+  const needle = query.toLowerCase()
   const text = md
     .parse(source, {})
     .map(block => {
+      if (needle && block.type === 'fence' && block.info.trim() === 'mermaid')
+        return block.content
+          .split('\n')
+          .find(line => line.toLowerCase().includes(needle))
       if (block.type === 'inline')
         return (block.children ?? [])
           .filter(part => part.type !== 'image')
@@ -81,7 +86,7 @@ export function excerptText(source: string, query: string) {
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim()
-  const at = text.toLowerCase().indexOf(query.toLowerCase())
+  const at = text.toLowerCase().indexOf(needle)
   const before = at < 0 ? 0 : Array.from(text.slice(0, at)).length
   const from = Math.max(0, before - Math.min(45, 130 - query.length))
   const chars = Array.from(text).slice(from)
