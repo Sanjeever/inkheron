@@ -124,7 +124,7 @@ export async function restoreSite(
       if (blob.size !== item.size) throw new Error('archive')
       const query = new URLSearchParams({
         id: item.id,
-        owner: item.owner,
+        ...(item.owner ? { owner: item.owner } : {}),
         name: item.name,
         created_at: String(item.created_at),
       })

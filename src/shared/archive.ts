@@ -37,7 +37,7 @@ const revision = z.object({
 })
 export const archiveImage = z.object({
   id: z.uuid(),
-  owner: z.uuid(),
+  owner: z.uuid().nullable(),
   name: z.string().max(255),
   size: z.number().int().positive().max(10485760),
   mime: z.string(),

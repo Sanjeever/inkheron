@@ -37,6 +37,7 @@ import {
 } from '../shared/content'
 import { words } from '../shared/ui'
 import { diagrams } from './diagrams'
+import Library from './library'
 import { api, explain } from './api'
 import { downloadDraft, fromMarkdown } from './files'
 import { liveMarkdown } from './live-markdown'
@@ -64,6 +65,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
   )
   const [formatting] = useState(() => new Compartment())
   const [panel, showPanel] = useState(false)
+  const [media, browse] = useState(false)
   const [error, setError] = useState('')
   const [saving, mark] = useState(false)
   const [busy, lock] = useState(false)
@@ -256,7 +258,10 @@ export default function Editor({ initial, local, lang, close }: Props) {
         e.preventDefault()
         if (!recovery) act(save)
       }
-      if (e.key === 'Escape') showPanel(false)
+      if (e.key === 'Escape') {
+        showPanel(false)
+        browse(false)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -405,6 +410,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
             aria-label={t('文章设置', 'Post settings')}
             onClick={() => {
               showPanel(!panel)
+              browse(false)
               if (data.version)
                 act(async () =>
                   setHistory(await api<Snapshot[]>(path + '/history'))
@@ -529,6 +535,14 @@ export default function Editor({ initial, local, lang, close }: Props) {
             <ImagePlus size={15} />
             {t('图片', 'Image')}
           </button>
+          <button
+            onClick={() => {
+              showPanel(false)
+              browse(true)
+            }}
+          >
+            {t('媒体库', 'Media')}
+          </button>
           <button onClick={() => file.current?.click()}>
             <FileInput size={15} />
             {t('导入', 'Import')}
@@ -595,6 +609,24 @@ export default function Editor({ initial, local, lang, close }: Props) {
           )}
         </div>
       </div>
+      {media && (
+        <aside className='panel stack'>
+          <button onClick={() => browse(false)}>{t('关闭', 'Close')}</button>
+          <Library
+            lang={lang}
+            choose={item => {
+              browse(false)
+              if (mode === 'preview') switchMode('write')
+              cm.current!.dispatch(
+                cm.current!.state.replaceSelection(
+                  '![](/media/' + item.id + ')'
+                )
+              )
+              cm.current!.focus()
+            }}
+          />
+        </aside>
+      )}
       {panel && (
         <aside className='panel stack'>
           <div className='row between'>

@@ -140,6 +140,7 @@ export async function backup(request: Request, url: URL, parts: string[]) {
     const { bytes, size, mime } = await readImage(request)
     const meta = archiveImage.parse({
       ...Object.fromEntries(url.searchParams),
+      owner: url.searchParams.get('owner'),
       created_at: Number(url.searchParams.get('created_at')),
       size,
       mime,

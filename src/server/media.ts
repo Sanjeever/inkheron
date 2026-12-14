@@ -10,6 +10,43 @@ const unused = `not exists(select 1 from media_references ref where ref.media_id
   and not exists(select 1 from content_revisions r where instr(r.markdown,media.id)>0)`
 export async function manageMedia(request: Request, url: URL, id?: string) {
   const db = env.DB
+  if (request.method === 'GET' && url.searchParams.has('library')) {
+    const offset = z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1000000)
+      .parse(url.searchParams.get('offset'))
+    if (id) {
+      z.uuid().parse(id)
+      return json(
+        (
+          await db
+            .prepare(`select d.title,d.version,'draft' as state from content_drafts d where instr(d.markdown,?1)
+       union all select r.title,r.version,case when t.current_revision=r.id then 'current' else 'history' end
+       from content_revisions r join content_translations t on t.id=r.translation_id
+       where instr(r.markdown,?1) or exists(select 1 from media_references where media_id=?1 and revision_id=r.id)
+       limit 21 offset ?2`)
+            .bind(id, offset)
+            .all()
+        ).results
+      )
+    }
+    const q = z
+      .string()
+      .max(255)
+      .parse(url.searchParams.get('q') ?? '')
+    return json(
+      (
+        await db
+          .prepare(
+            'select id,name,size from media where instr(lower(name),lower(?)) order by created_at desc,id limit 21 offset ?'
+          )
+          .bind(q, offset)
+          .all()
+      ).results
+    )
+  }
   if (request.method === 'GET' && !id) {
     const items = await db
       .prepare(`select id,null as name,0 as size,0 as created_at from pending_media_deletes
@@ -33,10 +70,11 @@ export async function manageMedia(request: Request, url: URL, id?: string) {
     return json({})
   }
   if (request.method !== 'POST' || id) throw new HttpError(405, 'method')
-  const owner = z.uuid().parse(url.searchParams.get('owner'))
+  const owner = z.uuid().nullable().parse(url.searchParams.get('owner'))
   const name = z.string().min(1).max(255).parse(url.searchParams.get('name'))
   const { mime, bytes, size } = await readImage(request)
   if (
+    owner &&
     !(await db
       .prepare(
         'select 1 from content_translations where id=? and trashed_at is null'

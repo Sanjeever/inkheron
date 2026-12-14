@@ -148,9 +148,7 @@ export const media = sqliteTable(
   'media',
   {
     id: text().primaryKey(),
-    owner: text()
-      .notNull()
-      .references(() => translations.id),
+    owner: text().references(() => translations.id, { onDelete: 'set null' }),
     name: text().notNull(),
     mime: text().notNull(),
     size: integer().notNull(),

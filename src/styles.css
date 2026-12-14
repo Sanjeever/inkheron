@@ -267,6 +267,59 @@ p[role='alert'] {
   margin: 0 auto;
   padding: 64px clamp(28px, 6vw, 88px);
 }
+.wrap,
+.mast,
+.mast nav {
+  flex-wrap: wrap;
+}
+.filters {
+  margin: 24px 0 12px;
+}
+.filters input {
+  flex: 1 1 185px;
+}
+.filters select {
+  width: auto;
+  max-width: 100%;
+}
+input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--fg);
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(125px, 100%), 1fr));
+  gap: 16px;
+}
+.gallery button,
+.gallery a {
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  overflow-wrap: anywhere;
+  align-content: start;
+}
+.gallery img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 7px;
+  background: var(--surface);
+}
+.gallery button[aria-pressed='true'] img {
+  outline: 2px solid var(--accent);
+}
+.fullImage {
+  max-height: 280px;
+  max-width: 100%;
+  object-fit: contain;
+}
+.dashboard main,
+.panel {
+  overflow-wrap: anywhere;
+}
 .dashboard form,
 .filter {
   max-width: 420px;
@@ -892,10 +945,14 @@ time {
     border: 0;
   }
   .dashboard nav {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    flex-direction: row;
+    overflow: auto;
+    padding: 5px;
   }
   .dashboard nav button {
+    min-width: 62px;
+    white-space: nowrap;
+    flex: 1;
     flex-direction: column;
     gap: 4px;
     padding: 6px 0;
