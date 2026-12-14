@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Monitor, Moon, Sun } from 'lucide-react'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
+import { ChevronDown, Monitor, Moon, Sun } from 'lucide-react'
 import type { Locale } from './content'
 
 export const words = (lang: Locale) => (zh: string, en: string) =>
@@ -43,6 +43,14 @@ export function useNavigationMenu(breakpoint: string) {
     setMenu(false)
   }
   return { menu, setMenu, menuButton, navigation, closeMenu }
+}
+export function Select(props: ComponentProps<'select'>) {
+  return (
+    <span className='selectField'>
+      <select {...props} />
+      <ChevronDown size={15} aria-hidden />
+    </span>
+  )
 }
 export function Theme({ lang }: { lang: Locale }) {
   const [value, set] = useState('system')

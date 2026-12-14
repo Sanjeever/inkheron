@@ -45,7 +45,7 @@ import {
   type Entry,
   type Locale,
 } from '../shared/content'
-import { words, visibilityLabels } from '../shared/ui'
+import { Select, words, visibilityLabels } from '../shared/ui'
 import { diagrams } from './diagrams'
 import Library from './library'
 import { api, explain } from './api'
@@ -851,7 +851,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
           )}
           <label>
             {t('访问权限', 'Visibility')}
-            <select
+            <Select
               value={visibility}
               onChange={e => setVisibility(e.target.value)}
             >
@@ -860,7 +860,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
                   {title}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className='row'>
             <input

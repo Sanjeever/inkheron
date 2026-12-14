@@ -4,16 +4,17 @@
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#fff, #111315);
-  --fg: light-dark(#181b1f, #edeff2);
-  --muted: light-dark(#606870, #a8b0ba);
-  --line: light-dark(#e6e8eb, #2c3035);
-  --control: light-dark(#cdd2d8, #484e56);
-  --surface: light-dark(#f7f8f9, #1a1d21);
-  --raised: light-dark(#fff, #30353b);
+  --bg: light-dark(#fff, #101113);
+  --fg: light-dark(#191b1e, #f1f2f4);
+  --muted: light-dark(#5f6670, #a9b0ba);
+  --line: light-dark(#e7e8eb, #2b2e33);
+  --control: light-dark(#d4d7dc, #464b53);
+  --surface: light-dark(#f7f8fa, #191b1f);
+  --overlay: light-dark(#fff, #1e2126);
+  --raised: light-dark(#fff, #343840);
   --hover: color-mix(in srgb, var(--fg) 6%, transparent);
-  --accent: light-dark(#205989, #96c9f5);
-  --selected: light-dark(#eaf2fa, #1c3042);
+  --accent: light-dark(#215e98, #92c6ff);
+  --selected: light-dark(#e6f0fb, #1c334b);
   --focus: color-mix(in srgb, var(--accent) 18%, transparent);
   --alert: light-dark(#b7252c, #ff9898);
   --success: light-dark(#11733f, #78e4a7);
@@ -21,7 +22,8 @@
   --radius: 6px;
   --control-shadow: 0 1px 2px light-dark(#151e300a, #0003);
   --shadow: 0 2px 6px #0000000a, 0 12px 32px light-dark(#151e3014, #0006);
-  --quick: 140ms cubic-bezier(0.2, 0, 0, 1);
+  --quick: 130ms cubic-bezier(0.2, 0, 0, 1);
+  --enter: 170ms cubic-bezier(0.16, 1, 0.3, 1);
   --mono: 'Geist Mono Variable', monospace;
   --serif:
     Charter, 'Bitstream Charter', Georgia, 'Songti SC', 'Noto Serif CJK SC',
@@ -65,7 +67,7 @@ textarea,
     background-color var(--quick),
     border-color var(--quick),
     box-shadow var(--quick),
-    scale var(--quick);
+    scale 90ms ease-out;
 }
 :is(button, input, select, textarea):disabled {
   opacity: 0.55;
@@ -111,6 +113,7 @@ a:hover {
 .primary {
   background: var(--fg);
   color: var(--bg);
+  box-shadow: var(--control-shadow);
 }
 .primary:where(:not(:disabled)):hover {
   color: var(--bg);
@@ -118,7 +121,7 @@ a:hover {
 }
 .secondary {
   border-color: var(--control);
-  background: var(--bg);
+  background: var(--overlay);
   box-shadow: var(--control-shadow);
 }
 .secondary:where(:not(:disabled)):hover {
@@ -176,6 +179,27 @@ textarea {
   border-radius: var(--radius);
   padding: 8px 11px;
   box-shadow: var(--control-shadow);
+}
+.selectField {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+.selectField > * {
+  grid-area: 1 / 1;
+}
+.selectField select {
+  appearance: none;
+  padding-right: 34px;
+}
+.selectField svg {
+  justify-self: end;
+  margin-right: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.selectField select:disabled + svg {
+  opacity: 0.55;
 }
 :where(input:not([type='checkbox'], .title), select, textarea):enabled:hover {
   border-color: color-mix(in srgb, var(--muted) 45%, var(--control));
@@ -441,10 +465,6 @@ p[role='alert'] {
   pointer-events: none;
   color: var(--muted);
 }
-.filters select {
-  width: auto;
-  max-width: 100%;
-}
 @container (max-width: 550px) {
   .listTools .filters {
     display: grid;
@@ -452,9 +472,6 @@ p[role='alert'] {
   }
   .listTools .searchField {
     grid-column: 1/-1;
-  }
-  .listTools select {
-    width: 100%;
   }
 }
 .extensionFilters {
@@ -1172,11 +1189,13 @@ label.row:has(> input:disabled) {
   .editor .outline,
   .mediaDetail,
   .readingOptions,
+  .resume,
+  .toTop,
   dialog[open] {
-    animation: appear var(--quick);
+    animation: appear var(--enter);
   }
   .editor .panel {
-    animation: revealPanel 200ms cubic-bezier(0.2, 0.75, 0.2, 1);
+    animation: revealPanel var(--enter);
   }
   :is(.primary, .secondary, .icon):not(:disabled):active {
     scale: 0.98;
@@ -1190,7 +1209,7 @@ label.row:has(> input:disabled) {
 @keyframes appear {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    translate: 0 4px;
   }
 }
 @keyframes revealPanel {
@@ -1595,7 +1614,7 @@ label.row:has(> input:disabled) {
 dialog {
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--overlay);
   color: var(--fg);
   box-shadow: var(--shadow);
 }
@@ -1760,7 +1779,7 @@ html:has(.reader) {
   display: grid;
   gap: 15px;
   font-size: 13px;
-  background: var(--bg);
+  background: var(--overlay);
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: var(--shadow);
@@ -1824,8 +1843,8 @@ html:has(.reader) {
   white-space: nowrap;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--bg);
-  box-shadow: 0 4px 18px #0001;
+  background: var(--overlay);
+  box-shadow: var(--shadow);
 }
 .paper {
   position: relative;
@@ -2154,6 +2173,7 @@ html:has(dialog:modal) {
 }
 .searchBox input[type='search'] {
   color: var(--fg);
+  background: transparent;
   border: none;
   box-shadow: none;
   padding-inline: 0;
@@ -2241,6 +2261,11 @@ html:has(dialog:modal) {
   position: fixed;
   bottom: 22px;
   right: 20px;
+  background: var(--overlay);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+}
+.toTop:hover {
   background: var(--surface);
 }
 @media (max-width: 1250px) {
@@ -2298,7 +2323,7 @@ html:has(dialog:modal) {
     padding: 0 12px 8px;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--bg);
+    background: var(--overlay);
     box-shadow: var(--shadow);
     max-height: calc(100dvh - 76px);
     overflow: auto;
@@ -2347,7 +2372,7 @@ html:has(dialog:modal) {
   }
   @media (prefers-reduced-motion: no-preference) {
     .mast nav {
-      animation: appear var(--quick);
+      animation: appear var(--enter);
     }
   }
   .readingMenu {
@@ -2433,7 +2458,7 @@ html:has(dialog:modal) {
     padding: 8px;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--bg);
+    background: var(--overlay);
     box-shadow: var(--shadow);
     max-height: calc(100dvh - 68px);
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2487,9 +2512,6 @@ html:has(dialog:modal) {
   .postEntry {
     padding-inline: 4px 0;
   }
-  .dashboard .filters select {
-    width: 100%;
-  }
   .dashboard .extensionFilters button {
     margin-left: 0;
   }
@@ -2538,7 +2560,7 @@ html:has(dialog:modal) {
   }
   @media (prefers-reduced-motion: no-preference) {
     .dashboard nav {
-      animation: appear var(--quick);
+      animation: appear var(--enter);
     }
   }
   .entry:not(.postEntry) {

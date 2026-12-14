@@ -36,6 +36,7 @@ import { api, explain } from './client/api'
 import { Login } from './client/login'
 import {
   Logo,
+  Select,
   words,
   Theme,
   visibilityLabels,
@@ -544,11 +545,11 @@ export function Admin() {
                     </label>
                     <label>
                       {t('首页布局', 'Homepage')}
-                      <select name='layout' defaultValue={site.layout}>
+                      <Select name='layout' defaultValue={site.layout}>
                         <option value='index'>{t('目次', 'Index')}</option>
                         <option value='list'>{t('摘要', 'List')}</option>
                         <option value='journal'>{t('图文', 'Journal')}</option>
-                      </select>
+                      </Select>
                     </label>
                     <div className='row'>
                       <button
@@ -627,7 +628,7 @@ export function Admin() {
                     }}
                   />
                 </div>
-                <select
+                <Select
                   aria-label={t('筛选', 'Filter')}
                   value={filter}
                   onChange={e => {
@@ -652,8 +653,8 @@ export function Admin() {
                   </optgroup>
                   <option value='en'>English</option>
                   <option value='zh-CN'>简体中文</option>
-                </select>
-                <select
+                </Select>
+                <Select
                   aria-label={t('排序', 'Sort')}
                   value={sort}
                   onChange={e => {
@@ -668,7 +669,7 @@ export function Admin() {
                   <option value='published'>
                     {t('发布时间', 'Published')}
                   </option>
-                </select>
+                </Select>
               </div>
               {!!selected.length && (
                 <div className='row wrap bulkActions'>

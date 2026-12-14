@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Logo, words, Theme } from '../shared/ui'
+import { Logo, Select, words, Theme } from '../shared/ui'
 import type { Locale } from '../shared/content'
 import { api, explain } from './api'
 import { deriveReaderKey } from '../shared/reader-key'
@@ -132,7 +132,7 @@ export function Login({
             </label>
             <label>
               {t('初始内容', 'Initial content')}
-              <select
+              <Select
                 value={sample ? 'sample' : 'empty'}
                 onChange={e => setSample(e.target.value === 'sample')}
               >
@@ -140,7 +140,7 @@ export function Login({
                 <option value='sample'>
                   {t('双语示例博客', 'Bilingual sample blog')}
                 </option>
-              </select>
+              </Select>
               {sample && (
                 <small>
                   {t(
@@ -181,18 +181,18 @@ export function Login({
             <div className='pair'>
               <label>
                 {t('默认语言', 'Default language')}
-                <select
+                <Select
                   name='locale'
                   defaultValue={lang}
                   onChange={e => setLocale(e.target.value as Locale)}
                 >
                   <option value='zh-CN'>简体中文</option>
                   <option value='en'>English</option>
-                </select>
+                </Select>
               </label>
               <label>
                 {t('时区', 'Time zone')}
-                <select
+                <Select
                   name='timezone'
                   defaultValue={
                     Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -201,7 +201,7 @@ export function Login({
                   {['UTC', ...Intl.supportedValuesOf('timeZone')].map(v => (
                     <option key={v}>{v}</option>
                   ))}
-                </select>
+                </Select>
               </label>
             </div>
           </>

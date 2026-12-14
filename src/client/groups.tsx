@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, ChevronRight, Plus } from 'lucide-react'
 import { api, explain } from './api'
 import type { EntrySummary, Locale } from '../shared/content'
-import { visibilityLabels, words } from '../shared/ui'
+import { Select, visibilityLabels, words } from '../shared/ui'
 import { Pager, usePager } from './pager'
 import {
   GroupChoices,
@@ -431,7 +431,7 @@ function AddPost({
             </label>
             <label>
               {t('语言', 'Language')}
-              <select
+              <Select
                 value={locale}
                 onChange={e => {
                   language(e.target.value as Locale)
@@ -440,7 +440,7 @@ function AddPost({
               >
                 <option value='en'>en</option>
                 <option value='zh-CN'>zh-CN</option>
-              </select>
+              </Select>
             </label>
           </div>
         )}

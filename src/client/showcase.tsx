@@ -2,7 +2,7 @@ import { useState, useEffect, useEffectEvent, useRef } from 'react'
 import { ImagePlus, Link2, Plus } from 'lucide-react'
 import { api, explain } from './api'
 import { labels, sections } from '../shared/paths'
-import { words } from '../shared/ui'
+import { Select, words } from '../shared/ui'
 import type { Locale } from '../shared/content'
 import type { Showcase } from '../shared/showcase'
 import Library from './library'
@@ -67,7 +67,7 @@ export default function Manage({ lang }: { lang: Locale }) {
         className='row wrap filters extensionFilters'
         disabled={busy || !!item}
       >
-        <select
+        <Select
           aria-label={t('扩展', 'Extension')}
           value={kind}
           onChange={e => {
@@ -80,8 +80,8 @@ export default function Manage({ lang }: { lang: Locale }) {
               {labels(lang)[k as Showcase['kind']]}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label={t('语言', 'Language')}
           value={locale}
           onChange={e => {
@@ -91,7 +91,7 @@ export default function Manage({ lang }: { lang: Locale }) {
         >
           <option value='en'>English</option>
           <option value='zh-CN'>简体中文</option>
-        </select>
+        </Select>
         <label className='row'>
           <input
             type='checkbox'
