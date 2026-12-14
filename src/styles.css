@@ -385,16 +385,162 @@ p[role='alert'] {
   display: none;
 }
 .report {
-  gap: 12px;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
 }
-.report meter {
-  width: 42%;
-  accent-color: var(--accent);
+.reportHeader {
+  gap: 4px;
 }
-.report .entryTitle {
+.reportHeader input[type='checkbox'] {
+  appearance: none;
+  width: 32px;
+  height: 19px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--muted);
+}
+.reportHeader input:checked {
+  background: var(--fg);
+}
+.reportHeader input::before {
+  display: block;
+  content: '';
+  background: var(--bg);
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+}
+.reportHeader input:checked::before {
+  margin-left: auto;
+}
+.reportTotal {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-block: 20px;
+}
+.reportTotal strong {
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+}
+.daily {
+  font-size: 13px;
+}
+.daily figcaption {
+  margin-bottom: 12px;
+  color: var(--muted);
+}
+.daily strong {
+  color: var(--fg);
+}
+.plotArea {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 12px;
+}
+.plotAxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+.plot {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  height: clamp(94px, 20vh, 204px);
+  background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 25%;
+  border-bottom: 1px solid var(--line);
+}
+.plot button {
+  align-items: flex-end;
+  padding-inline: 12%;
+}
+.plot button span {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  background: var(--muted);
+  border-radius: 3px 3px 0 0;
+}
+.plot button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.plot button[aria-pressed='true'] span {
+  background: var(--accent);
+}
+.plotDates {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 12px;
+}
+.reportTabs {
+  margin-top: 24px;
+  gap: 18px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.reportTabs button {
+  height: 42px;
+  border-bottom: 2px solid transparent;
+}
+.reportTabs button[aria-pressed='true'] {
+  color: var(--fg);
+  border-color: currentColor;
+  font-weight: 550;
+}
+.reportTabs small:first-of-type {
+  margin-left: auto;
+}
+.reportTabs small:last-child,
+.reportRow small {
+  text-align: right;
+  width: 60px;
+}
+.reportRow {
+  height: 44px;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.reportRow > span:first-child {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.reportBar {
+  width: 28%;
+  background: var(--surface);
+  height: 5px;
+  border-radius: 3px;
+}
+.reportBar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.reportRow > span:nth-child(3) {
+  min-width: 50px;
+  text-align: right;
+}
+@media (max-width: 600px) {
+  .reportTabs,
+  .reportRow {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .reportBar,
+  .plotDates span:nth-child(even) {
+    display: none;
+  }
+  .reportTabs small:last-child,
+  .reportRow small {
+    width: 46px;
+  }
 }
 .extensionFilters button {
   margin-left: auto;

@@ -25,17 +25,18 @@ export async function traffic(req: Request) {
   const aggregate = (field: string, group: string, order: string) =>
     db
       .prepare(
-        `select ${field} as label,sum(v.views) as total from daily_views v join content_translations t on v.translation_id=t.id join content_revisions r on r.id=t.current_revision where day>=date('now','-29 day') and ${visible} group by ${group} order by ${order} limit 30`
+        `select ${field} as label,sum(v.views) as total from daily_views v join content_translations t on v.translation_id=t.id join content_revisions r on r.id=t.current_revision where day between date('now','-29 day') and date('now') and ${visible} group by ${group} order by ${order} limit 30`
       )
       .bind(Date.now())
   const [site, days, pages, sources] = await db.batch<Record<string, unknown>>([
-    db.prepare('select analytics from site'),
+    db.prepare("select analytics,date('now') as today from site"),
     aggregate('day', 'day', 'day desc'),
     aggregate("coalesce(nullif(r.title,''),t.path)", 't.id', 'total desc'),
     aggregate('source', 'source', 'total desc'),
   ])
   return json({
     enabled: !!site.results[0].analytics,
+    today: site.results[0].today,
     days: days.results,
     pages: pages.results,
     sources: sources.results,
