@@ -140,6 +140,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(page.locator('.cm-content')).toBeVisible()
   await fitsScreen(page)
   await page.getByLabel('Post settings').click()
+  const sheet = await page.locator('.sheet').boundingBox()
+  const settings = await page.locator('.panel').boundingBox()
+  expect(sheet!.x + sheet!.width).toBeLessThanOrEqual(settings!.x)
   await expect(
     page.getByRole('button', { name: 'Close', exact: true })
   ).toBeFocused()
@@ -147,6 +150,8 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(page.getByLabel('Post settings')).toBeFocused()
   await page.getByLabel('Title', { exact: true }).fill('A first entry')
   const body = page.locator('.cm-content')
+  await page.keyboard.press('Enter')
+  await expect(body).toBeFocused()
   const source =
     '## Introduction\n\nThis is **published**. Read [the journal](/) or use `pnpm dev`.\n\n'
   const example =

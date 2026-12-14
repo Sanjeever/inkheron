@@ -15,6 +15,7 @@ import {
   Eye,
   FileInput,
   ImagePlus,
+  Images,
   NotebookPen,
   PenLine,
   Settings2,
@@ -90,7 +91,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
   }, [panel, media])
   function dismiss() {
     if (panel) panelButton.current?.focus()
-    if (media) mediaButton.current?.focus()
+    if (media) requestAnimationFrame(() => mediaButton.current?.focus())
     showPanel(false)
     browse(false)
   }
@@ -456,25 +457,37 @@ export default function Editor({ initial, local, lang, close }: Props) {
             )}
         </div>
         <div className='row'>
-          {(
-            [
-              ['write', PenLine, t('源码', 'Source')],
-              ['live', NotebookPen, t('即时渲染', 'Live preview')],
-              ['split', Columns2, t('分栏', 'Split')],
-              ['preview', Eye, t('预览', 'Preview')],
-            ] as const
-          ).map(([id, Icon, label]) => (
-            <button
-              key={id}
-              title={label}
-              aria-label={label}
-              aria-pressed={mode === id}
-              className={'icon ' + id}
-              onClick={() => switchMode(id)}
-            >
-              <Icon size={16} />
-            </button>
-          ))}
+          <div
+            className='editModes'
+            role='group'
+            aria-label={t('编辑模式', 'Editing mode')}
+          >
+            {(
+              [
+                ['write', PenLine, t('源码', 'Source')],
+                ['live', NotebookPen, t('即时渲染', 'Live preview')],
+                ['split', Columns2, t('分栏', 'Split')],
+                ['preview', Eye, t('预览', 'Preview')],
+              ] as const
+            ).map(([id, Icon, label]) => (
+              <button
+                key={id}
+                title={label}
+                aria-label={label}
+                aria-pressed={mode === id}
+                className={'icon ' + id}
+                onClick={() => {
+                  if (matchMedia('(max-width: 760px)').matches) {
+                    browse(false)
+                    showPanel(false)
+                  }
+                  switchMode(id)
+                }}
+              >
+                <Icon size={16} />
+              </button>
+            ))}
+          </div>
           <button
             className='icon'
             aria-label={t('文章设置', 'Post settings')}
@@ -560,12 +573,21 @@ export default function Editor({ initial, local, lang, close }: Props) {
         </div>
       )}
       <div className={'sheet ' + mode} inert={!!recovery}>
-        <input
+        <textarea
+          rows={1}
           className='title'
           aria-label={t('标题', 'Title')}
           placeholder={t('标题', 'Title')}
           value={data.title}
-          onChange={e => change({ title: e.target.value })}
+          onChange={e =>
+            change({ title: e.target.value.replaceAll('\n', ' ') })
+          }
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              if (mode !== 'preview') cm.current?.focus()
+            }
+          }}
         />
         <div className='row editActions'>
           <span>{data.locale}</span>
@@ -628,27 +650,47 @@ export default function Editor({ initial, local, lang, close }: Props) {
               </button>
             </>
           )}
-          <button disabled={busy} onClick={() => image.current?.click()}>
-            <ImagePlus size={15} />
-            {t('图片', 'Image')}
+          <button
+            className='icon fileAction'
+            aria-label={t('图片', 'Image')}
+            title={t('图片', 'Image')}
+            disabled={busy}
+            onClick={() => image.current?.click()}
+          >
+            <ImagePlus size={16} />
+            <span>{t('图片', 'Image')}</span>
           </button>
           <button
             ref={mediaButton}
+            className='icon fileAction'
+            aria-label={t('媒体库', 'Media')}
+            title={t('媒体库', 'Media')}
             aria-expanded={media}
             onClick={() => {
               showPanel(false)
               browse(!media)
             }}
           >
-            {t('媒体库', 'Media')}
+            <Images size={16} />
+            <span>{t('媒体库', 'Media')}</span>
           </button>
-          <button onClick={() => file.current?.click()}>
-            <FileInput size={15} />
-            {t('导入', 'Import')}
+          <button
+            className='icon fileAction'
+            aria-label={t('导入', 'Import')}
+            title={t('导入', 'Import')}
+            onClick={() => file.current?.click()}
+          >
+            <FileInput size={16} />
+            <span>{t('导入', 'Import')}</span>
           </button>
-          <button onClick={() => downloadDraft(data)}>
-            <Download size={15} />
-            {t('导出', 'Export')}
+          <button
+            className='icon fileAction'
+            aria-label={t('导出', 'Export')}
+            title={t('导出', 'Export')}
+            onClick={() => downloadDraft(data)}
+          >
+            <Download size={16} />
+            <span>{t('导出', 'Export')}</span>
           </button>
           <input
             ref={file}
@@ -731,7 +773,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
                   '![](/media/' + item.id + ')'
                 )
               )
-              cm.current!.focus()
+              requestAnimationFrame(() => cm.current?.focus())
             }}
           />
         </aside>

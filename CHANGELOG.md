@@ -38,6 +38,8 @@
 
 ### Changed
 
+- Long titles wrap in the editor. Press Enter in the title to start writing. Settings and media appear alongside the draft on larger screens.
+
 - Forms, menus and dialogs share clearer focus and selection states across light and dark themes. Transitions respect reduced motion.
 
 - Browse 30 days of traffic samples in an interactive chart and compare shares by page or source.
