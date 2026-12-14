@@ -9,7 +9,7 @@ function subscribe(resize: () => void) {
 
 // 保留工具栏和翻页区的高度。接口最多返回 20 项和一条用于判断下一页的记录。
 export function usePager(
-  rowHeight: number,
+  rowHeight: number | ((width: number) => number),
   reserved: number,
   mobileReserved: number,
   gallery = false
@@ -19,6 +19,8 @@ export function usePager(
     subscribe,
     () => {
       const width = window.innerWidth
+      const height =
+        typeof rowHeight === 'number' ? rowHeight : rowHeight(width)
       const available =
         window.innerHeight - (width <= 760 ? mobileReserved : reserved)
       const columns = gallery
@@ -30,10 +32,7 @@ export function usePager(
               ? 3
               : 2
         : 1
-      return Math.min(
-        20,
-        Math.max(1, Math.floor(available / rowHeight)) * columns
-      )
+      return Math.min(20, Math.max(1, Math.floor(available / height)) * columns)
     },
     () => 20
   )

@@ -75,7 +75,11 @@ export function Admin() {
   const [query, setQuery] = useState('')
   const [filter, filterBy] = useState('all')
   const [sort, order] = useState('updated')
-  const { offset, page, size } = usePager(52, 240, 318)
+  const { offset, page, size } = usePager(
+    width => (width < 1150 ? 68 : 52),
+    240,
+    318
+  )
   const [selected, select] = useState<string[]>([])
   const [revision, reload] = useState(0)
   const [empty, isEmpty] = useState(false)
@@ -393,7 +397,7 @@ export function Admin() {
         </nav>
         <div className='bottom'>
           <a href='/' target='_blank' rel='noreferrer'>
-            {site.name}
+            <span>{site.name}</span>
             <ArrowUpRight size={15} />
           </a>
           <div className='row'>
@@ -721,51 +725,57 @@ export function Admin() {
                     : 'published'
               return (
                 <div className='entry postEntry' key={d.id}>
-                  <input
-                    type='checkbox'
-                    aria-label={
-                      t('选择 ', 'Select ') + (d.title || d.slug || d.id)
-                    }
-                    checked={selected.includes(d.id)}
-                    onChange={e =>
-                      select(
-                        e.target.checked
-                          ? [...selected, d.id]
-                          : selected.filter(id => id !== d.id)
-                      )
-                    }
-                  />
+                  <label className='entryCheck'>
+                    <input
+                      type='checkbox'
+                      aria-label={
+                        t('选择 ', 'Select ') + (d.title || d.slug || d.id)
+                      }
+                      checked={selected.includes(d.id)}
+                      onChange={e =>
+                        select(
+                          e.target.checked
+                            ? [...selected, d.id]
+                            : selected.filter(id => id !== d.id)
+                        )
+                      }
+                    />
+                  </label>
                   <button
-                    className='entryTitle'
+                    className='entryOpen'
+                    aria-labelledby={'title-' + d.id}
+                    aria-describedby={'meta-' + d.id}
                     title={d.title || d.slug}
                     disabled={!!d.trashed_at}
                     onClick={() => openDraft(d.id)}
                   >
-                    {d.title || d.slug || t('未命名', 'Untitled')}
+                    <span className='entryTitle' id={'title-' + d.id}>
+                      {d.title || d.slug || t('未命名', 'Untitled')}
+                    </span>
+                    <span className='entryMeta' id={'meta-' + d.id}>
+                      <small lang={d.locale}>
+                        {d.locale === 'en' ? 'English' : '中文'}
+                      </small>
+                      <small
+                        className='entryAccess'
+                        title={t('访问权限', 'Visibility')}
+                      >
+                        {d.path
+                          ? access[d.visibility]
+                          : t('仅作者', 'Author only')}
+                      </small>
+                      <small className='entryState' data-state={state}>
+                        {label(state)}
+                      </small>
+                      <small>
+                        {new Date(d.updated_at).toLocaleDateString(lang, {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </small>
+                    </span>
                   </button>
-                  <div className='entryMeta'>
-                    <small lang={d.locale}>
-                      {d.locale === 'en' ? 'English' : '中文'}
-                    </small>
-                    <small
-                      className='entryAccess'
-                      title={t('访问权限', 'Visibility')}
-                    >
-                      {d.path
-                        ? access[d.visibility]
-                        : t('仅作者', 'Author only')}
-                    </small>
-                    <small className='entryState' data-state={state}>
-                      {label(state)}
-                    </small>
-                    <small>
-                      {new Date(d.updated_at).toLocaleDateString(lang, {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                    </small>
-                  </div>
                   <div className='entryActions'>
                     {!d.trashed_at && !d.translated && (
                       <button
