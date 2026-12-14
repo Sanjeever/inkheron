@@ -2,7 +2,7 @@ import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestUrl } from '@tanstack/react-start/server'
 import type { Locale } from '../shared/content'
-import { prefix } from '../shared/paths'
+import { prefix, labels, sections } from '../shared/paths'
 import { PublicSite } from '../site'
 const loadSite = createServerFn({ method: 'GET' })
   .validator((value: { path: string; before?: string }) => {
@@ -13,8 +13,9 @@ const loadSite = createServerFn({ method: 'GET' })
       (typeof value.before !== 'string' ||
         (!/^\d{1,15}\.[a-f0-9-]{36}$/.test(value.before) &&
           !(
-            /^\/(?:en\/|zh-CN\/)?(?:tags|series)(?:\/|$)/.test(value.path) &&
-            /^p\d{1,5}$/.test(value.before)
+            /^\/(?:en\/|zh-CN\/)?(?:tags|series|~projects|~albums|~profile)(?:\/|$)/.test(
+              value.path
+            ) && /^p\d{1,5}$/.test(value.before)
           )))
     )
       throw notFound()
@@ -27,8 +28,12 @@ const loadSite = createServerFn({ method: 'GET' })
     const group = /^\/(?:en\/|zh-CN\/)?(tags|series)(?:\/([a-f0-9]+))?$/.exec(
       data
     )
+    const extension = /^\/(?:en\/|zh-CN\/)?~(projects|albums|profile)$/.exec(
+      data
+    )
     if (
       !group &&
+      !extension &&
       !/^(?:\/(?:en|zh-CN))?(?:\/(?:archive|notes)?)?$/.test(data)
     ) {
       const result = await readPublic(data, origin)
@@ -74,6 +79,30 @@ const loadSite = createServerFn({ method: 'GET' })
           ? 'zh-CN'
           : site.locale
     const path = data.slice(prefix(lang, site.locale).length) || '/'
+    if (extension) {
+      const kind = extension[1] as keyof typeof sections
+      if (
+        !((site.extensions ?? 0) & sections[kind]) ||
+        (before && !before.startsWith('p'))
+      )
+        throw notFound()
+      const n = before ? Number(before.slice(1)) : 0
+      const rows = await (
+        await import('../server/showcase')
+      ).showcases(kind, lang, n * 20)
+      return {
+        origin,
+        site,
+        lang,
+        path,
+        article: null,
+        items: await articleLinks(lang),
+        group: { title: labels(lang)[kind] },
+        showcase: rows.slice(0, 20),
+        before,
+        next: rows.length > 20 ? 'p' + (n + 1) : undefined,
+      }
+    }
     if (group) {
       const n = before ? Number(before.slice(1)) : 0
       if (!Number.isInteger(n)) throw notFound()

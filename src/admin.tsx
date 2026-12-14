@@ -24,6 +24,7 @@ import {
   Bell,
   ChartColumn,
   FileInput,
+  PanelsTopLeft,
   MessagesSquare,
 } from 'lucide-react'
 import { api, explain } from './client/api'
@@ -39,6 +40,7 @@ import {
 
 const Editor = lazy(() => import('./client/editor'))
 const Imports = lazy(() => import('./client/imports'))
+const Showcase = lazy(() => import('./client/showcase'))
 type Status = { site: SiteInfo | null; authenticated: boolean }
 type Tab =
   | Draft['kind']
@@ -50,6 +52,7 @@ type Tab =
   | 'inbox'
   | 'traffic'
   | 'imports'
+  | 'showcase'
 export function Admin() {
   const [lang, setLang] = useState<Locale>('en')
   const [status, setStatus] = useState<Status>()
@@ -179,6 +182,7 @@ export function Admin() {
     ['inbox', t('通知', 'Notifications'), Bell],
     ['traffic', t('统计', 'Analytics'), ChartColumn],
     ['imports', t('批量导入', 'Import'), FileInput],
+    ['showcase', t('扩展', 'Extensions'), PanelsTopLeft],
     ['trash', label('trash'), Trash2],
     ['settings', label('settings'), Settings2],
   ] as const
@@ -269,7 +273,11 @@ export function Admin() {
           )}
         </div>
         {error && <p role='alert'>{error}</p>}
-        {tab === 'imports' ? (
+        {tab === 'showcase' ? (
+          <Suspense fallback='…'>
+            <Showcase lang={lang} />
+          </Suspense>
+        ) : tab === 'imports' ? (
           <Suspense fallback='…'>
             <Imports lang={lang} site={site} />
           </Suspense>

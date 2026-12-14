@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ArticleTools } from './article-tools'
 import { ArrowRight, ArrowUp, Languages, Rss, Search, X } from 'lucide-react'
 import type { PublicItem, SiteInfo, Locale } from './shared/content'
-import { prefix, splitTags, groupKey } from './shared/paths'
+import { prefix, splitTags, groupKey, labels, sections } from './shared/paths'
+import type { Showcase } from './shared/showcase'
 import { Theme, words, Logo } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
 import 'katex/dist/katex.min.css'
@@ -15,6 +16,7 @@ export type SiteData = {
   site: SiteInfo
   lang: Locale
   path: string
+  showcase?: Showcase[]
   items: PublicItem[]
   group?: {
     title: string
@@ -133,13 +135,16 @@ function Paper({
   before,
   group,
   adjacent,
+  showcase,
 }: SiteData) {
   const t = words(lang)
   const base = prefix(lang, site.locale)
   const switchTo =
     items.find(
       item => item.content_id === article?.content_id && item.locale !== lang
-    )?.path ?? prefix(lang === 'en' ? 'zh-CN' : 'en', site.locale) + '/'
+    )?.path ??
+    prefix(lang === 'en' ? 'zh-CN' : 'en', site.locale) +
+      (showcase ? path : '/')
   const dialog = useRef<HTMLDialogElement>(null)
   const [results, setResults] = useState<Result[]>()
   const [query, search] = useState('')
@@ -225,6 +230,15 @@ function Paper({
           <a href={base + '/notes'}>{t('动态', 'Notes')}</a>
           <a href={base + '/tags'}>{t('标签', 'Tags')}</a>
           <a href={base + '/series'}>{t('合集', 'Series')}</a>
+          {!!site.extensions &&
+            Object.entries(sections).map(
+              ([key, bit]) =>
+                (site.extensions! & bit) !== 0 && (
+                  <a key={key} href={base + '/~' + key}>
+                    {labels(lang)[key as keyof typeof sections]}
+                  </a>
+                )
+            )}
           {items
             .filter(d => d.kind === 'page' && d.locale === lang)
             .map(d => (
@@ -335,7 +349,36 @@ function Paper({
                 <small>{item.total}</small>
               </a>
             ))}
-            {!list.length && !group?.entries?.length && (
+            {!!showcase?.length && (
+              <section
+                className={path === '/~albums' ? 'gallery albums' : 'stack'}
+              >
+                {showcase.map(item => (
+                  <section className='lineItem stack' key={item.id}>
+                    {item.image_id && (
+                      <img
+                        className='fullImage'
+                        loading='lazy'
+                        src={'/media/' + item.image_id}
+                        alt={item.title}
+                      />
+                    )}
+                    <h2>{item.title}</h2>
+                    {item.description && (
+                      <p className='whitespace-pre-wrap'>{item.description}</p>
+                    )}
+                    <div className='row wrap'>
+                      {item.links.map((link, i) => (
+                        <a key={i} href={link.url} rel='noreferrer'>
+                          {link.name} ↗
+                        </a>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </section>
+            )}
+            {!showcase?.length && !list.length && !group?.entries?.length && (
               <p className='empty'>
                 {t('尚未发布内容', 'Nothing published yet')}
               </p>

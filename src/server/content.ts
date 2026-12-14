@@ -22,7 +22,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { grantSql, passwordDigest, readerDigest } from './reader'
 
 const publicSite =
-  'select name,author,locale,timezone,layout,post_pattern from site'
+  'select name,author,locale,timezone,layout,post_pattern,extensions from site'
 export function readSite() {
   return env.DB.prepare(publicSite).first<SiteInfo>()
 }

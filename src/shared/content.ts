@@ -46,7 +46,7 @@ export const siteInfo = z.object({
   layout: z.enum(['index', 'list', 'journal']).default('index'),
   post_pattern: pattern.default('/posts/{slug}'),
 })
-export type SiteInfo = z.infer<typeof siteInfo>
+export type SiteInfo = z.infer<typeof siteInfo> & { extensions?: number }
 export const draft = z.object({
   id: z.uuid(),
   content_id: z.uuid(),

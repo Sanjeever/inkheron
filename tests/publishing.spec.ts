@@ -780,6 +780,75 @@ test('install, sign in, publish a revision and restrict its image', async ({
     expect((await request.get('/posts/harbor')).status()).toBe(200)
     await page.getByRole('button', { name: '设置', exact: true }).click()
   })
+  await test.step('gate extension routes and cover access independently', async () => {
+    const upload = await page.request.post('/api/v1/media?name=record.png', {
+      headers: uploadHeaders,
+      data: await (await page.request.get(image)).body(),
+    })
+    const cover = (await upload.json()).url
+    const image_id = cover.split('/').pop()
+    const endpoint = '/api/v1/showcase'
+    for (const kind of ['projects', 'albums', 'profile']) {
+      const title = 'Public ' + kind
+      const row = {
+        kind,
+        locale: 'en',
+        id: randomUUID(),
+        title,
+        description: 'Local showcase',
+        image_id: kind === 'albums' ? image_id : null,
+        position: 0,
+        visible: 1,
+        links: [{ name: 'Home', url: 'https://example.org/' }],
+      }
+      expect(
+        (await page.request.put(endpoint, { headers, data: row })).ok()
+      ).toBeTruthy()
+      const path = '/~' + kind
+      expect((await request.get(path)).status()).toBe(404)
+      if (kind === 'albums')
+        expect((await request.get(cover)).status()).toBe(404)
+      expect(
+        (
+          await page.request.post(endpoint, {
+            headers,
+            data: { kind, enabled: true },
+          })
+        ).ok()
+      ).toBeTruthy()
+      expect(await (await request.get(path)).text()).toContain(title)
+      expect(await (await request.get('/zh-CN' + path)).text()).not.toContain(
+        title
+      )
+      if (kind === 'albums') {
+        expect((await request.get(cover)).status()).toBe(200)
+        await page.request.post(endpoint, {
+          headers,
+          data: { kind, enabled: false },
+        })
+        expect((await request.get(cover)).status()).toBe(404)
+        expect(
+          (
+            await page.request.delete('/api/v1/media/' + image_id, { headers })
+          ).status()
+        ).toBe(409)
+      }
+    }
+    await page.getByRole('button', { name: '扩展', exact: true }).click()
+    await page.getByRole('button', { name: '添加', exact: true }).click()
+    await page.getByLabel('标题', { exact: true }).fill('墨鹭项目')
+    await page.getByLabel('公开展示').check()
+    await page.getByRole('button', { name: '保存', exact: true }).click()
+    await expect(page.getByText('墨鹭项目')).toBeVisible()
+    const reader = await page.context().newPage()
+    await reader.goto('/zh-CN/~projects')
+    await expect(
+      reader.getByRole('heading', { name: '墨鹭项目' })
+    ).toBeVisible()
+    await reader.screenshot({ path: testInfo.outputPath('projects.png') })
+    await reader.close()
+    await page.getByRole('button', { name: '设置', exact: true }).click()
+  })
   await test.step('export an encrypted ZIP and restore to an independent empty Worker', async () => {
     await page.getByText('新建令牌').click()
     await page.getByLabel('令牌名称').fill('Reader test')

@@ -24,6 +24,7 @@ export const site = sqliteTable(
     post_pattern: text().notNull().default('/posts/{slug}'),
     comments_enabled: integer().notNull().default(0),
     analytics: integer().notNull().default(0),
+    extensions: integer().notNull().default(0),
   },
   t => [check('single_site', sql`${t.id}=1`)]
 )
@@ -240,5 +241,23 @@ export const references = sqliteTable(
   t => [
     uniqueIndex('media_usage').on(t.media_id, t.revision_id),
     index('revision_images').on(t.revision_id),
+  ]
+)
+export const showcases = sqliteTable(
+  'showcases',
+  {
+    id: text().primaryKey(),
+    kind: text().notNull(),
+    locale: text().notNull(),
+    title: text().notNull(),
+    description: text().notNull(),
+    links: text().notNull(),
+    image_id: text().references(() => media.id),
+    position: integer().notNull(),
+    visible: integer().notNull(),
+  },
+  t => [
+    index('showcase_page').on(t.kind, t.locale, t.position, t.id),
+    index('showcase_media').on(t.image_id),
   ]
 )

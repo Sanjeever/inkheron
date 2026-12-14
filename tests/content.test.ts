@@ -26,6 +26,30 @@ it('groups translations and rewrites image links outside code', () => {
   ).toThrow('missing_image')
 })
 import { guest } from '../src/shared/comments'
+import { showcase } from '../src/shared/showcase'
+it('restricts social links to web URLs and covers to local media IDs', () => {
+  const item = {
+    id: crypto.randomUUID(),
+    kind: 'albums',
+    locale: 'en',
+    title: 'Sky',
+    description: '',
+    visible: 1,
+    position: 1,
+    image_id: null,
+    links: [],
+  }
+  expect(showcase.safeParse(item).success).toBe(true)
+  expect(
+    showcase.safeParse({ ...item, image_id: 'https://outside.test' }).success
+  ).toBe(false)
+  expect(
+    showcase.safeParse({
+      ...item,
+      links: [{ name: 'Link', url: 'javascript:alert(1)' }],
+    }).success
+  ).toBe(false)
+})
 import { issue, permission } from '../src/shared/tokens'
 it('denies management endpoints and ambiguous paths to bearer tokens', () => {
   const id = crypto.randomUUID()

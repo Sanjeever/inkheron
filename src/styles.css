@@ -374,8 +374,20 @@ input[type='checkbox'] {
   overflow-wrap: anywhere;
 }
 .lineItem {
+  overflow-wrap: anywhere;
   padding: 16px 0;
   border-bottom: 1px solid var(--line);
+}
+.albums {
+  margin-top: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(min(165px, 100%), 1fr));
+}
+.albums .lineItem {
+  border: 0;
+  gap: 6px;
+}
+.paper .lineItem a {
+  color: var(--accent);
 }
 .lineItem summary {
   cursor: pointer;
