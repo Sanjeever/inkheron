@@ -38,8 +38,25 @@ Public queries check the current pointer, trash state, visibility and time.
 Unlisted posts are readable by URL. Private content is available in the editor.
 Requests for images check the live references before reading R2. An image
 shared by several posts stays visible while a public or unlisted post uses it.
-Dynamic responses use `no-store` until version-aware caching is tested.
-Search fetches the public Markdown for the selected language on demand.
+The Worker reads visibility from D1 before consulting the Cache API. The
+internal cache holds rendered HTML by immutable revision ID and published
+images by object ID for up to a day. Republishing selects a different revision
+and withdrawal closes access immediately. Responses to browsers use
+`no-store`. The Server-Timing header reports render and media cache hits.
+
+The home page, archive and notes use a 15-item cursor ordered by publication
+time and translation ID. Feeds select five posts. Search uses D1 FTS5 with
+trigrams and a quoted literal query. One or two characters use substring
+matching. The search API takes `locale` and `q` and returns up to 20 titles,
+paths, IDs and excerpts. Publication triggers maintain the index. Reads check
+the current revision, date, visibility and language again.
+
+Uploads accept PNG, JPEG, GIF, WebP and AVIF up to 10 MiB. The server compares
+the detected format and dimensions with the declared type and checks the byte
+count. This checks image headers without decoding all pixels. Settings lists
+up to 25 unused files at a time. Deletion checks drafts and retained revisions
+again in D1. If R2 deletion fails, scan again to retry the pending deletion.
+Local-only drafts on other devices cannot be checked.
 
 ## Writing and reading
 
@@ -67,23 +84,46 @@ Generate fresh production secrets independently of the development file.
 Store a random 32-byte setup key as `INKHERON_SETUP_KEY` and the output
 of `pnpm exec opaque create-server-setup` as `OPAQUE_SERVER_SETUP`.
 Use the Cloudflare dashboard to manage these secrets. Keep the latter stable.
-Remove the setup key after installing the site. There is no password reset
-flow in this build. Protect the server setup and database backups separately.
+Remove the setup key after installing the site. Protect the server setup
+and database backups separately.
 
 The OPAQUE distribution embeds Wasm. Vite extracts that asset for static
 loading on Workers. Check the adapter and rerun the login tests on upgrades.
 Passwords are stretched on the client. The server stores a registration
 record, short-lived single-use challenges and hashed session tokens.
+Changing a password or issuing a recovery code requires a fresh password
+proof. A single random 192-bit code is valid until used, replaced or a
+password change. D1 stores its SHA-256 digest. Credential changes revoke
+sessions, invalidate pending challenges and advance the credential version.
+
+## Resource budget
+
+The public client hydrates the reading area directly. The full router starts
+in the admin area. The browser test measures requested JS files and inline
+scripts compressed with gzip against a 100,000-byte limit. It also checks
+that long article text occurs once in the HTML.
+
+Budget ordinary reads against [Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+[D1 usage](https://developers.cloudflare.com/d1/platform/pricing/) and
+[R2 Standard usage](https://developers.cloudflare.com/r2/pricing/).
+At 10,000 article views per day with two uncached images per view, expect
+30,000 Worker requests per day and up to 600,000 R2 reads over 30 days for
+that traffic. Other routes, uploads, bots and storage use additional quota.
+Cache hits still need D1 permission checks. In staging, record D1 rows read
+and written, database size including FTS and revision history, R2 operations
+and stored bytes. Check Worker CPU separately for reads, login and publishing.
+Local timings include emulation overhead. They cannot establish billed CPU
+or guarantee zero cost.
 
 ## Remaining milestones
 
 1. Measure Worker CPU, compressed JS, D1 reads and R2 operations in staging.
    Target 5 ms P95 for ordinary article requests and 100 KB gzip of initial
    JS. Check long posts, authentication and the free plan limits separately.
-2. Complete account recovery, password-protected articles, attachment validation,
-   custom permalinks, redirects, search indexing and publication cache control.
+2. Add password-protected articles, custom permalinks, redirects and richer
+   social metadata. Exercise full backups and recovery before launch.
 3. Complete the editor, series, tag pages, diagrams and media
    library. Add optional moderated comments, Turnstile, Analytics Engine and
    daily D1 rollups. Keep notifications in the dashboard.
-4. Add scoped API tokens, batch import, full backups and restore drills.
+4. Add scoped API tokens and batch import.
    Implement optional projects, album wall and profile extensions.

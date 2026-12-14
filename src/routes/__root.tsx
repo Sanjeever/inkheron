@@ -1,12 +1,24 @@
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   HeadContent,
+  useMatches,
+  useTags,
+  Asset,
   Scripts,
   Outlet,
 } from '@tanstack/react-router'
 import sheet from '../styles.css?url'
+import type { SiteData } from '../site'
+function ReadingHead() {
+  const tags = useTags()
+  return tags
+    .filter(tag => tag.tag !== 'link' || tag.attrs?.rel !== 'modulepreload')
+    .map((tag, index) => <Asset key={index} {...tag} />)
+}
 const theme = `try{const t=localStorage.getItem('theme')||'system';document.documentElement.dataset.theme=t}catch{}`
-export const Route = createRootRoute({
+export const Route = createRootRouteWithContext<{
+  publication: { data: SiteData | null }
+}>()({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -18,18 +30,26 @@ export const Route = createRootRoute({
       { rel: 'icon', href: '/heron.svg' },
     ],
   }),
-  component: () => (
-    <html suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: theme }} />
-        <HeadContent />
-      </head>
-      <body>
-        <Outlet />
-        <Scripts />
-      </body>
-    </html>
-  ),
+  component: function Document() {
+    const reading = useMatches({
+      select: matches =>
+        matches.some(
+          match => match.routeId === '/$' && match.status === 'success'
+        ),
+    })
+    return (
+      <html suppressHydrationWarning>
+        <head>
+          <script dangerouslySetInnerHTML={{ __html: theme }} />
+          {reading ? <ReadingHead /> : <HeadContent />}
+        </head>
+        <body>
+          <Outlet />
+          <Scripts />
+        </body>
+      </html>
+    )
+  },
   notFoundComponent: () => (
     <main className='center'>
       <a href='/'>404 · InkHeron</a>

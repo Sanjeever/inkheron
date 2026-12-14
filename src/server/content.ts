@@ -13,14 +13,15 @@ import {
   type Locale,
   type PublicItem,
 } from '../shared/content'
-import { render } from '../shared/markdown'
+import { render, excerptText } from '../shared/markdown'
 import { HttpError, json } from './auth'
 import { site } from './schema'
+import { cachedObject } from './cache'
+import { setResponseHeader } from '@tanstack/react-start/server'
 
+const publicSite = 'select name,author,locale,timezone,layout from site'
 export function readSite() {
-  return env.DB.prepare(
-    'select name,author,locale,timezone,layout from site'
-  ).first<SiteInfo>()
+  return env.DB.prepare(publicSite).first<SiteInfo>()
 }
 const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,t.visibility,t.trashed_at,
   d.title,d.slug,d.description,d.tags,d.version,d.updated_at,r.version as published_version`
@@ -226,7 +227,14 @@ const listing = `select t.id,t.content_id,t.locale,t.path,t.published_at,c.kind,
 const published = `from content_translations t join contents c on c.id=t.content_id
   join content_revisions r on r.id=t.current_revision`
 const visible = 't.trashed_at is null and t.published_at<=?'
-export async function listPublic(lang: Locale) {
+export async function listPublic(
+  lang: Locale,
+  kind: 'post' | 'note',
+  limit: number,
+  before?: string
+) {
+  const cursor = before?.split('.')
+  const params = cursor ? [Number(cursor[0]), cursor[1]] : []
   return (
     await env.DB.prepare(
       listing +
@@ -234,39 +242,92 @@ export async function listPublic(lang: Locale) {
         published +
         ' where ' +
         visible +
-        " and t.visibility='public' and t.locale=? order by t.published_at desc"
+        " and t.visibility='public' and t.locale=? and c.kind=? " +
+        (cursor ? 'and (t.published_at,t.id)<(?,?) ' : '') +
+        'order by t.published_at desc,t.id desc limit ?'
     )
-      .bind(Date.now(), lang)
+      .bind(Date.now(), lang, kind, ...params, limit)
       .all<PublicItem>()
   ).results
 }
-export async function searchPublic(lang: Locale) {
+export async function sitemapPaths() {
   return (
-    await env.DB.prepare(
-      listing +
-        ',r.markdown as body ' +
-        published +
-        ' where ' +
-        visible +
-        " and t.visibility='public' and t.locale=? order by t.published_at desc"
-    )
-      .bind(Date.now(), lang)
-      .all()
+    await env.DB.prepare(`select path from content_translations t where ${visible}
+    and visibility='public' and current_revision is not null`)
+      .bind(Date.now())
+      .all<{ path: string }>()
   ).results
 }
-export async function readPublic(path: string) {
-  return env.DB.prepare(
-    listing +
-      ',h.html,t.visibility ' +
-      published +
-      ' join content_renders h on h.id=r.id where ' +
-      visible +
-      " and t.visibility in ('public','unlisted') and t.path=?"
-  )
-    .bind(Date.now(), path)
-    .first<PublicItem & { html: string; visibility: string }>()
+export async function searchPublic(lang: Locale, raw: string) {
+  const query = z
+    .string()
+    .trim()
+    .max(96)
+    .regex(/^[^\0]*$/)
+    .parse(raw)
+  if (!query) return []
+  // trigram 至少需要三个字符。短词在当前语言的已发布文本中精确查找。
+  const indexed = Array.from(query).length >= 3
+  const match = indexed
+    ? 'publication_search match ?'
+    : "instr(lower(s.title||' '||s.tags||' '||s.description||' '||s.markdown),lower(?))>0"
+  const term = indexed ? '"' + query.replaceAll('"', '""') + '"' : query
+  const sql = `select t.id,t.path,s.title,
+    case when instr(lower(s.markdown),lower(?1))>0
+      then substr(s.markdown,max(1,instr(lower(s.markdown),lower(?1))-120),384)
+      else substr(s.tags||' '||s.description,1,150) end as excerpt
+    from publication_search s join content_translations t on t.current_revision=s.revision_id
+    where ${match} and ${visible} and t.locale=? and t.visibility='public'
+    order by (instr(lower(s.title),lower(?1))>0) desc,t.published_at desc limit 20`
+  const result = await env.DB.prepare(sql)
+    .bind(query, term, Date.now(), lang)
+    .all<{ id: string; path: string; title: string; excerpt: string }>()
+  return result.results.map(row => ({
+    ...row,
+    excerpt: excerptText(row.excerpt, query),
+  }))
 }
-export async function articleLinks(lang: Locale, id: string) {
+export async function readPublic(path: string, origin: string) {
+  const db = env.DB
+  const now = Date.now()
+  // 站点、可见性和导航共用一次 D1 请求，读取同一发布快照。
+  const [settings, current, links] = await db.batch([
+    db.prepare(publicSite),
+    db
+      .prepare(`${listing},r.id as revision_id,t.visibility ${published}
+      where ${visible} and t.visibility in ('public','unlisted') and t.path=?`)
+      .bind(now, path),
+    db
+      .prepare(`with target as (select content_id,locale from content_translations where path=?)
+      ${listing} ${published} where ${visible} and t.visibility='public'
+      and t.content_id in (select id from contents where kind='page' union all select content_id from target)
+      and (t.locale=(select locale from target) or t.content_id=(select content_id from target))`)
+      .bind(path, now),
+  ])
+  const site = settings.results[0] as SiteInfo | undefined
+  const meta = current.results[0] as
+    | (PublicItem & { revision_id: string; visibility: string })
+    | undefined
+  if (!site) return null
+  if (!meta) return { site, article: null, items: [] }
+  const { revision_id, ...article } = meta
+  const result = await cachedObject(origin, 'render', revision_id, async () => {
+    const row = await env.DB.prepare(
+      'select html from content_renders where id=?'
+    )
+      .bind(revision_id)
+      .first<{ html: string }>()
+    if (!row) throw new HttpError(404, 'missing')
+    return new Response(row.html)
+  })
+  setResponseHeader('Server-Timing', result.hit ? 'render_hit' : 'render_miss')
+  return {
+    site,
+    items: links.results as PublicItem[],
+    article: { ...article, html: await result.response.text() },
+  }
+}
+export async function articleLinks(lang: Locale) {
   return (
     await env.DB.prepare(
       listing +
@@ -274,9 +335,9 @@ export async function articleLinks(lang: Locale, id: string) {
         published +
         ' where ' +
         visible +
-        " and t.visibility='public' and ((t.locale=? and c.kind='page') or t.content_id=?)"
+        " and t.visibility='public' and t.content_id in (select id from contents where kind='page') and t.locale=?"
     )
-      .bind(Date.now(), lang, id)
+      .bind(Date.now(), lang)
       .all<PublicItem>()
   ).results
 }

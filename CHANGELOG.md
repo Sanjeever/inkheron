@@ -12,9 +12,21 @@
 - Read server-rendered pages and browse the archive, search, RSS, Atom and sitemap.
 - Preview Markdown inline while editing. Move the cursor to a line to see its syntax.
 - Personalize typography, resume long articles, navigate sections and copy code.
+- Change your password, generate a one-time recovery code and revoke sessions.
+- Review unused images in Settings and confirm each permanent deletion.
+
+### Changed
+
+- Public lists use cursor pagination. Search returns up to 20 matching excerpts.
+- Readers load a smaller script bundle. Published HTML and images use an
+  internal cache after visibility checks.
 
 ### Fixed
 
 - Saving immediately after opening the editor now works while offline.
+
+### Security
+
+- Reject images with invalid dimensions or a format that conflicts with the declared type.
 
 [Unreleased]: https://github.com/Sanjeever/inkheron/commits/main/

@@ -56,3 +56,32 @@ md.renderer.rules.heading_open = (tokens, i) => {
 export function render(source: string) {
   return md.render(source)
 }
+
+export function excerptText(source: string, query: string) {
+  const text = md
+    .parse(source, {})
+    .map(block => {
+      if (block.type === 'inline')
+        return (block.children ?? [])
+          .filter(part => part.type !== 'image')
+          .map(part =>
+            part.type === 'softbreak' || part.type === 'hardbreak'
+              ? ' '
+              : part.content
+          )
+          .join('')
+      return block.content
+    })
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const at = text.toLowerCase().indexOf(query.toLowerCase())
+  const before = at < 0 ? 0 : Array.from(text.slice(0, at)).length
+  const from = Math.max(0, before - Math.min(45, 130 - query.length))
+  const chars = Array.from(text).slice(from)
+  return (
+    (from ? '…' : '') +
+    chars.slice(0, 130).join('') +
+    (chars.length > 130 ? '…' : '')
+  )
+}

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { fromMarkdown } from '../src/client/files'
 
 test('install, sign in, publish a revision and restrict its image', async ({
@@ -9,6 +10,8 @@ test('install, sign in, publish a revision and restrict its image', async ({
   request,
 }, testInfo) => {
   const password = randomUUID()
+  const origin = new URL(testInfo.project.use.baseURL!).origin
+  const headers = { Origin: origin }
   page.on('pageerror', e => console.error(e.message))
   expect((await request.get('/api/v1/posts')).status()).toBe(401)
   await page.goto('/admin')
@@ -76,6 +79,36 @@ test('install, sign in, publish a revision and restrict its image', async ({
   expect((await request.get(image)).status()).toBe(200)
   const first = await page.request.get('/api/v1/posts')
   const [entry] = await first.json()
+  const imageApi = '/api/v1/media/' + image.split('/').pop()
+  const orphanUrl = '/api/v1/media?owner=' + entry.id + '&name=orphan.png'
+  const uploadHeaders = { ...headers, 'Content-Type': 'image/png' }
+  await test.step('reject invalid images and protect referenced media', async () => {
+    const invalid = await page.request.post(orphanUrl, {
+      headers: uploadHeaders,
+      data: Buffer.from('not an image'),
+    })
+    expect(invalid.status()).toBe(415)
+    const cached = await request.get(image)
+    expect(cached.headers()['server-timing']).toContain('media_hit')
+    const bytes = await cached.body()
+    const mismatch = await page.request.post(orphanUrl, {
+      headers: { ...headers, 'Content-Type': 'image/jpeg' },
+      data: bytes,
+    })
+    expect(mismatch.status()).toBe(415)
+    expect((await page.request.delete(imageApi, { headers })).status()).toBe(
+      409
+    )
+    expect((await request.get('/api/v1/media')).status()).toBe(401)
+    expect(
+      (
+        await page.request.post(orphanUrl, {
+          headers: uploadHeaders,
+          data: bytes,
+        })
+      ).status()
+    ).toBe(201)
+  })
   const draft = await (
     await page.request.get('/api/v1/posts/' + entry.id)
   ).json()
@@ -105,12 +138,38 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await reader
       .context()
       .grantPermissions(['clipboard-write', 'clipboard-read'])
-    await reader.goto('/posts/a-first-entry')
+    const response = await reader.goto('/posts/a-first-entry')
+    expect(response?.headers()['server-timing']).toContain('render_hit')
     const chapter = reader.getByRole('navigation', { name: 'On this page' })
     await expect(chapter.getByText('Introduction')).toHaveAttribute(
       'aria-current',
       'location'
     )
+    const assets = await reader.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .map(r => new URL(r.name).pathname)
+        .filter(name => name.endsWith('.js'))
+    )
+    const scripts = [...new Set(assets)].map(name => ({
+      name,
+      bytes: gzipSync(readFileSync('dist/client' + name)).length,
+    }))
+    const inline = await reader.evaluate(
+      html =>
+        Array.from(new DOMParser().parseFromString(html, 'text/html').scripts)
+          .filter(s => !s.src)
+          .map(s => s.text)
+          .join('\n'),
+      await response!.text()
+    )
+    const total = scripts.reduce(
+      (sum, file) => sum + file.bytes,
+      gzipSync(inline).length
+    )
+    console.log('Article scripts (gzip bytes)', total, scripts)
+    expect(scripts.length).toBeGreaterThan(0)
+    expect(total).toBeLessThanOrEqual(100000)
     await reader.getByRole('button', { name: 'Copy code' }).click()
     await expect(reader.getByRole('button', { name: 'Copied' })).toBeVisible()
     const clipboard = await reader.evaluate(() =>
@@ -123,6 +182,14 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await chapter.getByText('Getting started').click()
     await expect(reader).toHaveURL(/#section-\d+$/)
     await expect(reader.locator('.inlineOutline')).not.toHaveAttribute('open')
+    await reader.getByRole('button', { name: 'Search' }).click()
+    await reader.getByRole('searchbox').fill('JOURNAL')
+    await expect(reader.locator('.searchBox mark')).toHaveText('journal')
+    await expect(reader.locator('.searchBox small')).not.toContainText('![')
+    await expect(reader.locator('.searchBox small')).not.toContainText(
+      '**published**'
+    )
+    await reader.screenshot({ path: testInfo.outputPath('search.png') })
     await reader.close()
   })
   await test.step('read and adjust text with browser storage disabled', async () => {
@@ -150,11 +217,10 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(page.getByText('View', { exact: true })).toHaveCount(0)
   expect((await request.get(image)).status()).toBe(404)
   expect((await request.get('/posts/a-first-entry')).status()).toBe(404)
-  expect(await (await request.get('/api/v1/search?locale=en')).json()).toEqual(
-    []
-  )
-  const origin = new URL(page.url()).origin
-  const headers = { Origin: origin }
+  expect(
+    await (await request.get('/api/v1/search?locale=en&q=journal')).json()
+  ).toEqual([])
+  expect((await page.request.delete(imageApi, { headers })).status()).toBe(409)
   const postId = randomUUID()
   const sample = process.env.INKHERON_SAMPLE
   const content = sample
@@ -185,7 +251,24 @@ test('install, sign in, publish a revision and restrict its image', async ({
   const publicPath = '/zh-CN/posts/中文长文'
   const longResponse = await request.get(publicPath)
   expect(longResponse.status()).toBe(200)
-  expect((await longResponse.text()).length).toBeGreaterThan(40000)
+  const documentHtml = await longResponse.text()
+  expect(documentHtml.length).toBeGreaterThan(40000)
+  if (!sample) expect(documentHtml.split('清晨的渡船').length - 1).toBe(1600)
+  const searchUrl =
+    '/api/v1/search?locale=zh-CN&q=' +
+    encodeURIComponent(content.title.slice(0, 3))
+  if (!sample) {
+    for (const q of ['渡船', '江边的柳树']) {
+      const matches = await (
+        await request.get(
+          '/api/v1/search?locale=zh-CN&q=' + encodeURIComponent(q)
+        )
+      ).json()
+      expect(matches).toHaveLength(1)
+      expect(matches[0].excerpt).toContain(q)
+      expect(JSON.stringify(matches).length).toBeLessThan(600)
+    }
+  }
   expect(await (await request.get('/zh-CN/atom.xml')).text()).toContain(
     content.title
   )
@@ -201,6 +284,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     ).ok()
   ).toBeTruthy()
   expect((await request.get(publicPath)).status()).toBe(404)
+  expect(await (await request.get(searchUrl)).json()).toEqual([])
   expect(await (await request.get('/zh-CN/feed.xml')).text()).not.toContain(
     content.title
   )
@@ -298,4 +382,130 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(page.getByRole('heading', { name: '文章' })).toBeVisible()
   await page.getByRole('button', { name: '设置', exact: true }).click()
   await expect(page.getByLabel('站点名称')).toHaveValue('Journal')
+  await test.step('review unused images before removal', async () => {
+    await page.getByRole('button', { name: '扫描' }).click()
+    await expect(page.locator('.mediaName')).toHaveCount(1)
+    await expect(page.locator('.mediaName')).toContainText('orphan.png')
+    const asset = await page.locator('.mediaName').getAttribute('href')
+    await page.screenshot({
+      path: testInfo.outputPath('settings.png'),
+      fullPage: true,
+    })
+    await page.getByRole('button', { name: '删除', exact: true }).click()
+    await page.getByRole('button', { name: '永久删除' }).click()
+    await expect(page.getByText('没有未引用的图片')).toBeVisible()
+    expect((await page.request.get(asset!)).status()).toBe(404)
+  })
+  await test.step('paginate tied dates and replace a cached revision', async () => {
+    const records = []
+    for (let n = 0; n < 16; n++) {
+      const item = {
+        ...draft,
+        title: 'Page ' + n,
+        slug: 'page-' + n,
+        markdown: 'Initial sample',
+        id: randomUUID(),
+        content_id: randomUUID(),
+        version: 0,
+      }
+      records.push(item)
+      expect(
+        (await page.request.put('/api/v1/posts', { headers, data: item })).ok()
+      ).toBeTruthy()
+      expect(
+        (
+          await page.request.post('/api/v1/posts/' + item.id + '/publish', {
+            headers,
+            data: { ...data, published_at: 1000 },
+          })
+        ).ok()
+      ).toBeTruthy()
+    }
+    const reader = await page.context().newPage()
+    await reader.goto('/')
+    const links = reader.locator('a.post')
+    await expect(links).toHaveCount(15)
+    const titles = await links.locator('h3').allTextContents()
+    await reader.getByText('Next page').click()
+    await expect(links).toHaveCount(1)
+    expect(titles).not.toContain(await links.locator('h3').innerText())
+    await reader.close()
+    const url = '/posts/page-0'
+    expect(await (await request.get(url)).text()).toContain('Initial sample')
+    const item = records[0]
+    await page.request.put('/api/v1/posts', {
+      headers,
+      data: { ...item, markdown: 'Replacement body', version: 1 },
+    })
+    const publishUrl = '/api/v1/posts/' + item.id + '/publish'
+    expect(
+      (
+        await page.request.post(publishUrl, {
+          headers,
+          data: { ...data, version: 2 },
+        })
+      ).ok()
+    ).toBeTruthy()
+    expect(await (await request.get(url)).text()).toContain('Replacement body')
+    expect(
+      (
+        await page.request.post(publishUrl, {
+          headers,
+          data: { version: 2, visibility: 'unlisted' },
+        })
+      ).ok()
+    ).toBeTruthy()
+    expect((await request.get(url)).status()).toBe(200)
+    expect(
+      await (await request.get('/api/v1/search?locale=en&q=Replacement')).json()
+    ).toEqual([])
+  })
+  await test.step('revoke another session, change and recover a password', async () => {
+    const other = await browser.newPage({ locale: 'en-US' })
+    await other.goto(origin + '/admin')
+    await other.getByLabel('Username').fill('writer')
+    await other.getByLabel('Password', { exact: true }).fill(password)
+    await other.getByRole('button', { name: 'Sign in' }).click()
+    await expect(
+      other.getByRole('button', { name: 'New', exact: true })
+    ).toBeVisible()
+    await page.reload()
+    await page.getByRole('button', { name: '设置', exact: true }).click()
+    await page.getByRole('button', { name: '退出其他设备' }).click()
+    await expect(page.getByText('退出其他设备')).toHaveCount(0)
+    expect((await other.request.get(origin + '/api/v1/posts')).status()).toBe(
+      401
+    )
+    const changed = randomUUID()
+    await page.getByRole('button', { name: '修改密码' }).click()
+    await page.getByLabel('当前密码').fill(password)
+    await page.getByLabel('新密码').fill(changed)
+    await page.getByLabel('确认密码').fill(changed)
+    await page.getByRole('button', { name: '修改密码' }).click()
+    await page.getByLabel('用户名').fill('writer')
+    await page.getByLabel('密码', { exact: true }).fill(changed)
+    await page.getByRole('button', { name: '登录' }).click()
+    await page.getByRole('button', { name: '生成恢复码' }).click()
+    await page.getByLabel('当前密码').fill(changed)
+    await page.getByRole('button', { name: '生成恢复码' }).click()
+    const code = await page.getByLabel('一次性恢复码').inputValue()
+    await page.getByRole('button', { name: '已保存', exact: true }).click()
+    await other.reload()
+    await other.getByRole('button', { name: 'Use recovery code' }).click()
+    await other.getByLabel('Username').fill('writer')
+    await other.getByLabel('Recovery code').fill(code)
+    const recovered = randomUUID()
+    await other.getByLabel('New password').fill(recovered)
+    await other.getByLabel('Confirm password').fill(recovered)
+    await other.getByRole('button', { name: 'Reset password' }).click()
+    await expect(
+      other.getByRole('button', { name: 'New', exact: true })
+    ).toBeVisible()
+    expect((await page.request.get('/api/v1/posts')).status()).toBe(401)
+    expect(
+      (await (await other.request.get(origin + '/api/v1/auth/account')).json())
+        .has_code
+    ).toBe(0)
+    await other.close()
+  })
 })

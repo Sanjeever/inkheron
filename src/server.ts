@@ -2,7 +2,13 @@ import handler from '@tanstack/react-start/server-entry'
 import { download, manageMedia } from './server/media'
 import { z } from 'zod'
 import { auth, checkOrigin, HttpError, json, signedIn } from './server/auth'
-import { manage, listPublic, readSite, searchPublic } from './server/content'
+import {
+  manage,
+  listPublic,
+  readSite,
+  searchPublic,
+  sitemapPaths,
+} from './server/content'
 import { locale } from './shared/content'
 import { prefix } from './shared/paths'
 
@@ -19,15 +25,12 @@ async function feed(url: URL) {
         : site.locale
   const root = url.origin + prefix(lang, site.locale) + '/'
   if (url.pathname === '/sitemap.xml') {
-    const links = await Promise.all(
-      (['zh-CN', 'en'] as const).map(async l => {
-        const pages = await listPublic(l)
-        return [prefix(l, site.locale) + '/', ...pages.map(p => p.path)]
-      })
-    )
+    const links = [
+      ...(['zh-CN', 'en'] as const).map(l => prefix(l, site.locale) + '/'),
+      ...(await sitemapPaths()).map(p => p.path),
+    ]
     return new Response(
       `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${links
-        .flat()
         .map(
           path =>
             '<url><loc>' + xml(new URL(path, url.origin).href) + '</loc></url>'
@@ -41,9 +44,7 @@ async function feed(url: URL) {
       }
     )
   }
-  const items = (await listPublic(lang))
-    .filter(x => x.kind === 'post')
-    .slice(0, 5)
+  const items = await listPublic(lang, 'post', 5)
   if (url.pathname.endsWith('/atom.xml')) {
     const body = items
       .map(item => {
@@ -87,7 +88,10 @@ export default {
         const parts = path.slice(8).split('/')
         if (parts[0] === 'search' && request.method === 'GET')
           return json(
-            await searchPublic(locale.parse(url.searchParams.get('locale')))
+            await searchPublic(
+              locale.parse(url.searchParams.get('locale')),
+              url.searchParams.get('q') ?? ''
+            )
           )
         if (parts[0] === 'auth') return await auth(request, parts[1])
         if (!(await signedIn(request))) throw new HttpError(401, 'credentials')

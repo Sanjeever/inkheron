@@ -775,8 +775,19 @@ time {
   max-height: 70vh;
 }
 .searchBox a {
+  overflow-wrap: anywhere;
   display: block;
   padding: 12px 4px;
+}
+.searchBox small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.searchBox mark {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--fg);
 }
 .searchBox::backdrop {
   background: #0005;

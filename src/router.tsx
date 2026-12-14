@@ -3,6 +3,7 @@ import { routeTree } from './routeTree.gen'
 export function getRouter() {
   return createRouter({
     routeTree,
+    context: { publication: { data: null } },
     scrollRestoration: true,
     defaultPreload: false,
   })

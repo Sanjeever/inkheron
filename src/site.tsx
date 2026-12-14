@@ -6,7 +6,9 @@ import { prefix, splitTags } from './shared/paths'
 import { Theme, words, Logo } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
 import 'katex/dist/katex.min.css'
-type SiteData = {
+export type SiteData = {
+  next?: string
+  before?: string
   site: SiteInfo
   lang: Locale
   path: string
@@ -33,7 +35,20 @@ export function PublicSite({ data }: { data: SiteData | null }) {
     )
   return <Paper {...data} />
 }
-function Paper({ site, lang, path, items, article }: SiteData) {
+type Result = { id: string; path: string; title: string; excerpt: string }
+function Highlight({ text, query }: { text: string; query: string }) {
+  const word = query.trim().toLowerCase()
+  const index = text.toLowerCase().indexOf(word)
+  if (index < 0 || !word) return text
+  return (
+    <>
+      {text.slice(0, index)}
+      <mark>{text.slice(index, index + word.length)}</mark>
+      {text.slice(index + word.length)}
+    </>
+  )
+}
+function Paper({ site, lang, path, items, article, next, before }: SiteData) {
   const t = words(lang)
   const base = prefix(lang, site.locale)
   const switchTo =
@@ -41,7 +56,7 @@ function Paper({ site, lang, path, items, article }: SiteData) {
       item => item.content_id === article?.content_id && item.locale !== lang
     )?.path ?? prefix(lang === 'en' ? 'zh-CN' : 'en', site.locale) + '/'
   const dialog = useRef<HTMLDialogElement>(null)
-  const [results, setResults] = useState<PublicItem[]>(items)
+  const [results, setResults] = useState<Result[]>()
   const [query, search] = useState('')
   const [failed, fail] = useState(false)
   const markup = useMemo(
@@ -50,7 +65,6 @@ function Paper({ site, lang, path, items, article }: SiteData) {
   )
   const [zoom, show] = useState('')
   const [top, back] = useState(false)
-  const [limit, more] = useState(15)
   const [reading, setReading] = useState(defaultReading)
   const notes = path === '/notes'
   const archive = path === '/archive'
@@ -69,16 +83,32 @@ function Paper({ site, lang, path, items, article }: SiteData) {
     }).format(v)
   function open() {
     dialog.current?.showModal()
-    if (!results.length || !('body' in results[0])) {
-      fetch('/api/v1/search?locale=' + lang)
+  }
+  useEffect(() => {
+    setResults(undefined)
+    fail(false)
+    if (!query.trim()) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      fetch(
+        '/api/v1/search?' +
+          new URLSearchParams({ locale: lang, q: query.trim() }),
+        { signal: controller.signal }
+      )
         .then(async r => {
           if (!r.ok) throw new Error()
-          setResults((await r.json()) as PublicItem[])
-          fail(false)
+          const items = (await r.json()) as Result[]
+          if (!controller.signal.aborted) setResults(items)
         })
-        .catch(() => fail(true))
+        .catch(() => {
+          if (!controller.signal.aborted) fail(true)
+        })
+    }, 220)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
     }
-  }
+  }, [query, lang])
   useEffect(() => {
     document.documentElement.lang = lang
     const listener = (event: KeyboardEvent) => {
@@ -172,7 +202,7 @@ function Paper({ site, lang, path, items, article }: SiteData) {
                 {t('尚未发布内容', 'Nothing published yet')}
               </p>
             )}
-            {list.slice(0, archive ? list.length : limit).map((item, i) => (
+            {list.map((item, i) => (
               <div key={item.id}>
                 {(!i ||
                   year(list[i - 1].published_at) !==
@@ -200,10 +230,19 @@ function Paper({ site, lang, path, items, article }: SiteData) {
                 </a>
               </div>
             ))}
-            {!archive && limit < list.length && (
-              <button className='secondary' onClick={() => more(limit + 15)}>
-                {t('更多', 'More')}
-              </button>
+            {(next || before) && (
+              <div className='row between'>
+                {before && (
+                  <a className='secondary' href={base + path}>
+                    {t('回到第一页', 'First page')}
+                  </a>
+                )}
+                {next && (
+                  <a className='secondary' href={'?before=' + next}>
+                    {t('下一页', 'Next page')}
+                  </a>
+                )}
+              </div>
             )}
           </>
         )}
@@ -214,10 +253,11 @@ function Paper({ site, lang, path, items, article }: SiteData) {
           </a>
         </footer>
       </main>
-      <dialog ref={dialog} className='searchBox'>
+      <dialog ref={dialog} className='searchBox' onClose={() => search('')}>
         <div className='row'>
           <input
             type='search'
+            maxLength={96}
             aria-label={t('搜索', 'Search')}
             placeholder={t('搜索本站', 'Search')}
             value={query}
@@ -236,19 +276,17 @@ function Paper({ site, lang, path, items, article }: SiteData) {
             {t('无法加载搜索索引', 'Could not load the search index')}
           </p>
         )}
-        {results
-          .filter(x =>
-            [x.title, x.tags, x.description, 'body' in x ? x.body : '']
-              .join(' ')
-              .toLowerCase()
-              .includes(query.trim().toLowerCase())
-          )
-          .slice(0, 30)
-          .map(x => (
-            <a key={x.id} href={x.path}>
-              {x.title || x.path}
-            </a>
-          ))}
+        {results?.length === 0 && (
+          <p role='status'>{t('没有匹配的内容', 'No matches')}</p>
+        )}
+        {results?.map(x => (
+          <a key={x.id} href={x.path}>
+            <Highlight text={x.title || x.path} query={query} />
+            <small>
+              <Highlight text={x.excerpt} query={query} />
+            </small>
+          </a>
+        ))}
       </dialog>
       {zoom && (
         <button

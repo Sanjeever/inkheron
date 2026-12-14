@@ -1,13 +1,28 @@
 import { describe, it, expect } from 'vitest'
 import { makeDraft, pathFor, slugify } from '../src/shared/content'
-import { render } from '../src/shared/markdown'
+import { render, excerptText } from '../src/shared/markdown'
 import { fromMarkdown } from '../src/client/files'
 describe('publishing', () => {
+  it('presents readable search excerpts without formatting or link targets', () => {
+    expect(
+      excerptText(
+        '## 章节\n\n**Read** [the journal](/) or use `pnpm dev`.\n\n![sample](/media/picture)',
+        'journal'
+      )
+    ).toBe('章节 Read the journal or use pnpm dev.')
+  })
   it('normalizes slugs, preserves Chinese and reserves system routes', () => {
     expect(slugify(' 冬日 · Notes ')).toBe('冬日-notes')
     const value = makeDraft('en', 'page')
     expect(pathFor({ ...value, slug: 'admin' }, 'en')).toBeNull()
     expect(pathFor({ ...value, slug: 'About' }, 'zh-CN')).toBe('/en/about')
+  })
+  it('keeps short Chinese matches in bounded excerpts without splitting emoji', () => {
+    const excerpt = excerptText(
+      '🌿'.repeat(90) + '渡船' + '江'.repeat(200),
+      '渡船'
+    )
+    expect(excerpt).toBe('…' + '🌿'.repeat(45) + '渡船' + '江'.repeat(83) + '…')
   })
   it('imports VitePress frontmatter, summary and heading once', () => {
     const value = fromMarkdown(
