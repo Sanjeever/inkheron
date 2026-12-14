@@ -12,4 +12,8 @@
 - 编辑时即时渲染 Markdown，光标移入某行时显示原始标记。
 - 自定义阅读排版，恢复长文阅读位置，通过章节目录跳转并复制代码。
 
+### 修复
+
+- 修复离线时刚打开编辑器便保存可能无响应的问题。
+
 [Unreleased]: https://github.com/Sanjeever/inkheron/commits/main/

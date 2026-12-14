@@ -13,4 +13,8 @@
 - Preview Markdown inline while editing. Move the cursor to a line to see its syntax.
 - Personalize typography, resume long articles, navigate sections and copy code.
 
+### Fixed
+
+- Saving immediately after opening the editor now works while offline.
+
 [Unreleased]: https://github.com/Sanjeever/inkheron/commits/main/

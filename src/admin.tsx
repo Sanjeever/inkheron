@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { entries } from 'idb-keyval'
+import { entries, get } from 'idb-keyval'
 import { useTranslation } from 'react-i18next'
 import { adminI18n } from './client/i18n'
 import {
@@ -34,7 +34,7 @@ export function Admin() {
   const [locals, setLocals] = useState<Draft[]>([])
   const [tab, setTab] = useState<Tab>('post')
   const [query, setQuery] = useState('')
-  const [active, setActive] = useState<Draft>()
+  const [active, setActive] = useState<{ initial: Draft; local?: Draft }>()
   const [error, setError] = useState('')
   const t = words(lang)
   const { t: label } = useTranslation(undefined, { i18n: adminI18n, lng: lang })
@@ -96,8 +96,10 @@ export function Admin() {
         }
       >
         <Editor
+          key={active.initial.id}
           lang={lang}
-          initial={active}
+          initial={active.initial}
+          local={active.local}
           close={() => {
             setActive(undefined)
             run(refresh)
@@ -179,7 +181,9 @@ export function Admin() {
           {tab !== 'settings' && tab !== 'trash' && (
             <button
               className='primary'
-              onClick={() => setActive(makeDraft(site.locale, tab))}
+              onClick={() =>
+                setActive({ initial: makeDraft(site.locale, tab) })
+              }
             >
               <Plus size={16} />
               {label('new')}
@@ -232,7 +236,10 @@ export function Admin() {
               .filter(d => d.kind === tab)
               .map(d => (
                 <div className='entry' key={d.id}>
-                  <button className='entryTitle' onClick={() => setActive(d)}>
+                  <button
+                    className='entryTitle'
+                    onClick={() => setActive({ initial: d, local: d })}
+                  >
                     {d.title || t('未命名', 'Untitled')}
                   </button>
                   <small>{t('仅本机', 'On device')}</small>
@@ -249,9 +256,15 @@ export function Admin() {
                   className='entryTitle'
                   disabled={!!d.trashed_at}
                   onClick={() =>
-                    run(async () =>
-                      setActive(await api<Draft>('posts/' + d.id))
-                    )
+                    run(async () => {
+                      const [initial, local] = await Promise.all([
+                        api<Draft>('posts/' + d.id),
+                        get<Draft>('draft:' + d.id).catch(() => {
+                          throw new Error('localRead')
+                        }),
+                      ])
+                      setActive({ initial, local })
+                    })
                   }
                 >
                   {d.title || d.slug || t('未命名', 'Untitled')}
@@ -274,13 +287,13 @@ export function Admin() {
                     className='icon'
                     aria-label={label('translate')}
                     onClick={() =>
-                      setActive(
-                        makeDraft(
+                      setActive({
+                        initial: makeDraft(
                           d.locale === 'en' ? 'zh-CN' : 'en',
                           d.kind,
                           d.content_id
-                        )
-                      )
+                        ),
+                      })
                     }
                   >
                     <Languages size={15} />

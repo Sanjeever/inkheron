@@ -53,6 +53,7 @@ export function explain(lang: Locale, error: unknown) {
       'Check the title, slug and body.'
     ),
     large: t('内容或图片过大。', 'Content or image too large.'),
+    localRead: t('无法读取本地草稿。', 'Cannot read the local draft.'),
     local: t(
       '本地保存失败，请导出草稿。',
       'Local storage failed. Export the draft.'

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { get, set, del } from 'idb-keyval'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { set, del } from 'idb-keyval'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { Compartment } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
@@ -36,9 +36,9 @@ type Snapshot = {
   version: number
   created_at: number
 }
-type Props = { initial: Draft; lang: Locale; close: () => void }
+type Props = { initial: Draft; local?: Draft; lang: Locale; close: () => void }
 type Mode = 'write' | 'live' | 'split' | 'preview'
-export default function Editor({ initial, lang, close }: Props) {
+export default function Editor({ initial, local, lang, close }: Props) {
   const t = words(lang)
   const [data, update] = useState(() => draft.parse(initial))
   const [meta, setMeta] = useState(initial as Partial<Entry>)
@@ -53,9 +53,8 @@ export default function Editor({ initial, lang, close }: Props) {
   const [error, setError] = useState('')
   const [saving, mark] = useState(false)
   const [busy, lock] = useState(false)
-  const [changed, dirty] = useState(false)
-  const [recovery, recover] = useState<Draft>()
-  const recoveryPending = useRef(true)
+  const [changed, dirty] = useState(!!local && initial.version === 0)
+  const [recovery, recover] = useState(initial.version > 0 ? local : undefined)
   const host = useRef<HTMLDivElement>(null)
   const cm = useRef<EditorView | null>(null)
   const current = useRef(data)
@@ -87,7 +86,7 @@ export default function Editor({ initial, lang, close }: Props) {
   }
   function save() {
     const pending = queue.current.then(async () => {
-      if (recoveryPending.current) throw new Error('conflict')
+      if (recovery) throw new Error('conflict')
       const value = current.current
       if (lastStored.current === value && value.version > 0) return
       mark(true)
@@ -137,6 +136,7 @@ export default function Editor({ initial, lang, close }: Props) {
         )
       )
   }
+  const pasteImage = useEffectEvent((blob: File) => act(() => sendImage(blob)))
   useEffect(() => {
     const view = new EditorView({
       parent: host.current!,
@@ -159,38 +159,31 @@ export default function Editor({ initial, lang, close }: Props) {
             const blob = e.clipboardData?.files[0]
             if (!blob) return false
             e.preventDefault()
-            act(() => sendImage(blob))
+            pasteImage(blob)
             return true
           },
         }),
       ],
     })
     cm.current = view
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        if (!recoveryPending.current) act(save)
-      }
-      if (e.key === 'Escape') showPanel(false)
-    }
-    get<Draft>(key)
-      .then(v => {
-        if (v && initial.version > 0) recover(v)
-        else {
-          recoveryPending.current = false
-          if (v) dirty(true)
-        }
-      })
-      .catch(() => setError(explain(lang, new Error('local'))))
-    window.addEventListener('keydown', onKey)
     return () => {
       view.destroy()
       cm.current = null
-      window.removeEventListener('keydown', onKey)
     }
   }, [])
   useEffect(() => {
-    if (!changed || recovery || recoveryPending.current) return
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (!recovery) act(save)
+      }
+      if (e.key === 'Escape') showPanel(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [recovery])
+  useEffect(() => {
+    if (!changed || recovery) return
     const store = () =>
       set(key, current.current).catch(() =>
         setError(explain(lang, new Error('local')))
@@ -328,7 +321,6 @@ export default function Editor({ initial, lang, close }: Props) {
           {t('本机有未同步的草稿', 'Unsynced draft found')}
           <button
             onClick={() => {
-              recoveryPending.current = false
               change({ ...recovery, version: data.version })
               recover(undefined)
             }}
@@ -339,7 +331,6 @@ export default function Editor({ initial, lang, close }: Props) {
             onClick={() =>
               act(async () => {
                 await del(key)
-                recoveryPending.current = false
                 recover(undefined)
               })
             }
