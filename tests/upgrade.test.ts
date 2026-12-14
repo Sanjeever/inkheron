@@ -22,6 +22,7 @@ it('preserves published references and cleanup triggers through upgrades', () =>
     )
   }
   expect(db.prepare('pragma foreign_key_check').all()).toEqual([])
+  expect(db.prepare('select count(*) as n from revision_tags').get()?.n).toBe(2)
   expect(
     db.prepare('select media_id from media_references').get()?.media_id
   ).toBe('m')

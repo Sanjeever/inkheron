@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArticleTools } from './article-tools'
 import { ArrowRight, ArrowUp, Languages, Rss, Search, X } from 'lucide-react'
 import type { PublicItem, SiteInfo, Locale } from './shared/content'
-import { prefix, splitTags } from './shared/paths'
+import { prefix, splitTags, groupKey } from './shared/paths'
 import { Theme, words, Logo } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
 import 'katex/dist/katex.min.css'
@@ -15,7 +15,13 @@ export type SiteData = {
   lang: Locale
   path: string
   items: PublicItem[]
-  article: (PublicItem & { html: string }) | null
+  group?: {
+    title: string
+    entries?: { name: string; total: number }[]
+    posts?: PublicItem[]
+  }
+  adjacent?: ({ title: string; path: string } | undefined | null)[]
+  article: (PublicItem & { html: string; series_name?: string | null }) | null
 }
 export function PublicSite({ data }: { data: SiteData | null }) {
   const [lang, setLang] = useState<Locale>('en')
@@ -109,7 +115,17 @@ function Highlight({ text, query }: { text: string; query: string }) {
     </>
   )
 }
-function Paper({ site, lang, path, items, article, next, before }: SiteData) {
+function Paper({
+  site,
+  lang,
+  path,
+  items,
+  article,
+  next,
+  before,
+  group,
+  adjacent,
+}: SiteData) {
   const t = words(lang)
   const base = prefix(lang, site.locale)
   const switchTo =
@@ -129,7 +145,8 @@ function Paper({ site, lang, path, items, article, next, before }: SiteData) {
   const [reading, setReading] = useState(defaultReading)
   const notes = path === '/notes'
   const archive = path === '/archive'
-  const list = items.filter(x => x.kind === (notes ? 'note' : 'post'))
+  const list =
+    group?.posts ?? items.filter(x => x.kind === (notes ? 'note' : 'post'))
   const date = (v: number) =>
     new Intl.DateTimeFormat(lang, {
       timeZone: site.timezone,
@@ -197,6 +214,8 @@ function Paper({ site, lang, path, items, article, next, before }: SiteData) {
         <nav className='row'>
           <a href={base + '/archive'}>{t('归档', 'Archive')}</a>
           <a href={base + '/notes'}>{t('动态', 'Notes')}</a>
+          <a href={base + '/tags'}>{t('标签', 'Tags')}</a>
+          <a href={base + '/series'}>{t('合集', 'Series')}</a>
           {items
             .filter(d => d.kind === 'page' && d.locale === lang)
             .map(d => (
@@ -230,8 +249,10 @@ function Paper({ site, lang, path, items, article, next, before }: SiteData) {
             <h1>{article.title}</h1>
             <div className='byline'>
               {site.author} · {date(article.published_at)}{' '}
-              {splitTags(article.tags).map(s => (
-                <span key={s}> #{s}</span>
+              {Array.from(new Set(splitTags(article.tags))).map(s => (
+                <a key={s} href={base + '/tags/' + groupKey(s)}>
+                  #{s}
+                </a>
               ))}
             </div>
             <ArticleTools lang={lang} key={'tools-' + article.id} />
@@ -248,28 +269,57 @@ function Paper({ site, lang, path, items, article, next, before }: SiteData) {
               dangerouslySetInnerHTML={markup}
             />
             <ResumeReading key={article.id} id={article.id} lang={lang} />
+            {article.series_name && (
+              <nav className='row between seriesNav'>
+                <a href={base + '/series/' + groupKey(article.series_name)}>
+                  {article.series_name}
+                </a>
+                {adjacent?.map(
+                  (item, i) =>
+                    item && (
+                      <a key={item.path} href={item.path}>
+                        {i ? t('下一篇', 'Next') : t('上一篇', 'Previous')} ·{' '}
+                        {item.title}
+                      </a>
+                    )
+                )}
+              </nav>
+            )}
           </>
         ) : (
           <>
             <h1>
-              {notes
-                ? t('动态', 'Notes')
-                : archive
-                  ? t('归档', 'Archive')
-                  : site.name}
+              {group
+                ? group.title
+                : notes
+                  ? t('动态', 'Notes')
+                  : archive
+                    ? t('归档', 'Archive')
+                    : site.name}
             </h1>
-            {!list.length && (
+            {group?.entries?.map(item => (
+              <a
+                key={item.name}
+                className='post index'
+                href={base + path + '/' + groupKey(item.name)}
+              >
+                <h3>{item.name}</h3>
+                <small>{item.total}</small>
+              </a>
+            ))}
+            {!list.length && !group?.entries?.length && (
               <p className='empty'>
                 {t('尚未发布内容', 'Nothing published yet')}
               </p>
             )}
             {list.map((item, i) => (
               <div key={item.id}>
-                {(!i ||
-                  year(list[i - 1].published_at) !==
-                    year(item.published_at)) && (
-                  <h2 className='year'>{year(item.published_at)}</h2>
-                )}
+                {!group &&
+                  (!i ||
+                    year(list[i - 1].published_at) !==
+                      year(item.published_at)) && (
+                    <h2 className='year'>{year(item.published_at)}</h2>
+                  )}
                 <a
                   href={item.path}
                   className={'post ' + (archive ? 'index' : site.layout)}

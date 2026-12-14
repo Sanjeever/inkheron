@@ -544,6 +544,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       const item = {
         ...draft,
         title: 'Page ' + n,
+        tags: 'Travel, 风景',
         slug: 'page-' + n,
         markdown: 'Initial sample',
         id: randomUUID(),
@@ -554,6 +555,21 @@ test('install, sign in, publish a revision and restrict its image', async ({
       expect(
         (await page.request.put('/api/v1/posts', { headers, data: item })).ok()
       ).toBeTruthy()
+      if (n < 3)
+        expect(
+          (
+            await page.request.put('/api/v1/groups', {
+              headers,
+              data: {
+                id: item.id,
+                version: 1,
+                tags: item.tags,
+                name: 'Routes',
+                position: n,
+              },
+            })
+          ).ok()
+        ).toBeTruthy()
       expect(
         (
           await page.request.post('/api/v1/posts/' + item.id + '/publish', {
@@ -571,6 +587,19 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await reader.getByText('Next page').click()
     await expect(links).toHaveCount(1)
     expect(titles).not.toContain(await links.locator('h3').innerText())
+    await reader.goto('/tags')
+    await reader.getByText('风景').click()
+    await expect(links).toHaveCount(15)
+    await reader.getByText('Next page').click()
+    await expect(links).toHaveCount(1)
+    await reader.goto('/series')
+    await reader.getByText('Routes').click()
+    await expect(links.locator('h3')).toHaveText(['Page 0', 'Page 1', 'Page 2'])
+    await links.nth(1).click()
+    await expect(reader.locator('.seriesNav')).toContainText(
+      'Previous · Page 0'
+    )
+    await expect(reader.locator('.seriesNav')).toContainText('Next · Page 2')
     await reader.close()
     const url = '/posts/page-0'
     expect(await (await request.get(url)).text()).toContain('Initial sample')
@@ -598,6 +627,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
       ).ok()
     ).toBeTruthy()
     expect((await request.get(url)).status()).toBe(200)
+    expect(await (await request.get('/posts/page-1')).text()).not.toContain(
+      'Page 0'
+    )
     expect(
       await (await request.get('/api/v1/search?locale=en&q=Replacement')).json()
     ).toEqual([])

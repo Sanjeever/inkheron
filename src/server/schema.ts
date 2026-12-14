@@ -144,6 +144,30 @@ export const renders = sqliteTable('content_renders', {
     .references(() => revisions.id, { onDelete: 'cascade' }),
   html: text().notNull(),
 })
+export const series = sqliteTable(
+  'series',
+  {
+    translation_id: text()
+      .primaryKey()
+      .references(() => translations.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    position: integer().notNull(),
+  },
+  t => [index('series_order').on(t.name, t.position, t.translation_id)]
+)
+export const revisionTags = sqliteTable(
+  'revision_tags',
+  {
+    revision_id: text()
+      .notNull()
+      .references(() => revisions.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+  },
+  t => [
+    uniqueIndex('revision_tag').on(t.revision_id, t.name),
+    index('tag_lookup').on(t.name, t.revision_id),
+  ]
+)
 export const media = sqliteTable(
   'media',
   {

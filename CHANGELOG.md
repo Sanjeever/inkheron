@@ -6,6 +6,9 @@
 
 ### Added
 
+- Navigate headings, format selections, preview diagrams and reuse library images.
+- Filter and manage translations in batches. Browse published tags and ordered series.
+
 - Set up a bilingual single-author blog and sign in with a username and password.
 - Write posts, notes and pages in Markdown with previews, local draft recovery,
   revision history, scheduled publication and image uploads.

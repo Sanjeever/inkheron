@@ -39,6 +39,12 @@ The default article URL is `/posts/{slug}`. Change **Post permalink pattern**
 in Settings to use a path such as `/journal/{year}/{month}/{slug}`. The next
 publication of each post applies the pattern and preserves previous URLs.
 
+Use **Tags & series** to edit draft tags and order posts by number within
+each language. Clear a series name to remove the post. **Media** lists saved
+references. Select rows in Trash to restore or permanently delete translations.
+In the editor, use Ctrl or ⌘ with B, I, K or E for bold, italic, links or code.
+Use a `mermaid` fence for diagrams.
+
 **Settings → Site backup** exports an encrypted ZIP with saved content,
 revisions, redirects, settings and images. Keep the backup password separately.
 Initialize an empty destination, sign in and select **Restore backup** there.

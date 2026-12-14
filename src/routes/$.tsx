@@ -6,12 +6,16 @@ import { prefix } from '../shared/paths'
 import { PublicSite } from '../site'
 const loadSite = createServerFn({ method: 'GET' })
   .validator((value: { path: string; before?: string }) => {
-    if (typeof value?.path !== 'string' || value.path.length > 1024)
+    if (typeof value?.path !== 'string' || value.path.length > 3600)
       throw notFound()
     if (
       value.before !== undefined &&
       (typeof value.before !== 'string' ||
-        !/^\d{1,15}\.[a-f0-9-]{36}$/.test(value.before))
+        (!/^\d{1,15}\.[a-f0-9-]{36}$/.test(value.before) &&
+          !(
+            /^\/(?:en\/|zh-CN\/)?(?:tags|series)(?:\/|$)/.test(value.path) &&
+            /^p\d{1,5}$/.test(value.before)
+          )))
     )
       throw notFound()
     return value
@@ -20,7 +24,13 @@ const loadSite = createServerFn({ method: 'GET' })
     const origin = getRequestUrl().origin
     const { readSite, readPublic, listPublic, articleLinks } =
       await import('../server/content')
-    if (!/^(?:\/(?:en|zh-CN))?(?:\/(?:archive|notes)?)?$/.test(data)) {
+    const group = /^\/(?:en\/|zh-CN\/)?(tags|series)(?:\/([a-f0-9]+))?$/.exec(
+      data
+    )
+    if (
+      !group &&
+      !/^(?:\/(?:en|zh-CN))?(?:\/(?:archive|notes)?)?$/.test(data)
+    ) {
       const result = await readPublic(data, origin)
       if (!result) return null
       if (result.redirect)
@@ -45,6 +55,11 @@ const loadSite = createServerFn({ method: 'GET' })
         origin,
         site,
         article,
+        adjacent: article.series_name
+          ? await (
+              await import('../server/groups')
+            ).adjacent(article.locale, article.id, article.series_name)
+          : undefined,
         items,
         lang: article.locale,
         path: data.slice(prefix(article.locale, site.locale).length),
@@ -59,6 +74,34 @@ const loadSite = createServerFn({ method: 'GET' })
           ? 'zh-CN'
           : site.locale
     const path = data.slice(prefix(lang, site.locale).length) || '/'
+    if (group) {
+      const n = before ? Number(before.slice(1)) : 0
+      if (!Number.isInteger(n)) throw notFound()
+      const result = await (
+        await import('../server/groups')
+      ).groups(lang, group[1], group[2], n)
+      if (result.posts && !result.posts.length) throw notFound()
+      const title =
+        result.name ??
+        (group[1] === 'tags'
+          ? lang === 'en'
+            ? 'Tags'
+            : '标签'
+          : lang === 'en'
+            ? 'Series'
+            : '合集')
+      return {
+        origin,
+        site,
+        lang,
+        path,
+        article: null,
+        items: await articleLinks(lang),
+        group: { ...result, title },
+        before,
+        next: result.more ? 'p' + (n + 1) : undefined,
+      }
+    }
     if (['/', '/archive', '/notes'].includes(path)) {
       const [items, pages] = await Promise.all([
         listPublic(lang, path === '/notes' ? 'note' : 'post', 16, before),
@@ -100,6 +143,7 @@ export const Route = createFileRoute('/$')({
       site,
       lang,
       canonical: canonical.href,
+      heading: data.group?.title,
       origin,
       hidden: !!data.locked || (!!article && article.visibility !== 'public'),
       article:
@@ -131,7 +175,11 @@ export const Route = createFileRoute('/$')({
         ],
       }
     const a = d.article
-    const title = a?.title ? a.title + ' · ' + d.site.name : d.site.name
+    const title = a?.title
+      ? a.title + ' · ' + d.site.name
+      : d.heading
+        ? d.heading + ' · ' + d.site.name
+        : d.site.name
     return {
       links: [
         { rel: 'canonical', href: d.canonical },

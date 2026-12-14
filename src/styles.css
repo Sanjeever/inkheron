@@ -373,6 +373,21 @@ input[type='checkbox'] {
   font-weight: 510;
   overflow-wrap: anywhere;
 }
+.lineItem {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lineItem summary {
+  cursor: pointer;
+}
+.seriesNav {
+  margin: 30px 0;
+  flex-wrap: wrap;
+  color: var(--accent);
+}
+.byline a {
+  margin-left: 8px;
+}
 .entry .icon + .icon {
   margin-left: -10px;
 }

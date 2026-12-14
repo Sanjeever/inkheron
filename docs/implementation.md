@@ -95,6 +95,14 @@ in browser memory. Test with representative data before a large restore.
 
 ## Writing and reading
 
+Markdown preview runs in a browser worker. Mermaid fences start a separate
+worker on demand. Supported beautiful-mermaid diagrams render as isolated SVG
+images. Unsupported input and blocks over 12,000 characters retain source.
+Revision tags are indexed at publication. Series membership is per translation
+and changes immediately. Public directories and adjacent links require a
+current, public, due revision outside Trash. Deleting a translation detaches
+its uploads. Unreferenced files can then be deleted in Media.
+
 The Live preview mode uses CodeMirror syntax nodes to style headings, emphasis,
 links and inline code within the viewport. Lines under the cursor or selection
 keep their markers. Switching modes leaves the document and undo history

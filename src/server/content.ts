@@ -357,10 +357,12 @@ export async function manage(request: Request, parts: string[]) {
   throw new HttpError(405, 'method')
 }
 
-const listing = `select t.id,t.content_id,t.locale,t.path,t.published_at,c.kind,r.title,r.tags,r.description`
-const published = `from content_translations t join contents c on c.id=t.content_id
+export const listing = `select t.id,t.content_id,t.locale,t.path,t.published_at,c.kind,r.title,r.tags,r.description`
+export const published = `from content_translations t join contents c on c.id=t.content_id
   join content_revisions r on r.id=t.current_revision`
 const visible = 't.trashed_at is null and t.published_at<=?'
+export const discoverable =
+  visible + " and t.visibility='public' and t.locale=?"
 export async function listPublic(
   lang: Locale,
   kind: 'post' | 'note',
@@ -428,7 +430,7 @@ export async function readPublic(path: string, origin: string) {
   const [settings, current, links] = await db.batch([
     db.prepare(publicSite),
     db
-      .prepare(`${listing},r.id as revision_id,r.created_at as modified_at,t.visibility,t.reader_salt,
+      .prepare(`${listing},(select name from series where translation_id=t.id and t.visibility='public') as series_name,r.id as revision_id,r.created_at as modified_at,t.visibility,t.reader_salt,
         (select media_id from media_references where revision_id=r.id limit 1) as cover,
         ${grantSql} as allowed ${published}
       where ${visible} and t.visibility in ('public','unlisted','password') and t.path=?`)
@@ -444,6 +446,7 @@ export async function readPublic(path: string, origin: string) {
   const meta = current.results[0] as
     | (PublicItem & {
         revision_id: string
+        series_name: string | null
         visibility: string
         modified_at: number
         reader_salt: string | null

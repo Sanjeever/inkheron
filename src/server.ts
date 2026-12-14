@@ -13,6 +13,7 @@ import { locale } from './shared/content'
 import { prefix } from './shared/paths'
 import { unlock } from './server/reader'
 import { backup } from './server/backup'
+import { manageGroups } from './server/groups'
 
 const xml = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -100,6 +101,7 @@ export default {
         if (parts[0] === 'auth') return await auth(request, parts[1])
         if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
         if (parts[0] === 'backup') return await backup(request, url, parts)
+        if (parts[0] === 'groups') return await manageGroups(request, url)
         if (parts[0] === 'media')
           return await manageMedia(request, url, parts[1])
         return await manage(request, parts)
