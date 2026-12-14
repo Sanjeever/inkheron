@@ -28,6 +28,7 @@
     "@codemirror/view": "^6.44.3",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
+    "@lezer/highlight": "^1.2.5",
     "@mdit/plugin-container": "^2.2.0",
     "@mdit/plugin-katex": "^1.2.1",
     "@serenity-kit/opaque": "1.1.0",

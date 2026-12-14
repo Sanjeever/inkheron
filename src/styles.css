@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
-@import 'highlight.js/styles/github.css' layer(base);
 
 :root {
   color-scheme: light dark;
@@ -1160,6 +1159,20 @@ label.row:has(> input:disabled) {
 .cm-editor .cm-cursor {
   border-color: var(--fg);
 }
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused
+  > .cm-scroller
+  > .cm-selectionLayer
+  .cm-selectionBackground {
+  background: color-mix(in srgb, var(--accent) 25%, var(--bg));
+}
+.tok-heading,
+.tok-strong {
+  font-weight: 650;
+}
+.tok-emphasis {
+  font-style: italic;
+}
 .live .cm-editor .cm-scroller {
   font:
     17px/1.85 'Geist Variable',
@@ -2056,13 +2069,39 @@ time {
 .prose :is(h1, h2, h3):first-child {
   margin-top: 0;
 }
-.prose .hljs-keyword,
-.prose .hljs-selector-tag {
+.tok-keyword,
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-doctag,
+.hljs-operator {
   color: light-dark(#983845, #ff9292);
 }
-.prose .hljs-string,
-.prose .hljs-title,
-.prose .hljs-literal,
-.prose .hljs-number {
-  color: light-dark(#235988, #a1ccff);
+.tok-url,
+.tok-link,
+.tok-string,
+.hljs-string,
+.hljs-regexp {
+  color: var(--accent);
+}
+.tok-comment,
+.tok-meta,
+.hljs-comment,
+.hljs-meta {
+  color: var(--muted);
+}
+.tok-definition,
+.tok-typeName,
+.hljs-title,
+.hljs-type,
+.hljs-built_in,
+.hljs-name {
+  color: light-dark(#7049a5, #c8a9ff);
+}
+.tok-number,
+.tok-bool,
+.hljs-attr,
+.hljs-attribute,
+.hljs-literal,
+.hljs-number {
+  color: light-dark(#126b63, #80d5c8);
 }

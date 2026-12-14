@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { set, del } from 'idb-keyval'
 import { useBlocker } from '@tanstack/react-router'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { syntaxHighlighting } from '@codemirror/language'
+import { classHighlighter } from '@lezer/highlight'
 import { Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { cursorDocEnd, cursorDocStart, undo, redo } from '@codemirror/commands'
@@ -278,6 +280,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
           })),
         ]),
         minimalSetup,
+        syntaxHighlighting(classHighlighter),
         markdown({ base: markdownLanguage }),
         formatting.of(mode === 'live' ? liveMarkdown : []),
         EditorView.lineWrapping,

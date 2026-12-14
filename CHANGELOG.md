@@ -52,6 +52,8 @@
 
 ### Fixed
 
+- Markdown links, text selections and highlighted code stay legible in dark mode.
+
 - Display equations no longer show a vertical scrollbar around fractions. Wide equations can still scroll horizontally.
 - Approved comments appear below the article without opening the comment form.
 - Page links stay in the same order and position when moving between the home page and articles.
