@@ -1,0 +1,1 @@
+CREATE INDEX `content_kind` ON `contents` (`kind`,`id`);

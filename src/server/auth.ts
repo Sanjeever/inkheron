@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers'
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { ready, server } from 'opaque-worker'
 import { siteInfo } from '../shared/content'
@@ -60,6 +60,18 @@ const credentials = z.object({
   message: token,
 })
 const init = credentials.extend({ setup_key: token })
+const recoveryCode = z
+  .string()
+  .trim()
+  .regex(/^[a-f0-9]{48}$/)
+function browser(request: Request) {
+  const agent = request.headers.get('User-Agent') ?? ''
+  if (/Edg\//.test(agent)) return 'Edge'
+  if (/Firefox|FxiOS/.test(agent)) return 'Firefox'
+  if (/Chrome|CriOS/.test(agent)) return 'Chrome'
+  if (/Safari/.test(agent)) return 'Safari'
+  return null
+}
 export async function auth(request: Request, action: string) {
   const db = env.DB
   if (action === 'status' && request.method === 'GET') {
@@ -67,6 +79,36 @@ export async function auth(request: Request, action: string) {
       .prepare('select name,author,locale,timezone,layout from site')
       .first()
     return json({ site, authenticated: !!site && (await signedIn(request)) })
+  }
+  if (action === 'account' || action === 'revoke') {
+    if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
+    const digest = hash(session(request)!)
+    if (action === 'account' && request.method === 'GET') {
+      const [account, devices] = await db.batch<Record<string, unknown>>([
+        db.prepare(
+          'select username,recovery_digest is not null as has_code from site'
+        ),
+        db
+          .prepare(
+            'select device_id,browser,expires,digest=? as is_current from sessions where expires>? order by is_current desc,expires desc'
+          )
+          .bind(digest, Date.now()),
+      ])
+      return json({ ...account.results[0], sessions: devices.results })
+    }
+    if (action === 'revoke' && request.method === 'POST') {
+      const { device_id } = z
+        .object({ device_id: z.string().min(1).max(48).nullable() })
+        .parse(await request.json())
+      await db
+        .prepare(
+          'delete from sessions where digest<>? and (? is null or device_id=?)'
+        )
+        .bind(digest, device_id, device_id)
+        .run()
+      return json({})
+    }
+    throw new HttpError(405, 'method')
   }
   if (request.method !== 'POST') throw new HttpError(405, 'method')
   if (action === 'logout') {
@@ -84,6 +126,34 @@ export async function auth(request: Request, action: string) {
   await ready
   const input = await request.json()
   const serverSetup = env.OPAQUE_SERVER_SETUP
+  if (action === 'enroll' || action === 'reset') {
+    const { username, message, code } = credentials
+      .extend({ code: recoveryCode.optional() })
+      .parse(input)
+    if (action === 'reset') {
+      if (!code) throw new HttpError(401, 'credentials')
+      const result = await db
+        .prepare(`update site set credential=?,credential_version=credential_version+1,recovery_digest=null
+        where username=? and recovery_digest=?`)
+        .bind(message, username, hash(code))
+        .run()
+      if (!result.meta.changes) throw new HttpError(401, 'credentials')
+      return json({}, 200, cookie(''))
+    }
+    const allowed = code
+      ? await db
+          .prepare('select 1 from site where username=? and recovery_digest=?')
+          .bind(username, hash(code))
+          .first()
+      : await signedIn(request)
+    if (!allowed) throw new HttpError(401, 'credentials')
+    const result = server.createRegistrationResponse({
+      serverSetup,
+      userIdentifier: username,
+      registrationRequest: message,
+    })
+    return json({ response: result.registrationResponse })
+  }
   if (action === 'register' || action === 'setup') {
     const { username, setup_key, message } = init.parse(input)
     if (
@@ -124,9 +194,11 @@ export async function auth(request: Request, action: string) {
   if (action === 'login') {
     const { username, message } = credentials.parse(input)
     const admin = await db
-      .prepare('select credential from site where username=?')
+      .prepare(
+        'select credential,credential_version from site where username=?'
+      )
       .bind(username)
-      .first<{ credential: string }>()
+      .first<{ credential: string; credential_version: number }>()
     const id = crypto.randomUUID()
     const { serverLoginState, loginResponse } = server.startLogin({
       userIdentifier: username,
@@ -137,21 +209,33 @@ export async function auth(request: Request, action: string) {
     await db.batch([
       db.prepare('delete from challenges where expires<=?').bind(Date.now()),
       db
-        .prepare('insert into challenges values (?,?,?)')
-        .bind(id, serverLoginState, Date.now() + 120000),
+        .prepare(
+          'insert into challenges(id,state,expires,credential_version) values (?,?,?,?)'
+        )
+        .bind(
+          id,
+          serverLoginState,
+          Date.now() + 120000,
+          admin?.credential_version ?? 0
+        ),
     ])
     return json({ id, response: loginResponse })
   }
   if (action === 'verify') {
-    const { id, message } = z
-      .object({ id: z.uuid(), message: token })
+    const { id, message, operation, record } = z
+      .object({
+        id: z.uuid(),
+        message: token,
+        operation: z.enum(['password', 'recovery']).optional(),
+        record: token.optional(),
+      })
       .parse(input)
     const attempt = await db
       .prepare(
-        'delete from challenges where id=? and expires>? returning state'
+        'delete from challenges where id=? and expires>? returning state,credential_version'
       )
       .bind(id, Date.now())
-      .first<{ state: string }>()
+      .first<{ state: string; credential_version: number }>()
     if (!attempt) throw new HttpError(401, 'credentials')
     try {
       server.finishLogin({
@@ -161,13 +245,43 @@ export async function auth(request: Request, action: string) {
     } catch {
       throw new HttpError(401, 'credentials')
     }
+    const version = attempt.credential_version
+    if (operation) {
+      if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
+      if (operation === 'password') {
+        const result = await db
+          .prepare(
+            'update site set credential=?,credential_version=credential_version+1,recovery_digest=null where credential_version=?'
+          )
+          .bind(token.parse(record), version)
+          .run()
+        if (!result.meta.changes) throw new HttpError(401, 'credentials')
+        return json({}, 200, cookie(''))
+      }
+      const code = randomBytes(24).toString('hex')
+      const result = await db
+        .prepare('update site set recovery_digest=? where credential_version=?')
+        .bind(hash(code), version)
+        .run()
+      if (!result.meta.changes) throw new HttpError(401, 'credentials')
+      return json({ code })
+    }
     const value = crypto.randomUUID() + crypto.randomUUID()
-    await db.batch([
+    const [, created] = await db.batch([
       db.prepare('delete from sessions where expires<=?').bind(Date.now()),
       db
-        .prepare('insert into sessions values(?,?)')
-        .bind(hash(value), Date.now() + ttl * 1000),
+        .prepare(
+          'insert into sessions(digest,expires,device_id,browser) select ?,?,?,? from site where credential_version=?'
+        )
+        .bind(
+          hash(value),
+          Date.now() + ttl * 1000,
+          crypto.randomUUID(),
+          browser(request),
+          version
+        ),
     ])
+    if (!created.meta.changes) throw new HttpError(401, 'credentials')
     return json({}, 200, cookie(value))
   }
   throw new HttpError(404, 'missing')

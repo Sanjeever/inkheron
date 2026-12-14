@@ -18,6 +18,8 @@ export const site = sqliteTable(
     timezone: text().notNull(),
     username: text().notNull(),
     credential: text().notNull(),
+    credential_version: integer().notNull().default(1),
+    recovery_digest: text(),
     layout: text().notNull().default('index'),
   },
   t => [check('single_site', sql`${t.id}=1`)]
@@ -25,18 +27,28 @@ export const site = sqliteTable(
 
 export const challenges = sqliteTable('challenges', {
   id: text().primaryKey(),
+  credential_version: integer().notNull().default(0),
   state: text().notNull(),
   expires: integer().notNull(),
 })
 export const sessions = sqliteTable('sessions', {
   digest: text().primaryKey(),
+  device_id: text(),
+  browser: text(),
   expires: integer().notNull(),
 })
-export const contents = sqliteTable('contents', {
+export const pendingDeletes = sqliteTable('pending_media_deletes', {
   id: text().primaryKey(),
-  kind: text().notNull(),
-  created_at: integer().notNull(),
 })
+export const contents = sqliteTable(
+  'contents',
+  {
+    id: text().primaryKey(),
+    kind: text().notNull(),
+    created_at: integer().notNull(),
+  },
+  t => [index('content_kind').on(t.kind, t.id)]
+)
 export const translations = sqliteTable(
   'content_translations',
   {
@@ -54,11 +66,13 @@ export const translations = sqliteTable(
   t => [
     uniqueIndex('translation_language').on(t.content_id, t.locale),
     uniqueIndex('live_path').on(t.path),
+    index('current_revision_lookup').on(t.current_revision),
     index('site_listing').on(
       t.locale,
       t.visibility,
       t.trashed_at,
-      t.published_at
+      t.published_at,
+      t.id
     ),
   ]
 )
@@ -96,16 +110,20 @@ export const renders = sqliteTable('content_renders', {
     .references(() => revisions.id, { onDelete: 'cascade' }),
   html: text().notNull(),
 })
-export const media = sqliteTable('media', {
-  id: text().primaryKey(),
-  owner: text()
-    .notNull()
-    .references(() => translations.id),
-  name: text().notNull(),
-  mime: text().notNull(),
-  size: integer().notNull(),
-  created_at: integer().notNull(),
-})
+export const media = sqliteTable(
+  'media',
+  {
+    id: text().primaryKey(),
+    owner: text()
+      .notNull()
+      .references(() => translations.id),
+    name: text().notNull(),
+    mime: text().notNull(),
+    size: integer().notNull(),
+    created_at: integer().notNull(),
+  },
+  t => [index('media_age').on(t.created_at)]
+)
 export const references = sqliteTable(
   'media_references',
   {
