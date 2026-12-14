@@ -6,6 +6,7 @@
 
 ### Added
 
+- Create and manage series from post settings or the series directory. Search posts by title, add them in order and move them between series.
 - See who can read each entry alongside its publication status in the admin list.
 - Compare the title, description, tags and Markdown with a revision before loading it into the draft.
 - Start with an optional bilingual literary journal and remove unchanged samples from site settings.

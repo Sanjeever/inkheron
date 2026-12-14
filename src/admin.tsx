@@ -444,7 +444,7 @@ export function Admin() {
         ) : tab === 'comments' || tab === 'inbox' ? (
           <Moderation key={tab} inbox={tab === 'inbox'} lang={lang} />
         ) : tab === 'groups' ? (
-          <Groups lang={lang} />
+          <Groups lang={lang} defaultLocale={site.locale} />
         ) : tab === 'media' ? (
           <Library lang={lang} />
         ) : tab === 'settings' ? (

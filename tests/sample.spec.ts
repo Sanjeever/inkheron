@@ -66,7 +66,7 @@ test('install a bilingual journal and clean up without losing edits or reused im
     await picker.getByRole('button', { name: 'Add to series' }).click()
     await page.getByText('Field notes · #1').click()
     await picker.getByText('River Notes', { exact: true }).click()
-    await picker.getByRole('button', { name: 'Add to series' }).click()
+    await picker.getByRole('button', { name: 'Move to series' }).click()
     await page.getByText('River Notes · #4').click()
     await picker.getByRole('spinbutton').fill('7')
     await picker.getByText('Save order').click()
@@ -185,6 +185,52 @@ test('install a bilingual journal and clean up without losing edits or reused im
   for (const data of [{ ...original, title: 'My edited title' }, own]) {
     expect((await api.put('/api/v1/posts', { headers, data })).ok()).toBe(true)
   }
+  await test.step('create a series and move a post from the directory', async () => {
+    await page.goto('/admin?tab=groups')
+    await page.getByRole('button', { name: 'New series' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Series name').fill('Observations')
+    await dialog.getByLabel('Search post titles').fill('My entry')
+    await dialog.getByRole('button', { name: /My entry/ }).click()
+    await dialog.getByText('Create and add').click()
+    const row = page.locator('.seriesItem').filter({ hasText: 'Observations' })
+    await expect(row.locator('.seriesChoice')).toContainText('My entry')
+    await row.getByText('Add post').click()
+    await dialog.getByLabel('Search post titles').fill('My edited title')
+    await dialog.getByRole('button', { name: /My edited title/ }).click()
+    await dialog.getByText('Move to series').click()
+    await expect(row.locator('.seriesChoice')).toHaveCount(2)
+    await expect(row.locator('.seriesChoice').last()).toContainText('#2')
+    expect(await get('posts/' + entry.id)).toMatchObject({
+      series_name: 'Observations',
+      position: 2,
+    })
+    const reader = await page.context().newPage()
+    await reader.goto('/series')
+    await reader.getByText('Observations').click()
+    await expect(reader.locator('a.post h3')).toHaveText([
+      'What an Egret Wrote in Water',
+    ])
+    await reader.close()
+    await row.locator('.seriesChoice').first().click()
+    await dialog.getByText('Remove from series').click()
+    await expect(row.locator('.seriesChoice')).toHaveCount(1)
+    expect((await get('posts/' + own.id)).series_name).toBeNull()
+    await page.setViewportSize({ width: 320, height: 700 })
+    await row.getByText('Add post').click()
+    const search = dialog.getByLabel('Search post titles')
+    await search.fill('My entry')
+    await dialog.getByRole('button', { name: /My entry/ }).click()
+    const add = dialog.getByRole('button', { name: 'Add', exact: true })
+    await expect(add).toBeInViewport({ ratio: 1 })
+    await add.click()
+    await expect(row.locator('.seriesChoice')).toHaveCount(2)
+    expect(await get('posts/' + own.id)).toMatchObject({
+      series_name: 'Observations',
+      position: 3,
+    })
+    await page.setViewportSize({ width: 1280, height: 850 })
+  })
   await page.goto('/admin?tab=settings')
   const remove = page.getByRole('button', { name: 'Remove sample content' })
   page.once('dialog', dialog => dialog.accept())

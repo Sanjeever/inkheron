@@ -3,7 +3,7 @@ import { Check, Plus, X } from 'lucide-react'
 import type { Entry, Locale } from '../shared/content'
 import { words } from '../shared/ui'
 import { api, explain } from './api'
-import { Pager } from './pager'
+import { Pager, usePager } from './pager'
 
 export type Membership = Pick<Entry, 'series_name' | 'position'>
 export type Series = { name: string; locale: Locale; total: number }
@@ -76,15 +76,17 @@ export function GroupChoices<T>({
   params,
   label,
   render,
+  reset,
 }: {
   lang: Locale
   params: Record<string, string>
   label: string
   render: (item: T) => ReactNode
+  reset?: () => void
 }) {
   const t = words(lang)
   const [q, search] = useState('')
-  const [offset, page] = useState(0)
+  const { offset, page, size } = usePager(70, 370, 390)
   const [rows, setRows] = useState<T[]>()
   const [error, fail] = useState('')
   const path =
@@ -114,12 +116,14 @@ export function GroupChoices<T>({
     <div>
       <input
         type='search'
+        maxLength={220}
         aria-label={label}
         placeholder={label}
         value={q}
         onChange={e => {
           search(e.target.value)
           page(0)
+          reset?.()
         }}
       />
       {error ? (
@@ -129,14 +133,17 @@ export function GroupChoices<T>({
           {rows ? t('没有匹配的内容', 'No matches') : t('加载中…', 'Loading…')}
         </p>
       ) : (
-        rows.slice(0, 6).map(render)
+        rows.slice(0, size).map(render)
       )}
       <Pager
         lang={lang}
         offset={offset}
-        set={page}
-        size={6}
-        more={(rows?.length ?? 0) > 6}
+        set={next => {
+          page(next)
+          reset?.()
+        }}
+        size={size}
+        more={(rows?.length ?? 0) > size}
       />
     </div>
   )
@@ -190,7 +197,7 @@ export function SeriesPicker({
         className='stack'
         onSubmit={e => {
           e.preventDefault()
-          if (selected.trim()) void apply(selected.trim())
+          if (selected.trim() && !busy) void apply(selected.trim())
         }}
       >
         <div className='row between'>
@@ -278,9 +285,11 @@ export function SeriesPicker({
               (selected.trim() === name && order === String(position))
             }
           >
-            {selected.trim() === name
-              ? t('保存顺序', 'Save order')
-              : t('加入合集', 'Add to series')}
+            {!name
+              ? t('加入合集', 'Add to series')
+              : selected.trim() === name
+                ? t('保存顺序', 'Save order')
+                : t('移入合集', 'Move to series')}
           </button>
         </div>
       </form>

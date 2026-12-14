@@ -39,14 +39,29 @@ export async function manageGroups(request: Request, url: URL) {
         ).results
       )
     }
+    const members = url.searchParams.has('members')
+    const series = z
+      .string()
+      .max(100)
+      .parse(
+        url.searchParams.get('members') ?? url.searchParams.get('exclude') ?? ''
+      )
+    const filter = !lang
+      ? "instr(lower(d.title||' '||d.tags||' '||coalesce(s.name,'')),lower(?))"
+      : `t.locale=? and c.kind='post' and ${members ? 's.name=?' : '(s.name is null or s.name<>?)'} and instr(lower(d.title),lower(?))`
+    const order = !lang
+      ? 's.name desc,t.locale,s.position'
+      : members
+        ? 's.position'
+        : 's.name is not null,d.updated_at desc'
     return json(
       (
         await db
-          .prepare(`select t.id,t.locale,c.kind,d.title,d.tags,d.version,s.name,s.position
+          .prepare(`select t.id,t.locale,t.visibility,t.path,t.published_at,c.kind,d.title,d.tags,d.version,s.name,s.position
  from content_drafts d join content_translations t on t.id=d.id join contents c on c.id=t.content_id
- left join series s on s.translation_id=t.id where t.trashed_at is null and instr(lower(d.title||' '||d.tags||' '||coalesce(s.name,'')),lower(?))
- order by s.name desc,t.locale,s.position,t.id limit 21 offset ?`)
-          .bind(q, offset)
+ left join series s on s.translation_id=t.id where t.trashed_at is null and ${filter}
+ order by ${order},t.id limit 21 offset ?`)
+          .bind(...(lang ? [lang, series] : []), q, offset)
           .all()
       ).results
     )
@@ -97,19 +112,24 @@ export async function manageGroups(request: Request, url: URL) {
     .object({
       id: z.uuid(),
       version: z.number().int().positive(),
-      name: z.string().trim().max(100),
       position: z.number().int().min(0).max(999999).optional(),
     })
     .and(
       z.union([
-        z.object({ tags: draft.shape.tags }),
-        z.object({ expected_name: z.string().max(100) }),
+        z.object({
+          tags: draft.shape.tags,
+          name: z.string().trim().max(100).optional(),
+        }),
+        z.object({
+          expected_name: z.string().max(100),
+          name: z.string().trim().max(100),
+        }),
       ])
     )
     .parse(await request.json())
   // 版本匹配后再改合集和草稿，排序不会触发重新发布。
   const allowed = `select d.id from content_drafts d join content_translations t on d.id=t.id join contents c on c.id=t.content_id where d.id=? and d.version=? and t.trashed_at is null and (?='' or c.kind='post')`
-  const args = [data.id, data.version, data.name]
+  const args = [data.id, data.version, data.name ?? '']
   const guard =
     'tags' in data
       ? allowed
@@ -117,18 +137,29 @@ export async function manageGroups(request: Request, url: URL) {
         " and coalesce((select name from series where translation_id=t.id),'')=?"
   const guarded = 'tags' in data ? args : [...args, data.expected_name]
   // 未指定顺序时，在同语言的合集末尾追加。查询与写入在同一事务内完成。
-  const change = data.name
-    ? db
-        .prepare(`insert or replace into series(translation_id,name,position)
+  const statements = [db.prepare(guard).bind(...guarded)]
+  if (data.name !== undefined)
+    statements.push(
+      data.name
+        ? db
+            .prepare(`insert or replace into series(translation_id,name,position)
         select id,?,coalesce(?,(select min(coalesce(max(s.position),0)+1,999999)
           from series s join content_translations p on p.id=s.translation_id
           where s.name=? and p.locale=(select locale from content_translations where id=?) and p.trashed_at is null))
         from (${guard}) returning position`)
-        .bind(data.name, data.position ?? null, data.name, data.id, ...guarded)
-    : db
-        .prepare('delete from series where translation_id in (' + guard + ')')
-        .bind(...guarded)
-  const statements = [db.prepare(guard).bind(...guarded), change]
+            .bind(
+              data.name,
+              data.position ?? null,
+              data.name,
+              data.id,
+              ...guarded
+            )
+        : db
+            .prepare(
+              'delete from series where translation_id in (' + guard + ')'
+            )
+            .bind(...guarded)
+    )
   if ('tags' in data)
     statements.push(
       db

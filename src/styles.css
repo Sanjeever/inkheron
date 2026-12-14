@@ -1217,6 +1217,69 @@ label.row:has(> input:disabled) {
   width: 100%;
   min-height: 36px;
 }
+.groupTabs {
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.groupTabs button {
+  padding: 7px 0 10px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.groupTabs button:hover,
+.groupTabs button[aria-pressed='true'] {
+  color: var(--fg);
+}
+.groupTabs button[aria-pressed='true'] {
+  border-color: currentColor;
+  font-weight: 600;
+}
+.groupFilter {
+  margin: 18px 0 8px;
+}
+.groupFilter .filter {
+  margin: 0;
+}
+.groupFilter button,
+.seriesItem .seriesAction,
+.seriesItem svg,
+.seriesChoice > small,
+.seriesDialog .primary {
+  flex-shrink: 0;
+}
+.seriesItem {
+  padding: 10px 0;
+}
+.dashboard .seriesItem button[aria-expanded],
+.dashboard .seriesItem .seriesChoice {
+  color: var(--fg);
+  text-align: start;
+  justify-content: flex-start;
+  text-decoration: none;
+  flex: 1;
+}
+.seriesItem button[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.seriesItem small,
+.seriesChoice span small {
+  display: block;
+}
+.seriesItem .seriesChoice > small:last-child {
+  margin-left: auto;
+}
+.seriesMembers {
+  margin: 14px 0 6px 22px;
+}
+.seriesMembers input[type='search'] {
+  max-width: 320px;
+}
+.seriesMembers details {
+  margin-top: 12px;
+}
+.seriesMembers form.stack {
+  margin-top: 10px;
+}
 .seriesAction {
   min-height: 32px;
   color: var(--accent);
@@ -1228,6 +1291,10 @@ label.row:has(> input:disabled) {
   padding: 18px 20px;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
+}
+.seriesDialog[open] {
+  margin-block: min(12dvh, 72px) auto;
+  max-height: 84dvh;
 }
 .seriesDialog h2 {
   font-size: 17px;
@@ -1258,6 +1325,8 @@ label.row:has(> input:disabled) {
   color: var(--accent);
 }
 .seriesOrder {
+  display: grid;
+  gap: 8px;
   grid-template-columns: minmax(0, 1fr) 96px;
   align-items: center;
 }

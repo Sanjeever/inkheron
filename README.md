@@ -51,8 +51,14 @@ The default article URL is `/posts/{slug}`. Change **Post permalink pattern**
 in Settings to use a path such as `/journal/{year}/{month}/{slug}`. The next
 publication of each post applies the pattern and preserves previous URLs.
 
-Use **Tags & series** to edit draft tags and order posts by number within
-each language. Clear a series name to remove the post. **Media** lists saved
+Use **Post settings → Add to series** to pick or create a series. In
+**Tags & series**, choose **Add post** next to a series or **New series**
+to start one with its first post. Each translation can belong to one series.
+Posts go last by default. Expand a series and select a post to change its
+order or remove it. Changes take effect immediately. Readers see published
+public posts only.
+
+Use **Tags & series → Content** to edit draft tags. **Media** lists saved
 references. Select rows in Trash to restore or permanently delete translations.
 In the editor, use Ctrl or ⌘ with B, I, K or E for bold, italic, links or code.
 Use a `mermaid` fence for diagrams.
