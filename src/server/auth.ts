@@ -76,7 +76,9 @@ export async function auth(request: Request, action: string) {
   const db = env.DB
   if (action === 'status' && request.method === 'GET') {
     const site = await db
-      .prepare('select name,author,locale,timezone,layout from site')
+      .prepare(
+        'select name,author,locale,timezone,layout,post_pattern from site'
+      )
       .first()
     return json({ site, authenticated: !!site && (await signedIn(request)) })
   }

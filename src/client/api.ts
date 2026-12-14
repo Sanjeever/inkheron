@@ -44,6 +44,14 @@ export function explain(lang: Locale, error: unknown) {
       'Check your fields and file format.'
     ),
     path: t('此地址已被占用。', 'This URL is already in use.'),
+    reader_required: t(
+      '请输入至少 8 个字符的阅读密码。',
+      'Use a reading password of at least 8 characters.'
+    ),
+    reader: t(
+      '阅读密码错误或文章已更改。',
+      'Incorrect reading password or the post has changed.'
+    ),
     scheduled: t(
       '已发布的文章暂不支持定时替换。',
       'Scheduling a replacement for a live post is not available yet.'

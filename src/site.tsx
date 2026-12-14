@@ -6,7 +6,9 @@ import { prefix, splitTags } from './shared/paths'
 import { Theme, words, Logo } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
 import 'katex/dist/katex.min.css'
+import { deriveReaderKey } from './shared/reader-key'
 export type SiteData = {
+  locked?: string
   next?: string
   before?: string
   site: SiteInfo
@@ -33,7 +35,66 @@ export function PublicSite({ data }: { data: SiteData | null }) {
         </div>
       </main>
     )
+  if (data.locked)
+    return (
+      <PasswordGate salt={data.locked} lang={data.lang} name={data.site.name} />
+    )
   return <Paper {...data} />
+}
+function PasswordGate({
+  salt,
+  lang,
+  name,
+}: {
+  salt: string
+  lang: Locale
+  name: string
+}) {
+  const t = words(lang)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  return (
+    <main className='login' lang={lang}>
+      <form
+        className='stack'
+        onSubmit={async e => {
+          e.preventDefault()
+          const password = String(new FormData(e.currentTarget).get('password'))
+          setBusy(true)
+          setError('')
+          try {
+            const { api } = await import('./client/api')
+            const key = await deriveReaderKey(password, salt)
+            await api('unlock', 'POST', key)
+            location.reload()
+          } catch (error) {
+            const { explain } = await import('./client/api')
+            setError(explain(lang, error))
+            setBusy(false)
+          }
+        }}
+      >
+        <a className='logo' href='/'>
+          <img src='/heron.svg' alt='' width='28' height='28' />
+          {name}
+        </a>
+        <h1>{t('密码保护', 'Password protected')}</h1>
+        <label>
+          {t('阅读密码', 'Reading password')}
+          <input
+            type='password'
+            required
+            name='password'
+            autoComplete='current-password'
+          />
+        </label>
+        {error && <p role='alert'>{error}</p>}
+        <button className='primary' disabled={busy}>
+          {t('阅读文章', 'Read article')}
+        </button>
+      </form>
+    </main>
+  )
 }
 type Result = { id: string; path: string; title: string; excerpt: string }
 function Highlight({ text, query }: { text: string; query: string }) {

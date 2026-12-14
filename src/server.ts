@@ -11,6 +11,7 @@ import {
 } from './server/content'
 import { locale } from './shared/content'
 import { prefix } from './shared/paths'
+import { unlock } from './server/reader'
 
 const xml = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -86,6 +87,8 @@ export default {
       if (path.startsWith('/api/v1/')) {
         checkOrigin(request)
         const parts = path.slice(8).split('/')
+        if (parts[0] === 'unlock' && request.method === 'POST')
+          return await unlock(request)
         if (parts[0] === 'search' && request.method === 'GET')
           return json(
             await searchPublic(

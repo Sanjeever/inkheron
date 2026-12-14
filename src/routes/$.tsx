@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from '@tanstack/react-router'
+import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestUrl } from '@tanstack/react-start/server'
 import type { Locale } from '../shared/content'
@@ -17,14 +17,32 @@ const loadSite = createServerFn({ method: 'GET' })
     return value
   })
   .handler(async ({ data: { path: data, before } }) => {
+    const origin = getRequestUrl().origin
     const { readSite, readPublic, listPublic, articleLinks } =
       await import('../server/content')
     if (!/^(?:\/(?:en|zh-CN))?(?:\/(?:archive|notes)?)?$/.test(data)) {
-      const result = await readPublic(data, getRequestUrl().origin)
+      const result = await readPublic(data, origin)
       if (!result) return null
+      if (result.redirect)
+        throw redirect({
+          href: encodeURI(result.redirect),
+          statusCode: 308,
+          headers: { 'Cache-Control': 'private, no-store' },
+        })
+      if (result.locked)
+        return {
+          site: result.site,
+          article: null,
+          items: [],
+          path: data,
+          lang: result.locked.lang,
+          locked: result.locked.salt,
+          origin,
+        }
       const { site, article, items } = result
       if (!article) throw notFound()
       return {
+        origin,
         site,
         article,
         items,
@@ -48,6 +66,7 @@ const loadSite = createServerFn({ method: 'GET' })
       ])
       const last = items[14]
       return {
+        origin,
         site,
         lang,
         path,
@@ -71,45 +90,106 @@ export const Route = createFileRoute('/$')({
     // 正文留在每次请求独立的路由上下文，避免再序列化进内联脚本。
     context.publication.data = data
     if (!data) return null
-    const { site, article, items } = data
+    const { site, article, items, origin, lang } = data
+    const canonical = new URL(
+      article?.path ?? prefix(lang, site.locale) + data.path,
+      origin
+    )
+    if (data.before) canonical.searchParams.set('before', data.before)
     return {
       site,
-      article: article
-        ? {
-            title: article.title,
-            description: article.description,
-            visibility: article.visibility,
-            content_id: article.content_id,
-          }
-        : null,
+      lang,
+      canonical: canonical.href,
+      origin,
+      hidden: !!data.locked || (!!article && article.visibility !== 'public'),
+      article:
+        article?.visibility === 'public'
+          ? {
+              title: article.title,
+              description: article.description,
+              visibility: article.visibility,
+              content_id: article.content_id,
+              image: article.cover
+                ? origin + '/media/' + article.cover
+                : undefined,
+              published: new Date(article.published_at).toISOString(),
+              modified: new Date(
+                Math.max(article.modified_at, article.published_at)
+              ).toISOString(),
+              kind: article.kind,
+            }
+          : null,
       items: items.filter(item => item.content_id === article?.content_id),
     }
   },
-  head: ({ loaderData: d }) => ({
-    meta: [
-      {
-        title: d?.article
-          ? d.article.title + ' · ' + d.site.name
-          : (d?.site.name ?? 'InkHeron'),
-      },
-      ...(d?.article
-        ? [
-            { name: 'description', content: d.article.description },
-            { property: 'og:title', content: d.article.title },
-          ]
-        : []),
-      ...(d?.article?.visibility === 'unlisted'
-        ? [{ name: 'robots', content: 'noindex' }]
-        : []),
-    ],
-    links: d?.article
-      ? d.items.map(item => ({
+  head: ({ loaderData: d }) => {
+    if (!d || d.hidden)
+      return {
+        meta: [
+          { title: d?.site.name ?? 'InkHeron' },
+          { name: 'robots', content: 'noindex, nofollow' },
+        ],
+      }
+    const a = d.article
+    const title = a?.title ? a.title + ' · ' + d.site.name : d.site.name
+    return {
+      links: [
+        { rel: 'canonical', href: d.canonical },
+        ...d.items.map(item => ({
           rel: 'alternate',
           hrefLang: item.locale,
-          href: item.path,
-        }))
-      : [],
-  }),
+          href: new URL(item.path, d.origin).href,
+        })),
+      ],
+      meta: [
+        { title },
+        { property: 'og:title', content: a?.title || title },
+        { property: 'og:url', content: d.canonical },
+        { property: 'og:site_name', content: d.site.name },
+        { property: 'og:type', content: a ? 'article' : 'website' },
+        { property: 'og:locale', content: d.lang === 'en' ? 'en_US' : 'zh_CN' },
+        {
+          name: 'twitter:card',
+          content: a?.image ? 'summary_large_image' : 'summary',
+        },
+        ...(a?.description
+          ? [
+              { name: 'description', content: a.description },
+              { property: 'og:description', content: a.description },
+            ]
+          : []),
+        ...(a?.image ? [{ property: 'og:image', content: a.image }] : []),
+        ...(a
+          ? [
+              { property: 'article:published_time', content: a.published },
+              { property: 'article:modified_time', content: a.modified },
+            ]
+          : []),
+      ],
+      scripts: [
+        {
+          type: 'application/ld+json',
+          children: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': !a
+              ? 'CollectionPage'
+              : a.kind === 'page'
+                ? 'WebPage'
+                : 'BlogPosting',
+            name: title,
+            headline: a?.title || undefined,
+            description: a?.description || undefined,
+            inLanguage: d.lang,
+            url: d.canonical,
+            author: { '@type': 'Person', name: d.site.author },
+            datePublished: a?.published,
+            dateModified: a?.modified,
+            image: a?.image,
+          }).replaceAll('<', '\\u003c'),
+        },
+      ],
+    }
+  },
   component: Publication,
 })
 

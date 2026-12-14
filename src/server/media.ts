@@ -3,6 +3,7 @@ import { imageSize } from 'image-size'
 import { z } from 'zod'
 import { HttpError, json, signedIn } from './auth'
 import { cachedObject } from './cache'
+import { readerDigest, grantSql } from './reader'
 
 const unused = `not exists(select 1 from media_references ref where ref.media_id=media.id)
   and not exists(select 1 from content_drafts d where instr(d.markdown,media.id)>0)
@@ -34,26 +35,7 @@ export async function manageMedia(request: Request, url: URL, id?: string) {
   if (request.method !== 'POST' || id) throw new HttpError(405, 'method')
   const owner = z.uuid().parse(url.searchParams.get('owner'))
   const name = z.string().min(1).max(255).parse(url.searchParams.get('name'))
-  const mime = z
-    .enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'])
-    .parse(request.headers.get('Content-Type'))
-  const limit = 10 * 1024 * 1024
-  const size = Number(request.headers.get('Content-Length'))
-  if (!Number.isSafeInteger(size) || size <= 0 || size > limit || !request.body)
-    throw new HttpError(413, 'large')
-  const bytes = new Uint8Array(await request.arrayBuffer())
-  if (bytes.length !== size) throw new HttpError(400, 'invalid')
-  try {
-    const { type, width, height } = imageSize(bytes)
-    if (
-      !width ||
-      !height ||
-      mime !== 'image/' + (type === 'jpg' ? 'jpeg' : type)
-    )
-      throw new Error('format')
-  } catch {
-    throw new HttpError(415, 'invalid')
-  }
+  const { mime, bytes, size } = await readImage(request)
   if (
     !(await db
       .prepare(
@@ -78,11 +60,34 @@ export async function manageMedia(request: Request, url: URL, id?: string) {
   }
   return json({ url: '/media/' + key }, 201)
 }
+export async function readImage(request: Request) {
+  const mime = z
+    .enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'])
+    .parse(request.headers.get('Content-Type'))
+  const limit = 10 * 1024 * 1024
+  const size = Number(request.headers.get('Content-Length'))
+  if (!Number.isSafeInteger(size) || size <= 0 || size > limit || !request.body)
+    throw new HttpError(413, 'large')
+  const bytes = new Uint8Array(await request.arrayBuffer())
+  if (bytes.length !== size) throw new HttpError(400, 'invalid')
+  try {
+    const { type, width, height } = imageSize(bytes)
+    if (
+      !width ||
+      !height ||
+      mime !== 'image/' + (type === 'jpg' ? 'jpeg' : type)
+    )
+      throw new Error('format')
+  } catch {
+    throw new HttpError(415, 'invalid')
+  }
+  return { mime, bytes, size }
+}
 export async function download(request: Request, id: string) {
   const file =
     await env.DB.prepare(`select m.mime,exists(select 1 from media_references ref join content_translations t on ref.revision_id=t.current_revision
-    where ref.media_id=m.id and t.visibility in ('public','unlisted') and t.trashed_at is null and t.published_at<=?) as visible from media m where m.id=?`)
-      .bind(Date.now(), id)
+    where ref.media_id=m.id and (t.visibility in ('public','unlisted') or (t.visibility='password' and ${grantSql})) and t.trashed_at is null and t.published_at<=?) as visible from media m where m.id=?`)
+      .bind(readerDigest(request), Date.now(), Date.now(), id)
       .first<{ mime: string; visible: number }>()
   if (!file || (!file.visible && !(await signedIn(request))))
     throw new HttpError(404, 'missing')

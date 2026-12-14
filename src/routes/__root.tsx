@@ -2,6 +2,7 @@ import {
   createRootRouteWithContext,
   HeadContent,
   useMatches,
+  useRouter,
   useTags,
   Asset,
   Scripts,
@@ -31,6 +32,7 @@ export const Route = createRootRouteWithContext<{
     ],
   }),
   component: function Document() {
+    const lang = useRouter().options.context?.publication.data?.lang
     const reading = useMatches({
       select: matches =>
         matches.some(
@@ -38,7 +40,7 @@ export const Route = createRootRouteWithContext<{
         ),
     })
     return (
-      <html suppressHydrationWarning>
+      <html lang={lang} suppressHydrationWarning>
         <head>
           <script dangerouslySetInnerHTML={{ __html: theme }} />
           {reading ? <ReadingHead /> : <HeadContent />}

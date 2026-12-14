@@ -1,8 +1,28 @@
 import { describe, it, expect } from 'vitest'
-import { makeDraft, pathFor, slugify } from '../src/shared/content'
+import { makeDraft, pathFor, slugify, pattern } from '../src/shared/content'
 import { render, excerptText } from '../src/shared/markdown'
 import { fromMarkdown } from '../src/client/files'
 describe('publishing', () => {
+  it('uses site time and reserves application routes in permalinks', () => {
+    const post = { ...makeDraft('en'), title: 'Winter' }
+    expect(
+      pathFor(
+        post,
+        'zh-CN',
+        '/blog/{year}/{month}/{day}/{slug}',
+        Date.parse('2026-12-31T23:00Z'),
+        'Asia/Shanghai'
+      )
+    ).toBe('/en/blog/2027/01/01/winter')
+    for (const value of [
+      '/admin/{slug}',
+      '//other/{slug}',
+      '/{slug}/x',
+      '/../{slug}',
+      '/posts/{bad}/{slug}',
+    ])
+      expect(pattern.safeParse(value).success).toBe(false)
+  })
   it('presents readable search excerpts without formatting or link targets', () => {
     expect(
       excerptText(

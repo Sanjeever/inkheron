@@ -21,6 +21,7 @@ export const site = sqliteTable(
     credential_version: integer().notNull().default(1),
     recovery_digest: text(),
     layout: text().notNull().default('index'),
+    post_pattern: text().notNull().default('/posts/{slug}'),
   },
   t => [check('single_site', sql`${t.id}=1`)]
 )
@@ -60,6 +61,8 @@ export const translations = sqliteTable(
     current_revision: text(),
     published_at: integer(),
     visibility: text().notNull().default('public'),
+    reader_salt: text(),
+    reader_digest: text(),
     path: text(),
     trashed_at: integer(),
   },
@@ -67,6 +70,7 @@ export const translations = sqliteTable(
     uniqueIndex('translation_language').on(t.content_id, t.locale),
     uniqueIndex('live_path').on(t.path),
     index('current_revision_lookup').on(t.current_revision),
+    uniqueIndex('reader_salt_lookup').on(t.reader_salt),
     index('site_listing').on(
       t.locale,
       t.visibility,
@@ -74,6 +78,26 @@ export const translations = sqliteTable(
       t.published_at,
       t.id
     ),
+  ]
+)
+export const aliases = sqliteTable('path_history', {
+  path: text().primaryKey(),
+  translation_id: text()
+    .notNull()
+    .references(() => translations.id),
+})
+export const grants = sqliteTable(
+  'reader_grants',
+  {
+    digest: text().notNull(),
+    translation_id: text()
+      .notNull()
+      .references(() => translations.id),
+    expires: integer().notNull(),
+  },
+  t => [
+    uniqueIndex('reader_access').on(t.digest, t.translation_id),
+    index('reader_expiry').on(t.expires),
   ]
 )
 export const drafts = sqliteTable('content_drafts', {

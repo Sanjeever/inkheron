@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { fromMarkdown } from '../src/client/files'
+import { deriveReaderKey } from '../src/shared/reader-key'
 
 test('install, sign in, publish a revision and restrict its image', async ({
   page,
@@ -10,6 +11,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
   request,
 }, testInfo) => {
   const password = randomUUID()
+  const updatedKey = randomUUID()
   const origin = new URL(testInfo.project.use.baseURL!).origin
   const headers = { Origin: origin }
   page.on('pageerror', e => console.error(e.message))
@@ -139,6 +141,21 @@ test('install, sign in, publish a revision and restrict its image', async ({
       .context()
       .grantPermissions(['clipboard-write', 'clipboard-read'])
     const response = await reader.goto('/posts/a-first-entry')
+    await expect(reader.locator('link[rel=canonical]')).toHaveAttribute(
+      'href',
+      origin + '/posts/a-first-entry'
+    )
+    await expect(reader.locator('meta[property="og:image"]')).toHaveAttribute(
+      'content',
+      origin + image
+    )
+    const schema = JSON.parse(
+      (await reader
+        .locator('script[type="application/ld+json"]')
+        .textContent()) ?? '{}'
+    )
+    expect(schema['@type']).toBe('BlogPosting')
+    expect(schema.author.name).toBe('Editor')
     expect(response?.headers()['server-timing']).toContain('render_hit')
     const chapter = reader.getByRole('navigation', { name: 'On this page' })
     await expect(chapter.getByText('Introduction')).toHaveAttribute(
@@ -221,6 +238,90 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await (await request.get('/api/v1/search?locale=en&q=journal')).json()
   ).toEqual([])
   expect((await page.request.delete(imageApi, { headers })).status()).toBe(409)
+  await test.step('protect HTML, old URLs and cached images until the reader unlocks the post', async () => {
+    const id = randomUUID()
+    const post = {
+      ...draft,
+      id,
+      content_id: randomUUID(),
+      version: 0,
+      slug: 'locked',
+      title: 'Sealed letter',
+      markdown: 'Hidden passage ![Photo](' + image + ')',
+    }
+    expect(
+      (await page.request.put('/api/v1/posts', { headers, data: post })).ok()
+    ).toBeTruthy()
+    const secret = randomUUID()
+    const key = await deriveReaderKey(secret, randomUUID())
+    const publish = (reader_key?: typeof key) =>
+      page.request.post('/api/v1/posts/' + id + '/publish', {
+        headers,
+        data: { version: 1, visibility: 'password', reader_key },
+      })
+    expect((await publish()).status()).toBe(422)
+    expect((await publish(key)).ok()).toBeTruthy()
+    const reader = await browser.newPage({
+      locale: 'en-US',
+      viewport: { width: 390, height: 844 },
+    })
+    const locked = await reader.goto(origin + '/posts/locked')
+    const html = await locked!.text()
+    for (const value of [post.title, 'Hidden passage', image, key.proof])
+      expect(html).not.toContain(value)
+    await expect(reader.locator('meta[name=robots]')).toHaveAttribute(
+      'content',
+      /noindex/
+    )
+    expect((await reader.request.get(origin + image)).status()).toBe(404)
+    await reader.screenshot({ path: testInfo.outputPath('locked.png') })
+    await reader.getByLabel('Reading password').fill('not correct')
+    await reader.getByRole('button', { name: 'Read article' }).click()
+    await expect(reader.getByRole('alert')).toContainText('Incorrect')
+    await reader.getByLabel('Reading password').fill(secret)
+    await reader.getByRole('button', { name: 'Read article' }).click()
+    await expect(reader.locator('article')).toContainText('Hidden passage')
+    expect((await reader.request.get(origin + image)).status()).toBe(200)
+    const { site } = await (
+      await page.request.get('/api/v1/auth/status')
+    ).json()
+    expect(
+      (
+        await page.request.put('/api/v1/settings', {
+          headers,
+          data: { ...site, post_pattern: '/journal/{year}/{slug}' },
+        })
+      ).ok()
+    ).toBeTruthy()
+    const updated = await publish()
+    const { path } = await updated.json()
+    expect(path).toMatch(/^\/journal\/\d{4}\/locked$/)
+    const alias = await request.get('/posts/locked', { maxRedirects: 0 })
+    expect(alias.status()).toBe(308)
+    expect(new URL(alias.headers().location, origin).pathname).toBe(path)
+    expect((await request.get('/sitemap.xml')).status()).toBe(200)
+    expect(await (await request.get('/feed.xml')).text()).not.toContain(
+      post.title
+    )
+    expect(
+      (await publish(await deriveReaderKey(updatedKey, randomUUID()))).ok()
+    ).toBeTruthy()
+    expect((await reader.request.get(origin + image)).status()).toBe(404)
+    await reader.goto(origin + path)
+    await expect(reader.getByLabel('Reading password')).toBeVisible()
+    await reader.close()
+    await page.request.put('/api/v1/settings', { headers, data: site })
+    const other = { ...post, id: randomUUID(), content_id: randomUUID() }
+    await page.request.put('/api/v1/posts', { headers, data: other })
+    expect(
+      (
+        await page.request.post('/api/v1/posts/' + other.id + '/publish', {
+          headers,
+          data: { version: 1, visibility: 'public' },
+        })
+      ).status()
+    ).toBe(409)
+  })
   const postId = randomUUID()
   const sample = process.env.INKHERON_SAMPLE
   const content = sample

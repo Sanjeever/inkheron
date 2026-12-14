@@ -216,6 +216,21 @@ export function Admin() {
                 <input name='author' defaultValue={site.author} required />
               </label>
               <label>
+                {t('文章链接模板', 'Post permalink pattern')}
+                <input
+                  name='post_pattern'
+                  defaultValue={site.post_pattern}
+                  required
+                  maxLength={120}
+                />
+                <small>
+                  {t(
+                    '发布时生效，末尾使用 {slug}，可选 {year}、{month}、{day}。',
+                    'Applied on publication. End with {slug}. Optional segments include {year}, {month} and {day}.'
+                  )}
+                </small>
+              </label>
+              <label>
                 {t('首页布局', 'Homepage')}
                 <select name='layout' defaultValue={site.layout}>
                   <option value='index'>{t('目次', 'Index')}</option>

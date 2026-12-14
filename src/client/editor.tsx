@@ -28,6 +28,7 @@ import { render } from '../shared/markdown'
 import { api, explain } from './api'
 import { downloadDraft, fromMarkdown } from './files'
 import { liveMarkdown } from './live-markdown'
+import { deriveReaderKey } from '../shared/reader-key'
 import 'katex/dist/katex.min.css'
 
 type Snapshot = {
@@ -43,6 +44,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
   const [data, update] = useState(() => draft.parse(initial))
   const [meta, setMeta] = useState(initial as Partial<Entry>)
   const [visibility, setVisibility] = useState(meta.visibility ?? 'public')
+  const [password, setPassword] = useState('')
   const [date, setDate] = useState('')
   const [history, setHistory] = useState<Snapshot[]>([])
   const [mode, setMode] = useState<Mode>(() =>
@@ -225,14 +227,25 @@ export default function Editor({ initial, local, lang, close }: Props) {
       requestAnimationFrame(() => cm.current?.requestMeasure())
   }
   async function publish() {
+    if (
+      visibility === 'password' &&
+      ((password && password.length < 8) ||
+        (!password && meta.visibility !== 'password'))
+    )
+      throw new Error('reader_required')
     await save()
     const version = current.current.version
     await api(path + '/publish', 'POST', {
       version,
       visibility,
+      reader_key:
+        visibility === 'password' && password
+          ? await deriveReaderKey(password, crypto.randomUUID())
+          : undefined,
       published_at: date ? new Date(date).getTime() : undefined,
     })
     setMeta(await api<Entry>(path))
+    setPassword('')
     showPanel(false)
   }
   return (
@@ -315,7 +328,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
           </button>
         </div>
       </header>
-      {error && <p role='alert'>{error}</p>}
+      {error && !panel && <p role='alert'>{error}</p>}
       {recovery && (
         <div className='row notice'>
           {t('本机有未同步的草稿', 'Unsynced draft found')}
@@ -414,6 +427,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
               <X size={16} />
             </button>
           </div>
+          {error && <p role='alert'>{error}</p>}
           <label>
             {t('永久链接', 'Slug')}
             <input
@@ -444,9 +458,29 @@ export default function Editor({ initial, local, lang, close }: Props) {
             >
               <option value='public'>{t('公开', 'Public')}</option>
               <option value='unlisted'>{t('不公开列出', 'Unlisted')}</option>
+              <option value='password'>
+                {t('密码保护', 'Password protected')}
+              </option>
               <option value='private'>{t('私密', 'Private')}</option>
             </select>
           </label>
+          {visibility === 'password' && (
+            <label>
+              {t('阅读密码', 'Reading password')}
+              <input
+                type='password'
+                autoComplete='new-password'
+                minLength={8}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder={
+                  meta.visibility === 'password'
+                    ? t('留空保留原密码', 'Leave blank to keep password')
+                    : t('至少 8 个字符', 'At least 8 characters')
+                }
+              />
+            </label>
+          )}
           <label>
             {t('发布时间（本机时区）', 'Publish at (local time)')}
             <input

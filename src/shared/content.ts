@@ -3,6 +3,38 @@ import { prefix } from './paths'
 
 export const locale = z.enum(['zh-CN', 'en'])
 export type Locale = z.infer<typeof locale>
+const reserved = new Set([
+  'admin',
+  'api',
+  'en',
+  'zh-cn',
+  'archive',
+  'notes',
+  'posts',
+  'tags',
+  'media',
+  'assets',
+  'series',
+])
+export const pattern = z
+  .string()
+  .trim()
+  .max(120)
+  .refine(value => {
+    const parts = value.split('/')
+    return (
+      parts[0] === '' &&
+      parts.at(-1) === '{slug}' &&
+      parts
+        .slice(1, -1)
+        .every(
+          part =>
+            ['{year}', '{month}', '{day}'].includes(part) ||
+            /^[\p{L}\p{N}-]+$/u.test(part)
+        ) &&
+      (parts[1] === 'posts' || !reserved.has(parts[1].toLowerCase()))
+    )
+  })
 export const siteInfo = z.object({
   name: z.string().trim().min(1).max(80),
   author: z.string().trim().min(1).max(80),
@@ -12,6 +44,7 @@ export const siteInfo = z.object({
     .max(80)
     .refine(v => v === 'UTC' || Intl.supportedValuesOf('timeZone').includes(v)),
   layout: z.enum(['index', 'list', 'journal']).default('index'),
+  post_pattern: pattern.default('/posts/{slug}'),
 })
 export type SiteInfo = z.infer<typeof siteInfo>
 export const draft = z.object({
@@ -65,35 +98,45 @@ export function slugify(value: string) {
     .slice(0, 160)
     .replace(/^-+|-+$/g, '')
 }
-export function pathFor(d: Draft, base: Locale) {
+export function pathFor(
+  d: Draft,
+  base: Locale,
+  template = '/posts/{slug}',
+  time = 0,
+  timezone = 'UTC'
+) {
   const slug = slugify(d.slug || d.title) || (d.kind === 'note' ? d.id : '')
   if (
     !slug ||
-    (d.kind === 'page' &&
-      [
-        'admin',
-        'api',
-        'en',
-        'zh-cn',
-        'archive',
-        'notes',
-        'posts',
-        'tags',
-        'media',
-        'assets',
-        'series',
-      ].includes(slug))
+    ((d.kind === 'page' || (d.kind === 'post' && template === '/{slug}')) &&
+      reserved.has(slug))
   )
     return null
-  return (
-    prefix(d.locale, base) +
-    (d.kind === 'page' ? '/' : '/' + d.kind + 's/') +
-    slug
-  )
+  const root = prefix(d.locale, base)
+  if (d.kind !== 'post')
+    return root + (d.kind === 'page' ? '/' : '/notes/') + slug
+  let path = template.replace('{slug}', slug)
+  if (path.includes('{')) {
+    const parts = new Intl.DateTimeFormat('en', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(time)
+    for (const part of parts)
+      path = path.replaceAll('{' + part.type + '}', part.value)
+  }
+  return root + path
 }
+export const visibility = z.enum(['public', 'unlisted', 'private', 'password'])
+export const readerKey = z.object({
+  salt: z.uuid(),
+  proof: z.string().regex(/^[a-f0-9]{64}$/),
+})
 export const publish = z.object({
   version: z.number().int().positive(),
-  visibility: z.enum(['public', 'unlisted', 'private']),
+  visibility,
+  reader_key: readerKey.optional(),
   published_at: z.number().int().min(0).max(253402300799999).optional(),
 })
 export type PublicItem = Pick<

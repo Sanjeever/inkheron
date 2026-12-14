@@ -17,9 +17,11 @@ import { render, excerptText } from '../shared/markdown'
 import { HttpError, json } from './auth'
 import { site } from './schema'
 import { cachedObject } from './cache'
-import { setResponseHeader } from '@tanstack/react-start/server'
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
+import { grantSql, passwordDigest, readerDigest } from './reader'
 
-const publicSite = 'select name,author,locale,timezone,layout from site'
+const publicSite =
+  'select name,author,locale,timezone,layout,post_pattern from site'
 export function readSite() {
   return env.DB.prepare(publicSite).first<SiteInfo>()
 }
@@ -82,12 +84,19 @@ async function publishDraft(id: string, input: unknown) {
   if (d.version !== options.version || d.trashed_at)
     throw new HttpError(409, 'conflict')
   const info = await readSite()
-  const path = info && pathFor(d, info.locale)
+  const now = Date.now()
+  const publishedAt = options.published_at ?? d.published_at ?? now
+  const path =
+    info &&
+    pathFor(d, info.locale, info.post_pattern, publishedAt, info.timezone)
   if (!path || (!d.title.trim() && d.kind !== 'note') || !d.markdown.trim())
     throw new HttpError(422, 'incomplete')
   const rid = crypto.randomUUID()
-  const now = Date.now()
-  const publishedAt = options.published_at ?? d.published_at ?? now
+  const protectedPost = options.visibility === 'password'
+  const key = protectedPost ? options.reader_key : undefined
+  if (protectedPost && !key && d.visibility !== 'password')
+    throw new HttpError(422, 'reader_required')
+  const keep = protectedPost && !key ? 1 : 0
   if (d.published_at && d.published_at <= now && publishedAt > now)
     throw new HttpError(409, 'scheduled')
   const existing = await db
@@ -96,33 +105,34 @@ async function publishDraft(id: string, input: unknown) {
     )
     .bind(id, d.version)
     .first<{ id: string }>()
-  if (existing) {
-    const result = await db
-      .prepare(`update content_translations set current_revision=?,path=?,published_at=?,visibility=?
-      where id=? and trashed_at is null and exists(select 1 from content_drafts where id=? and version=?)`)
-      .bind(
-        existing.id,
-        path,
-        publishedAt,
-        options.visibility,
-        id,
-        id,
-        d.version
-      )
-      .run()
-    if (!result.meta.changes) throw new HttpError(409, 'conflict')
-    return json({ path })
-  }
-  const html = render(d.markdown)
-  if (new TextEncoder().encode(html).length > 1_950_000)
-    throw new HttpError(413, 'large')
-  const images = [
-    ...new Set(
-      Array.from(html.matchAll(/src="\/media\/([a-f0-9-]+)"/g), m => m[1])
-    ),
-  ]
+  const activate = db
+    .prepare(`update content_translations set current_revision=?,path=?,published_at=?,visibility=?,
+    reader_salt=case when ? then reader_salt else ? end,
+    reader_digest=case when ? then reader_digest else ? end
+    where id=? and trashed_at is null and (?=0 or reader_digest is not null)
+    and exists(select 1 from content_drafts where id=? and version=?)`)
+    .bind(
+      existing?.id ?? rid,
+      path,
+      publishedAt,
+      options.visibility,
+      keep,
+      key?.salt ?? null,
+      keep,
+      key ? passwordDigest(key.proof) : null,
+      id,
+      keep,
+      id,
+      d.version
+    )
   try {
-    await db.batch([
+    if (existing) {
+      const result = await activate.run()
+      if (!result.meta.changes) throw new HttpError(409, 'conflict')
+      return json({ path })
+    }
+    const { html, images } = renderRevision(d.markdown)
+    const batch = await db.batch([
       db
         .prepare(`insert into content_revisions(id,translation_id,version,title,description,tags,markdown,created_at)
         select ?,id,version,title,description,tags,markdown,? from content_drafts where id=? and version=?`)
@@ -137,23 +147,35 @@ async function publishDraft(id: string, input: unknown) {
           )
           .bind(rid, key)
       ),
-      db
-        .prepare(
-          `update content_translations set current_revision=?,path=?,published_at=?,visibility=? where id=?`
-        )
-        .bind(rid, path, publishedAt, options.visibility, id),
+      activate,
       db
         .prepare(`delete from content_revisions where translation_id=? and id not in
         (select id from content_revisions where translation_id=? order by version desc limit 20)`)
         .bind(id, id),
     ])
+    if (!batch[batch.length - 2].meta.changes)
+      throw new HttpError(409, 'conflict')
   } catch (e) {
-    if (String(e).includes('content_translations.path'))
+    if (
+      String(e).includes('content_translations.path') ||
+      String(e).includes('reserved path')
+    )
       throw new HttpError(409, 'path')
     if (String(e).includes('constraint')) throw new HttpError(409, 'conflict')
     throw e
   }
   return json({ path })
+}
+export function renderRevision(markdown: string) {
+  const html = render(markdown)
+  if (new TextEncoder().encode(html).length > 1_950_000)
+    throw new HttpError(413, 'large')
+  const images = [
+    ...new Set(
+      Array.from(html.matchAll(/src="\/media\/([a-f0-9-]+)"/g), m => m[1])
+    ),
+  ]
+  return { html, images }
 }
 export async function manage(request: Request, parts: string[]) {
   const [resource, id, action] = parts
@@ -294,9 +316,11 @@ export async function readPublic(path: string, origin: string) {
   const [settings, current, links] = await db.batch([
     db.prepare(publicSite),
     db
-      .prepare(`${listing},r.id as revision_id,t.visibility ${published}
-      where ${visible} and t.visibility in ('public','unlisted') and t.path=?`)
-      .bind(now, path),
+      .prepare(`${listing},r.id as revision_id,r.created_at as modified_at,t.visibility,t.reader_salt,
+        (select media_id from media_references where revision_id=r.id limit 1) as cover,
+        ${grantSql} as allowed ${published}
+      where ${visible} and t.visibility in ('public','unlisted','password') and t.path=?`)
+      .bind(readerDigest(getRequest()), now, now, path),
     db
       .prepare(`with target as (select content_id,locale from content_translations where path=?)
       ${listing} ${published} where ${visible} and t.visibility='public'
@@ -306,11 +330,31 @@ export async function readPublic(path: string, origin: string) {
   ])
   const site = settings.results[0] as SiteInfo | undefined
   const meta = current.results[0] as
-    | (PublicItem & { revision_id: string; visibility: string })
+    | (PublicItem & {
+        revision_id: string
+        visibility: string
+        modified_at: number
+        reader_salt: string | null
+        allowed: number
+      })
     | undefined
   if (!site) return null
-  if (!meta) return { site, article: null, items: [] }
-  const { revision_id, ...article } = meta
+  if (!meta) {
+    const alias = await db
+      .prepare(`select t.path from path_history a join content_translations t on a.translation_id=t.id where a.path=? and ${visible}
+      and t.visibility in ('public','unlisted','password') and t.current_revision is not null`)
+      .bind(path, now)
+      .first<{ path: string }>()
+    return { site, article: null, items: [], redirect: alias?.path }
+  }
+  const { revision_id, reader_salt, allowed, ...article } = meta
+  if (article.visibility === 'password' && !allowed)
+    return {
+      site,
+      article: null,
+      items: [],
+      locked: { salt: reader_salt!, lang: article.locale },
+    }
   const result = await cachedObject(origin, 'render', revision_id, async () => {
     const row = await env.DB.prepare(
       'select html from content_renders where id=?'
