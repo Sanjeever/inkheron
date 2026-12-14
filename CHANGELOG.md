@@ -40,18 +40,19 @@
 
 - Pick System, Light or Dark directly from the theme control in the reader and admin.
 
-- The homepage opens with the latest post and its summary. Index view also shows its cover when available. Dates under year headings use a shorter format.
+- The homepage opens with the latest post and its summary. In index view, the cover sits beside the title on wide screens and above it on phones. The archive shares the same serif titles and short dates.
 
-- Use arrow keys to browse search results and Enter to enlarge an article image. Escape closes either dialog and returns focus.
+- Press Enter in search to open the first match, or use the arrow keys to choose another. Ctrl or ⌘ with K returns to the query. Results stay in place while the next search loads.
+- Press Enter on an article image to enlarge it. Escape closes the preview or search dialog and returns focus.
 
-- Long titles wrap in the editor. Press Enter in the title to start writing. Settings and media appear alongside the draft on larger screens.
+- Long titles wrap in the editor. Press Enter in the title to start writing. Settings and media appear alongside the draft on larger screens. On phones, the toolbar groups formatting and file actions on separate rows and keeps the published link in reach.
 
-- Forms, menus and dialogs share clearer focus and selection states across light and dark themes. Transitions respect reduced motion.
+- Forms, menus and dialogs share focus and selection styles across light and dark themes. Switches identify settings that take effect immediately. Transitions respect reduced motion.
 
 - Browse 30 days of traffic samples in an interactive chart and compare shares by page or source.
 - Public lists use small text links and arrows for pagination. Previous page replaces First page.
 - The header marks the current section and folds navigation into a keyboard-accessible menu on smaller screens. Article tags wrap as units.
-- Admin lists adapt to the viewport, highlight publication states and keep rows in place during bulk selection. Settings now has separate sections for the site, account, API tokens, image cleanup and backups.
+- Open a draft from its title or status. Admin lists wrap long titles on phones and keep rows in place during bulk selection. Settings now has separate sections for the site, account, API tokens, image cleanup and backups.
 - Upload images and preview imports with a file picker or drag and drop. Failed uploads identify the affected files.
 
 - Public lists use cursor pagination. Search returns up to 20 matching excerpts.
