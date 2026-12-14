@@ -6,6 +6,9 @@
 
 ### Added
 
+- Moderate guest comments, reply as the author and track unread submissions.
+- Enable private daily traffic samples by page and referral category.
+
 - Navigate headings, format selections, preview diagrams and reuse library images.
 - Filter and manage translations in batches. Browse published tags and ordered series.
 

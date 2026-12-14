@@ -8,6 +8,9 @@ English and Simplified Chinese. It has not been qualified on Workers Free.
 
 ## Run locally
 
+Comments and analytics start disabled. Enable them in **Comments** and
+**Analytics**. Use **Notifications** to review guest submissions.
+
 Use Node.js 24 or newer and pnpm 12. From a fresh checkout, run
 
 ```sh

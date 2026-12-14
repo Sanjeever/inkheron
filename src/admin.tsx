@@ -3,6 +3,7 @@ import { entries, get } from 'idb-keyval'
 import { Account } from './client/account'
 import { Groups } from './client/groups'
 import { Moderation } from './client/moderation'
+import { Traffic } from './client/traffic'
 import Library, { Pager } from './client/library'
 import { BackupPanel } from './client/backup-panel'
 import { useTranslation } from 'react-i18next'
@@ -20,6 +21,7 @@ import {
   Images,
   Tags,
   Bell,
+  ChartColumn,
   MessagesSquare,
 } from 'lucide-react'
 import { api, explain } from './client/api'
@@ -43,6 +45,7 @@ type Tab =
   | 'groups'
   | 'comments'
   | 'inbox'
+  | 'traffic'
 export function Admin() {
   const [lang, setLang] = useState<Locale>('en')
   const [status, setStatus] = useState<Status>()
@@ -170,6 +173,7 @@ export function Admin() {
     ['groups', t('标签与合集', 'Tags & series'), Tags],
     ['comments', t('评论', 'Comments'), MessagesSquare],
     ['inbox', t('通知', 'Notifications'), Bell],
+    ['traffic', t('统计', 'Analytics'), ChartColumn],
     ['trash', label('trash'), Trash2],
     ['settings', label('settings'), Settings2],
   ] as const
@@ -260,7 +264,9 @@ export function Admin() {
           )}
         </div>
         {error && <p role='alert'>{error}</p>}
-        {tab === 'comments' || tab === 'inbox' ? (
+        {tab === 'traffic' ? (
+          <Traffic lang={lang} />
+        ) : tab === 'comments' || tab === 'inbox' ? (
           <Moderation key={tab} inbox={tab === 'inbox'} lang={lang} />
         ) : tab === 'groups' ? (
           <Groups lang={lang} />

@@ -71,6 +71,17 @@ D1 触发器将旧地址保留给原语言版本。旧地址通过 308 直接跳
 
 ## 写作与阅读
 
+可评论的内容必须已公开上线。访客提交纯文本，审核后展示。COMMENT_LIMIT 在各节点
+按 IP 限制每分钟 6 次，D1 不保存 IP。启用 [Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
+时一起设置 TURNSTILE_SITE_KEY 和 Worker 密钥 TURNSTILE_SECRET。Siteverify
+验证挑战、域名和动作。访客评论兼作后台通知，已读时间与审核状态分开保存。
+
+公开正文 GET 请求按 25% 随机抽样，遵循 DNT 和 GPC。D1 按 UTC 日期、翻译和四类来源
+累计，不存访客标识或来源网址。后台显示近 30 天样本数，排除已下线或不再公开的内容。
+小流量可能没有样本。[Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/pricing/)
+免费计划每天包含 10 万个数据点和 1 万次查询。直接抽样省去[额外的账户令牌](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/)和汇总任务。
+每天 1 万次访问预计更新约 2500 次，另计索引写入。需结合其他业务实测写入行数。
+
 Markdown 预览在浏览器后台线程执行。Mermaid 围栏按需启动独立线程，将
 beautiful-mermaid 支持的图表显示为隔离的 SVG 图片。无法解析或超过 12000
 字符时保留源码。发布时按版本建立标签索引。合集归属按翻译设置，立即生效。
@@ -123,6 +134,3 @@ R2 操作量与存储量。分别检查阅读、登录与发布的 Worker CPU。
    普通文章请求 CPU P95 目标 5ms，首屏 JS 目标 100KB gzip。
    单独检查长文章、认证和免费套餐限制。
 2. 用接近实际规模的数据在预发布环境复测备份恢复。
-3. 完善编辑器、合集、标签页、图表和媒体库。增加可选的原生评论、
-   Turnstile、Analytics Engine 和 D1 按日汇总。通知保留在后台。
-4. 增加带权限的 API Token 和批量导入。开发可选项目页、唱片墙和个人简介扩展。

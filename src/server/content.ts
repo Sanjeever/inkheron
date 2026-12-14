@@ -17,6 +17,7 @@ import { render, excerptText } from '../shared/markdown'
 import { HttpError, json } from './auth'
 import { site } from './schema'
 import { cachedObject } from './cache'
+import { sample } from './traffic'
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { grantSql, passwordDigest, readerDigest } from './reader'
 
@@ -433,6 +434,7 @@ export async function readPublic(path: string, origin: string) {
       .prepare(`${listing},(select name from series where translation_id=t.id and t.visibility='public') as series_name,r.id as revision_id,r.created_at as modified_at,t.visibility,t.reader_salt,
         (select media_id from media_references where revision_id=r.id limit 1) as cover,
         t.comments_open and t.visibility='public' and (select comments_enabled from site) as discussion,
+        (select analytics from site) as analytics,
         ${grantSql} as allowed ${published}
       where ${visible} and t.visibility in ('public','unlisted','password') and t.path=?`)
       .bind(readerDigest(getRequest()), now, now, path),
@@ -453,6 +455,7 @@ export async function readPublic(path: string, origin: string) {
         reader_salt: string | null
         allowed: number
         discussion: number
+        analytics: number
       })
     | undefined
   if (!site) return null
@@ -464,7 +467,7 @@ export async function readPublic(path: string, origin: string) {
       .first<{ path: string }>()
     return { site, article: null, items: [], redirect: alias?.path }
   }
-  const { revision_id, reader_salt, allowed, ...article } = meta
+  const { revision_id, reader_salt, allowed, analytics, ...article } = meta
   if (article.visibility === 'password' && !allowed)
     return {
       site,
@@ -482,6 +485,13 @@ export async function readPublic(path: string, origin: string) {
     return new Response(row.html)
   })
   setResponseHeader('Server-Timing', result.hit ? 'render_hit' : 'render_miss')
+  if (analytics && article.visibility === 'public') {
+    const request = getRequest()
+    if (decodeURI(new URL(request.url).pathname) === article.path)
+      await sample(request, article.id).catch(() =>
+        console.error('Daily view aggregation failed')
+      )
+  }
   return {
     site,
     items: links.results as PublicItem[],

@@ -95,6 +95,23 @@ in browser memory. Test with representative data before a large restore.
 
 ## Writing and reading
 
+Only public, live translations accept comments. Guests submit plain text for
+approval. The COMMENT_LIMIT binding allows six submissions per minute per IP
+at each location. IPs are not stored in D1. To require [Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/),
+set TURNSTILE_SITE_KEY and the TURNSTILE_SECRET Worker secret together.
+Siteverify checks the challenge, hostname and action. Guest rows double as
+notifications, with a read timestamp independent of approval.
+
+Analytics counts a random 25% of public GET article requests, honoring DNT
+and GPC. D1 stores counts by UTC day, translation and one of four source
+categories. No visitor IDs or referrer strings are stored. Reports show raw
+sample counts for 30 days and exclude content no longer public. Low traffic
+can yield zero samples. [Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/pricing/)
+includes 100,000 points and 10,000 queries per day on Free. Direct sampling
+avoids the [additional account token](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/)
+and rollup job. At 10,000 views expect about 2,500 upserts daily plus index
+writes. Check actual rows written with all other workloads.
+
 Markdown preview runs in a browser worker. Mermaid fences start a separate
 worker on demand. Supported beautiful-mermaid diagrams render as isolated SVG
 images. Unsupported input and blocks over 12,000 characters retain source.
@@ -164,8 +181,3 @@ or guarantee zero cost.
    Target 5 ms P95 for ordinary article requests and 100 KB gzip of initial
    JS. Check long posts, authentication and the free plan limits separately.
 2. Repeat the local recovery drill in staging with representative data.
-3. Complete the editor, series, tag pages, diagrams and media
-   library. Add optional moderated comments, Turnstile, Analytics Engine and
-   daily D1 rollups. Keep notifications in the dashboard.
-4. Add scoped API tokens and batch import.
-   Implement optional projects, album wall and profile extensions.

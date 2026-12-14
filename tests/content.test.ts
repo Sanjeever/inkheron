@@ -3,6 +3,18 @@ import { makeDraft, pathFor, slugify, pattern } from '../src/shared/content'
 import { render, excerptText } from '../src/shared/markdown'
 import { fromMarkdown } from '../src/client/files'
 import { guest } from '../src/shared/comments'
+import { sourceFor } from '../src/shared/traffic'
+it('honors privacy signals and never stores referrer URLs', () => {
+  const ref = (headers: Record<string, string>) =>
+    sourceFor(new Request('https://blog.test/posts/x', { headers }))
+  expect(ref({ DNT: '1' })).toBeNull()
+  expect(ref({ 'Sec-GPC': '1' })).toBeNull()
+  expect(ref({ Referer: 'https://www.google.com/search?q=private' })).toBe(
+    'search'
+  )
+  expect(ref({ Referer: 'https://visitor.test/?id=123' })).toBe('external')
+  expect(ref({ Referer: 'https://blog.test/private' })).toBe('internal')
+})
 it('rejects forged moderation fields and empty or oversized guest comments', () => {
   const ok = { name: 'Reader', body: 'Question', parent_id: null }
   expect(guest.parse(ok)).toEqual(ok)

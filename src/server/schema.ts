@@ -23,6 +23,7 @@ export const site = sqliteTable(
     layout: text().notNull().default('index'),
     post_pattern: text().notNull().default('/posts/{slug}'),
     comments_enabled: integer().notNull().default(0),
+    analytics: integer().notNull().default(0),
   },
   t => [check('single_site', sql`${t.id}=1`)]
 )
@@ -124,6 +125,18 @@ export const drafts = sqliteTable('content_drafts', {
   markdown: text().notNull(),
   updated_at: integer().notNull(),
 })
+export const dailyViews = sqliteTable(
+  'daily_views',
+  {
+    day: text().notNull(),
+    translation_id: text()
+      .notNull()
+      .references(() => translations.id, { onDelete: 'cascade' }),
+    source: text().notNull(),
+    views: integer().notNull(),
+  },
+  t => [uniqueIndex('daily_source').on(t.day, t.translation_id, t.source)]
+)
 export const comments = sqliteTable(
   'comments',
   {

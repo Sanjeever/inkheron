@@ -696,6 +696,33 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await (await request.get('/api/v1/search?locale=en&q=Replacement')).json()
     ).toEqual([])
   })
+  await test.step('opt in to sampled analytics and exclude hidden pages', async () => {
+    await page.getByRole('button', { name: '统计', exact: true }).click()
+    const enabled = page.getByLabel('开启访问统计')
+    await expect(enabled).not.toBeChecked()
+    await enabled.click()
+    await expect(enabled).toBeChecked()
+    const report = async () =>
+      (await page.request.get('/api/v1/traffic')).json()
+    await request.get('/posts/page-0')
+    await request.get('/posts/page-1', { headers: { DNT: '1' } })
+    expect((await report()).days).toEqual([])
+    await expect
+      .poll(
+        async () => {
+          await request.get('/posts/page-1', {
+            headers: { Referer: origin + '/archive' },
+          })
+          return (await report()).pages
+        },
+        { timeout: 15000, intervals: [30, 60, 100] }
+      )
+      .toEqual([{ label: 'Page 1', total: 1 }])
+    await enabled.click()
+    await expect(enabled).not.toBeChecked()
+    await expect(page.getByText('站内')).toBeVisible()
+    await page.getByRole('button', { name: '设置', exact: true }).click()
+  })
   await test.step('export an encrypted ZIP and restore to an independent empty Worker', async () => {
     const archivePassword = randomUUID()
     const before = await (await page.request.get('/api/v1/backup')).json()
