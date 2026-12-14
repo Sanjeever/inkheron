@@ -3,6 +3,7 @@ import type { Locale } from '../shared/content'
 import { words } from '../shared/ui'
 import { api, explain } from './api'
 import { enroll, prove } from './login'
+import { PageList } from './pager'
 
 type Session = {
   device_id: string
@@ -176,43 +177,55 @@ export function Account({
               </button>
             </div>
           )}
-          <div className='row between'>
-            <h2>{t('登录设备', 'Sessions')}</h2>
-            {profile.sessions.length > 1 && (
-              <button disabled={busy} onClick={() => revoke(null)}>
-                {t('退出其他设备', 'Sign out other devices')}
-              </button>
-            )}
-          </div>
-          {profile.sessions.map(s => (
-            <div key={s.device_id} className='row between'>
-              <div>
-                {s.browser ?? t('浏览器', 'Browser')}
-                <small>
-                  {' '}
-                  · {t('到期', 'Expires')}{' '}
-                  {new Date(s.expires).toLocaleDateString(lang)}
-                </small>
+          {!mode && !code && (
+            <>
+              <div className='row between'>
+                <h2>{t('登录设备', 'Sessions')}</h2>
+                {profile.sessions.length > 1 && (
+                  <button disabled={busy} onClick={() => revoke(null)}>
+                    {t('退出其他设备', 'Sign out other devices')}
+                  </button>
+                )}
               </div>
-              {s.is_current ? (
-                <small>{t('当前设备', 'This device')}</small>
-              ) : (
-                <button disabled={busy} onClick={() => revoke(s.device_id)}>
-                  {t('退出', 'Revoke')}
-                </button>
-              )}
-            </div>
-          ))}
+              <PageList
+                rows={profile.sessions}
+                lang={lang}
+                rowHeight={50}
+                reserved={404}
+                render={s => (
+                  <div key={s.device_id} className='row between'>
+                    <div>
+                      {s.browser ?? t('浏览器', 'Browser')}
+                      <small>
+                        {' '}
+                        · {t('到期', 'Expires')}{' '}
+                        {new Date(s.expires).toLocaleDateString(lang)}
+                      </small>
+                    </div>
+                    {s.is_current ? (
+                      <small>{t('当前设备', 'This device')}</small>
+                    ) : (
+                      <button
+                        disabled={busy}
+                        onClick={() => revoke(s.device_id)}
+                      >
+                        {t('退出', 'Revoke')}
+                      </button>
+                    )}
+                  </div>
+                )}
+              />
+            </>
+          )}
         </>
       )}
       {error && <p role='alert'>{error}</p>}
-      <UnusedImages lang={lang} />
     </section>
   )
 }
 
 type ImageItem = { id: string; name: string | null; size: number }
-function UnusedImages({ lang }: { lang: Locale }) {
+export function UnusedImages({ lang }: { lang: Locale }) {
   const t = words(lang)
   const [images, setImages] = useState<ImageItem[]>()
   const [selected, select] = useState('')
@@ -232,7 +245,7 @@ function UnusedImages({ lang }: { lang: Locale }) {
     }
   }
   return (
-    <>
+    <section className='stack account'>
       <div className='row between'>
         <h2>{t('未引用的图片', 'Unused images')}</h2>
         <button disabled={busy} onClick={() => scan()}>
@@ -243,49 +256,57 @@ function UnusedImages({ lang }: { lang: Locale }) {
       {images?.length === 0 && (
         <small>{t('没有未引用的图片', 'No unused images')}</small>
       )}
-      {images?.map(image => (
-        <div className='stack' key={image.id}>
-          <div className='row between'>
-            {image.name ? (
-              <a
-                className='mediaName'
-                href={'/media/' + image.id}
-                target='_blank'
-                rel='noreferrer'
-              >
-                {image.name} · {Math.ceil(image.size / 1024)} KB
-              </a>
-            ) : (
-              <small>{t('等待删除', 'Pending deletion')}</small>
-            )}
-            <button disabled={busy} onClick={() => select(image.id)}>
-              {t('删除', 'Delete')}
-            </button>
-          </div>
-          {selected === image.id && (
-            <div className='stack'>
-              <small>
-                {t(
-                  '删除后无法恢复，请先检查未同步的草稿。',
-                  'Deletion is permanent. Check unsynced drafts first.'
+      {images && (
+        <PageList
+          lang={lang}
+          rows={images}
+          rowHeight={52}
+          reserved={306}
+          render={image => (
+            <div className='stack' key={image.id}>
+              <div className='row between'>
+                {image.name ? (
+                  <a
+                    className='mediaName'
+                    href={'/media/' + image.id}
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    {image.name} · {Math.ceil(image.size / 1024)} KB
+                  </a>
+                ) : (
+                  <small>{t('等待删除', 'Pending deletion')}</small>
                 )}
-              </small>
-              <div className='row'>
-                <button
-                  className='secondary'
-                  disabled={busy}
-                  onClick={() => scan(image.id)}
-                >
-                  {t('永久删除', 'Delete permanently')}
-                </button>
-                <button disabled={busy} onClick={() => select('')}>
-                  {t('取消', 'Cancel')}
+                <button disabled={busy} onClick={() => select(image.id)}>
+                  {t('删除', 'Delete')}
                 </button>
               </div>
+              {selected === image.id && (
+                <div className='stack'>
+                  <small>
+                    {t(
+                      '删除后无法恢复，请先检查未同步的草稿。',
+                      'Deletion is permanent. Check unsynced drafts first.'
+                    )}
+                  </small>
+                  <div className='row'>
+                    <button
+                      className='secondary'
+                      disabled={busy}
+                      onClick={() => scan(image.id)}
+                    >
+                      {t('永久删除', 'Delete permanently')}
+                    </button>
+                    <button disabled={busy} onClick={() => select('')}>
+                      {t('取消', 'Cancel')}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
-        </div>
-      ))}
-    </>
+        />
+      )}
+    </section>
   )
 }

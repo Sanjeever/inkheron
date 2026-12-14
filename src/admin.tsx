@@ -1,11 +1,13 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { entries, get } from 'idb-keyval'
-import { Account } from './client/account'
+import { Account, UnusedImages } from './client/account'
 import { Groups } from './client/groups'
 import { Moderation } from './client/moderation'
 import { Traffic } from './client/traffic'
 import { Tokens } from './client/tokens'
-import Library, { Pager } from './client/library'
+import Library from './client/library'
+import { Pager, usePager } from './client/pager'
 import { BackupPanel } from './client/backup-panel'
 import { useTranslation } from 'react-i18next'
 import { adminI18n } from './client/i18n'
@@ -26,6 +28,8 @@ import {
   FileInput,
   PanelsTopLeft,
   MessagesSquare,
+  Menu,
+  X,
 } from 'lucide-react'
 import { api, explain } from './client/api'
 import { Login } from './client/login'
@@ -33,6 +37,7 @@ import { Logo, words, Theme } from './shared/ui'
 import {
   makeDraft,
   type Draft,
+  type Entry,
   type EntrySummary,
   type Locale,
   type SiteInfo,
@@ -42,35 +47,58 @@ const Editor = lazy(() => import('./client/editor'))
 const Imports = lazy(() => import('./client/imports'))
 const Showcase = lazy(() => import('./client/showcase'))
 type Status = { site: SiteInfo | null; authenticated: boolean }
-type Tab =
-  | Draft['kind']
-  | 'trash'
-  | 'settings'
-  | 'media'
-  | 'groups'
-  | 'comments'
-  | 'inbox'
-  | 'traffic'
-  | 'imports'
-  | 'showcase'
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    fromList?: boolean
+    blank?: Pick<Draft, 'id' | 'content_id' | 'kind' | 'locale'>
+  }
+}
 export function Admin() {
   const [lang, setLang] = useState<Locale>('en')
   const [status, setStatus] = useState<Status>()
   const [items, setItems] = useState<EntrySummary[]>([])
   const [locals, setLocals] = useState<Draft[]>([])
-  const [tab, setTab] = useState<Tab>('post')
+  const { tab = 'post', edit, section = 'site' } = useSearch({ from: '/admin' })
+  const navigate = useNavigate({ from: '/admin' })
+  const router = useRouter()
+  const [menu, setMenu] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
   const [filter, filterBy] = useState('all')
   const [sort, order] = useState('updated')
-  const [offset, page] = useState(0)
+  const { offset, page, size } = usePager(52, 240, 318)
   const [selected, select] = useState<string[]>([])
   const [revision, reload] = useState(0)
   const [empty, isEmpty] = useState(false)
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(
+    'idle'
+  )
   const kind = tab === 'post' || tab === 'note' || tab === 'page'
+  const editorId = kind ? edit : undefined
   const [active, setActive] = useState<{ initial: Draft; local?: Draft }>()
   const [error, setError] = useState('')
   const t = words(lang)
   const { t: label } = useTranslation(undefined, { i18n: adminI18n, lng: lang })
+  function openDraft(target: string | Draft) {
+    if (typeof target === 'string') {
+      void navigate({
+        search: { tab, edit: target },
+        state: { fromList: true },
+      })
+      return
+    }
+    const { id, content_id, kind, locale } = target
+    setActive({ initial: target })
+    void navigate({
+      search: { tab, edit: id },
+      state: { fromList: true, blank: { id, content_id, kind, locale } },
+    })
+  }
+  function closeEditor() {
+    if (router.history.location.state.fromList) router.history.back()
+    else void navigate({ search: { tab }, replace: true })
+  }
   function toggle() {
     const next = lang === 'en' ? 'zh-CN' : 'en'
     localStorage.setItem('admin_lang', next)
@@ -83,16 +111,30 @@ export function Admin() {
   async function refresh() {
     const status = await api<Status>('auth/status')
     setStatus(status)
-    if (status.authenticated) {
-      reload(v => v + 1)
-      const local = await entries<string, Draft>()
-      setLocals(
-        local
-          .filter(([key, item]) => key.startsWith('draft:') && !item.version)
-          .map(([, item]) => item)
-      )
-    }
+    if (status.authenticated) reload(v => v + 1)
+    else setLocals([])
   }
+  useEffect(() => {
+    if (!status?.authenticated || editorId) return
+    let current = true
+    entries<string, Draft>()
+      .then(local => {
+        if (current)
+          setLocals(
+            local
+              .filter(
+                ([key, item]) => key.startsWith('draft:') && !item.version
+              )
+              .map(([, item]) => item)
+          )
+      })
+      .catch(() => {
+        if (current) setError(explain(lang, new Error('localRead')))
+      })
+    return () => {
+      current = false
+    }
+  }, [status?.authenticated, editorId])
   useEffect(() => {
     setLang(
       (localStorage.getItem('admin_lang') ?? navigator.language).startsWith(
@@ -106,11 +148,68 @@ export function Admin() {
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
+  useEffect(() => select([]), [size])
   useEffect(() => {
-    if (!status?.authenticated) return
+    setMenu(false)
+    page(0)
+    filterBy('all')
+    setItems([])
+    select([])
+    setQuery('')
+    setError('')
+    setSaveState('idle')
+  }, [tab, section])
+  useEffect(() => {
+    if (!status?.authenticated || !editorId) {
+      setActive(undefined)
+      return
+    }
+    if (active?.initial.id === editorId) return
+    let current = true
+    setError('')
+    async function load(id: string) {
+      const local = await get<Draft>('draft:' + id).catch(() => {
+        throw new Error('localRead')
+      })
+      const blank = router.history.location.state.blank
+      const initial =
+        local?.version === 0
+          ? local
+          : await api<Entry>('posts/' + id).catch(e => {
+              if (
+                !local &&
+                blank?.id === id &&
+                e instanceof Error &&
+                e.message === 'missing'
+              ) {
+                return {
+                  ...makeDraft(blank.locale, blank.kind, blank.content_id),
+                  id,
+                }
+              }
+              throw e
+            })
+      if (
+        initial.kind !== tab ||
+        ('trashed_at' in initial && initial.trashed_at)
+      )
+        throw new Error('missing')
+      if (current) setActive({ initial, local })
+    }
+    load(editorId).catch(e => {
+      if (current) setError(explain(lang, e))
+    })
+    return () => {
+      current = false
+    }
+  }, [editorId, tab, status?.authenticated])
+  useEffect(() => {
+    if (!status?.authenticated || editorId) return
     select([])
     let current = true
     if (tab === 'settings') {
+      isEmpty(false)
+      if (section !== 'backup') return
       run(async () => {
         const rows = await api<EntrySummary[]>('posts')
         if (current) isEmpty(!rows.length)
@@ -120,28 +219,50 @@ export function Admin() {
       }
     }
     if (!kind && tab !== 'trash') return
+    setLoading(true)
+    setError('')
     const timer = setTimeout(
-      () =>
-        run(async () => {
-          const rows = await api<EntrySummary[]>(
-            'posts?' +
-              new URLSearchParams({
-                kind: tab,
-                q: query,
-                filter,
-                sort,
-                offset: String(offset),
-              })
-          )
-          if (current) setItems(rows)
-        }),
+      () => {
+        api<EntrySummary[]>(
+          'posts?' +
+            new URLSearchParams({
+              kind: tab,
+              q: query,
+              filter,
+              sort,
+              offset: String(offset),
+            })
+        )
+          .then(rows => {
+            if (current) {
+              if (!rows.length && offset) page(offset - size)
+              else setItems(rows)
+            }
+          })
+          .catch(e => {
+            if (current) setError(explain(lang, e))
+          })
+          .finally(() => {
+            if (current) setLoading(false)
+          })
+      },
       query ? 180 : 0
     )
     return () => {
       current = false
       clearTimeout(timer)
     }
-  }, [revision, tab, filter, sort, query, offset, status?.authenticated])
+  }, [
+    revision,
+    tab,
+    filter,
+    sort,
+    query,
+    offset,
+    status?.authenticated,
+    editorId,
+    section,
+  ])
   if (!status) return <main className='center'>{error || 'InkHeron'}</main>
   if (!status.site || !status.authenticated)
     return (
@@ -153,7 +274,22 @@ export function Admin() {
       />
     )
   const site = status.site
-  if (active)
+  if (editorId && active?.initial.id !== editorId)
+    return (
+      <main className='center'>
+        {error ? (
+          <div className='stack'>
+            <p role='alert'>{error}</p>
+            <button className='secondary' onClick={closeEditor}>
+              {t('返回', 'Back')}
+            </button>
+          </div>
+        ) : (
+          t('加载编辑器…', 'Loading editor…')
+        )}
+      </main>
+    )
+  if (editorId && active)
     return (
       <Suspense
         fallback={
@@ -165,10 +301,7 @@ export function Admin() {
           lang={lang}
           initial={active.initial}
           local={active.local}
-          close={() => {
-            setActive(undefined)
-            run(refresh)
-          }}
+          close={closeEditor}
         />
       </Suspense>
     )
@@ -186,7 +319,16 @@ export function Admin() {
     ['trash', label('trash'), Trash2],
     ['settings', label('settings'), Settings2],
   ] as const
-  const visible = items.slice(0, 20)
+  const visible = items.slice(0, size)
+  const localItems = locals.filter(
+    d =>
+      !offset &&
+      d.kind === tab &&
+      ['all', 'draft', d.locale].includes(filter) &&
+      [d.title, d.tags, d.slug].some(s =>
+        s.toLowerCase().includes(query.toLowerCase())
+      )
+  )
   const batch = (action: string) =>
     run(async () => {
       if (
@@ -205,26 +347,41 @@ export function Admin() {
     })
   return (
     <div className='dashboard'>
-      <aside>
+      <aside
+        onKeyDown={e => {
+          if (menu && e.key === 'Escape') {
+            setMenu(false)
+            menuButton.current?.focus()
+          }
+        }}
+      >
+        <button
+          ref={menuButton}
+          className='icon menuToggle'
+          aria-label={t('导航菜单', 'Navigation menu')}
+          aria-expanded={menu}
+          aria-controls='admin-nav'
+          onClick={() => setMenu(!menu)}
+        >
+          {menu ? <X size={19} /> : <Menu size={19} />}
+        </button>
         <Logo />
-        <nav>
+        <nav id='admin-nav' aria-label={t('后台导航', 'Admin navigation')}>
           {nav.map(([key, label, Icon]) => (
-            <button
+            <Link
               key={key}
+              to='/admin'
+              search={{ tab: key }}
+              activeOptions={{ exact: true }}
               aria-current={tab === key ? 'page' : undefined}
               onClick={() => {
-                setTab(key)
-                page(0)
-                filterBy('all')
-                setItems([])
-                select([])
-                setQuery('')
-                setError('')
+                if (menu) menuButton.current?.focus()
+                setMenu(false)
               }}
             >
               <Icon size={16} />
               {label}
-            </button>
+            </Link>
           ))}
         </nav>
         <div className='bottom'>
@@ -236,6 +393,7 @@ export function Admin() {
             <button
               className='icon'
               aria-label={label('switch')}
+              title={label('switch')}
               onClick={toggle}
             >
               <Languages size={16} />
@@ -244,6 +402,7 @@ export function Admin() {
             <button
               className='icon'
               aria-label={label('account')}
+              title={label('account')}
               onClick={() =>
                 run(async () => {
                   await api('auth/logout', 'POST')
@@ -257,15 +416,13 @@ export function Admin() {
           </div>
         </div>
       </aside>
-      <main>
+      <main key={tab}>
         <div className='row between'>
           <h1>{nav.find(n => n[0] === tab)?.[1]}</h1>
           {kind && (
             <button
               className='primary'
-              onClick={() =>
-                setActive({ initial: makeDraft(site.locale, tab) })
-              }
+              onClick={() => openDraft(makeDraft(site.locale, tab))}
             >
               <Plus size={16} />
               {label('new')}
@@ -291,60 +448,131 @@ export function Admin() {
           <Library lang={lang} />
         ) : tab === 'settings' ? (
           <>
-            <form
-              key={JSON.stringify(site)}
-              className='stack'
-              onSubmit={event => {
-                event.preventDefault()
-                const input = Object.fromEntries(
-                  new FormData(event.currentTarget)
-                )
-                run(async () => {
-                  await api('settings', 'PUT', { ...site, ...input })
-                  await refresh()
-                })
-              }}
+            <div
+              className='settingsNav'
+              role='navigation'
+              aria-label={label('settings')}
             >
-              <label>
-                {t('站点名称', 'Site name')}
-                <input name='name' defaultValue={site.name} required />
-              </label>
-              <label>
-                {t('作者', 'Author')}
-                <input name='author' defaultValue={site.author} required />
-              </label>
-              <label>
-                {t('文章链接模板', 'Post permalink pattern')}
-                <input
-                  name='post_pattern'
-                  defaultValue={site.post_pattern}
-                  required
-                  maxLength={120}
+              {(
+                [
+                  ['site', t('站点', 'Site')],
+                  ['account', t('账户', 'Account')],
+                  ['tokens', t('API 令牌', 'API tokens')],
+                  ['images', t('图片清理', 'Cleanup')],
+                  ['backup', t('备份', 'Backup')],
+                ] as const
+              ).map(([key, title]) => (
+                <Link
+                  key={key}
+                  to='/admin'
+                  search={{ tab: 'settings', section: key }}
+                  aria-current={section === key ? 'page' : undefined}
+                >
+                  {title}
+                </Link>
+              ))}
+            </div>
+            <div className='settingsBody' key={section}>
+              {section === 'site' ? (
+                <form
+                  key={JSON.stringify(site)}
+                  onChange={() => setSaveState('idle')}
+                  onSubmit={event => {
+                    event.preventDefault()
+                    const input = Object.fromEntries(
+                      new FormData(event.currentTarget)
+                    )
+                    run(async () => {
+                      setSaveState('saving')
+                      try {
+                        const saved = await api<SiteInfo>('settings', 'PUT', {
+                          ...site,
+                          ...input,
+                        })
+                        setStatus(
+                          current => current && { ...current, site: saved }
+                        )
+                        setSaveState('saved')
+                      } catch (e) {
+                        setSaveState('idle')
+                        throw e
+                      }
+                    })
+                  }}
+                >
+                  <fieldset className='stack' disabled={saveState === 'saving'}>
+                    <div className='pair'>
+                      <label>
+                        {t('站点名称', 'Site name')}
+                        <input
+                          name='name'
+                          defaultValue={site.name}
+                          required
+                          maxLength={80}
+                        />
+                      </label>
+                      <label>
+                        {t('作者', 'Author')}
+                        <input
+                          name='author'
+                          defaultValue={site.author}
+                          required
+                          maxLength={80}
+                        />
+                      </label>
+                    </div>
+                    <label>
+                      {t('文章链接模板', 'Post permalink pattern')}
+                      <input
+                        name='post_pattern'
+                        defaultValue={site.post_pattern}
+                        required
+                        maxLength={120}
+                      />
+                      <small>
+                        {t(
+                          '发布时生效，末尾使用 {slug}，可选 {year}、{month}、{day}。',
+                          'Applied on publication. End with {slug}. Optional segments include {year}, {month} and {day}.'
+                        )}
+                      </small>
+                    </label>
+                    <label>
+                      {t('首页布局', 'Homepage')}
+                      <select name='layout' defaultValue={site.layout}>
+                        <option value='index'>{t('目次', 'Index')}</option>
+                        <option value='list'>{t('摘要', 'List')}</option>
+                        <option value='journal'>{t('图文', 'Journal')}</option>
+                      </select>
+                    </label>
+                    <div className='row'>
+                      <button
+                        className='primary'
+                        disabled={saveState === 'saved'}
+                        aria-live='polite'
+                      >
+                        {saveState === 'saving'
+                          ? t('保存中…', 'Saving…')
+                          : saveState === 'saved'
+                            ? t('已保存', 'Saved')
+                            : t('保存', 'Save')}
+                      </button>
+                    </div>
+                  </fieldset>
+                </form>
+              ) : section === 'account' ? (
+                <Account lang={lang} signedOut={() => run(refresh)} />
+              ) : section === 'tokens' ? (
+                <Tokens lang={lang} />
+              ) : section === 'images' ? (
+                <UnusedImages lang={lang} />
+              ) : (
+                <BackupPanel
+                  lang={lang}
+                  empty={empty && !locals.length}
+                  refresh={refresh}
                 />
-                <small>
-                  {t(
-                    '发布时生效，末尾使用 {slug}，可选 {year}、{month}、{day}。',
-                    'Applied on publication. End with {slug}. Optional segments include {year}, {month} and {day}.'
-                  )}
-                </small>
-              </label>
-              <label>
-                {t('首页布局', 'Homepage')}
-                <select name='layout' defaultValue={site.layout}>
-                  <option value='index'>{t('目次', 'Index')}</option>
-                  <option value='list'>{t('摘要', 'List')}</option>
-                  <option value='journal'>{t('图文', 'Journal')}</option>
-                </select>
-              </label>
-              <button className='primary'>{t('保存', 'Save')}</button>
-            </form>
-            <Account lang={lang} signedOut={() => run(refresh)} />
-            <Tokens lang={lang} />
-            <BackupPanel
-              lang={lang}
-              empty={empty && !locals.length}
-              refresh={refresh}
-            />
+              )}
+            </div>
           </>
         ) : (
           <>
@@ -352,6 +580,7 @@ export function Admin() {
               <input
                 maxLength={220}
                 type='search'
+                aria-label={label('search')}
                 placeholder={label('search')}
                 value={query}
                 onChange={e => {
@@ -400,7 +629,7 @@ export function Admin() {
               </select>
             </div>
             {!!selected.length && (
-              <div className='row wrap'>
+              <div className='row wrap bulkActions'>
                 <button onClick={() => select(visible.map(v => v.id))}>
                   {t('全选本页', 'Select page')} · {selected.length}
                 </button>
@@ -421,28 +650,19 @@ export function Admin() {
                 )}
               </div>
             )}
-            {locals
-              .filter(
-                d =>
-                  !offset &&
-                  d.kind === tab &&
-                  ['all', 'draft', d.locale].includes(filter) &&
-                  d.title.includes(query)
-              )
-              .map(d => (
-                <div className='entry' key={d.id}>
-                  <button
-                    className='entryTitle'
-                    onClick={() => setActive({ initial: d, local: d })}
-                  >
-                    {d.title || t('未命名', 'Untitled')}
-                  </button>
-                  <small>{t('仅本机', 'On device')}</small>
-                </div>
-              ))}
-            {visible.length === 0 && !locals.some(d => d.kind === tab) && (
-              <div className='empty'>
-                {label(query ? 'noResults' : 'empty')}
+            {localItems.map(d => (
+              <div className='entry' key={d.id}>
+                <button className='entryTitle' onClick={() => openDraft(d.id)}>
+                  {d.title || t('未命名', 'Untitled')}
+                </button>
+                <small>{t('仅本机', 'On device')}</small>
+              </div>
+            ))}
+            {visible.length === 0 && !localItems.length && !error && (
+              <div className='empty' role='status'>
+                {loading
+                  ? t('加载中…', 'Loading…')
+                  : label(query || filter !== 'all' ? 'noResults' : 'empty')}
               </div>
             )}
             {visible.map(d => (
@@ -463,18 +683,9 @@ export function Admin() {
                 />
                 <button
                   className='entryTitle'
+                  title={d.title || d.slug}
                   disabled={!!d.trashed_at}
-                  onClick={() =>
-                    run(async () => {
-                      const [initial, local] = await Promise.all([
-                        api<Draft>('posts/' + d.id),
-                        get<Draft>('draft:' + d.id).catch(() => {
-                          throw new Error('localRead')
-                        }),
-                      ])
-                      setActive({ initial, local })
-                    })
-                  }
+                  onClick={() => openDraft(d.id)}
                 >
                   {d.title || d.slug || t('未命名', 'Untitled')}
                 </button>
@@ -495,14 +706,15 @@ export function Admin() {
                   <button
                     className='icon'
                     aria-label={label('translate')}
+                    title={label('translate')}
                     onClick={() =>
-                      setActive({
-                        initial: makeDraft(
+                      openDraft(
+                        makeDraft(
                           d.locale === 'en' ? 'zh-CN' : 'en',
                           d.kind,
                           d.content_id
-                        ),
-                      })
+                        )
+                      )
                     }
                   >
                     <Languages size={15} />
@@ -511,6 +723,7 @@ export function Admin() {
                 <button
                   className='icon'
                   aria-label={label(d.trashed_at ? 'restore' : 'remove')}
+                  title={label(d.trashed_at ? 'restore' : 'remove')}
                   onClick={() =>
                     run(async () => {
                       await api(
@@ -531,7 +744,8 @@ export function Admin() {
               lang={lang}
               offset={offset}
               set={page}
-              more={items.length > 20}
+              size={size}
+              more={items.length > size}
             />
           </>
         )}

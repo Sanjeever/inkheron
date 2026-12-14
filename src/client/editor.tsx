@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { set, del } from 'idb-keyval'
+import { useBlocker } from '@tanstack/react-router'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
@@ -72,6 +73,18 @@ export default function Editor({ initial, local, lang, close }: Props) {
   const [formatting] = useState(() => new Compartment())
   const [panel, showPanel] = useState(false)
   const [media, browse] = useState(false)
+  const closePanel = useRef<HTMLButtonElement>(null)
+  const panelButton = useRef<HTMLButtonElement>(null)
+  const mediaButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (panel || media) closePanel.current?.focus()
+  }, [panel, media])
+  function dismiss() {
+    if (panel) panelButton.current?.focus()
+    if (media) mediaButton.current?.focus()
+    showPanel(false)
+    browse(false)
+  }
   const [error, setError] = useState('')
   const [saving, mark] = useState(false)
   const [busy, lock] = useState(false)
@@ -90,6 +103,20 @@ export default function Editor({ initial, local, lang, close }: Props) {
   const output = useRef<HTMLElement>(null)
   const worker = useRef<Worker | null>(null)
   const [outline, expand] = useState<{ line: number; text: string }[]>([])
+  useBlocker({
+    enableBeforeUnload: false,
+    shouldBlockFn: async () => {
+      if (busy || saving) return true
+      if (!changed || recovery) return false
+      try {
+        await save()
+        return lastStored.current !== current.current
+      } catch (e) {
+        setError(explain(lang, e))
+        return true
+      }
+    },
+  })
   function wrap(view: EditorView, left: string, right: string) {
     const { from, to } = view.state.selection.main
     const text = view.state.sliceDoc(from, to)
@@ -297,13 +324,12 @@ export default function Editor({ initial, local, lang, close }: Props) {
         if (!recovery) act(save)
       }
       if (e.key === 'Escape') {
-        showPanel(false)
-        browse(false)
+        dismiss()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [recovery])
+  }, [recovery, panel, media])
   useEffect(() => {
     if (!changed || recovery) return
     const store = () =>
@@ -392,13 +418,9 @@ export default function Editor({ initial, local, lang, close }: Props) {
           <button
             aria-label={t('返回', 'Back')}
             className='icon'
-            disabled={busy}
-            onClick={() =>
-              act(async () => {
-                if (changed) await save()
-                close()
-              })
-            }
+            title={t('返回', 'Back')}
+            disabled={busy || saving}
+            onClick={close}
           >
             <ArrowLeft size={18} />
           </button>
@@ -446,10 +468,13 @@ export default function Editor({ initial, local, lang, close }: Props) {
           <button
             className='icon'
             aria-label={t('文章设置', 'Post settings')}
+            ref={panelButton}
+            title={t('文章设置', 'Post settings')}
+            aria-expanded={panel}
             onClick={() => {
               showPanel(!panel)
               browse(false)
-              if (data.version)
+              if (!panel && data.version)
                 act(async () =>
                   setHistory(await api<Snapshot[]>(path + '/history'))
                 )
@@ -550,6 +575,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
               <button
                 className='icon'
                 aria-label={t('撤销', 'Undo')}
+                title={t('撤销', 'Undo') + ' · Ctrl/⌘ Z'}
                 onClick={() => undo(cm.current!)}
               >
                 <Undo size={16} />
@@ -557,6 +583,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
               <button
                 className='icon'
                 aria-label={t('重做', 'Redo')}
+                title={t('重做', 'Redo') + ' · Ctrl/⌘ Shift Z'}
                 onClick={() => redo(cm.current!)}
               >
                 <Redo size={16} />
@@ -564,6 +591,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
               <button
                 className='icon'
                 aria-label={t('大纲', 'Outline')}
+                title={t('大纲', 'Outline')}
                 aria-expanded={!!outline.length}
                 onClick={() => {
                   if (outline.length) return expand([])
@@ -595,9 +623,11 @@ export default function Editor({ initial, local, lang, close }: Props) {
             {t('图片', 'Image')}
           </button>
           <button
+            ref={mediaButton}
+            aria-expanded={media}
             onClick={() => {
               showPanel(false)
-              browse(true)
+              browse(!media)
             }}
           >
             {t('媒体库', 'Media')}
@@ -670,7 +700,17 @@ export default function Editor({ initial, local, lang, close }: Props) {
       </div>
       {media && (
         <aside className='panel stack'>
-          <button onClick={() => browse(false)}>{t('关闭', 'Close')}</button>
+          <div className='row between'>
+            <h2>{t('媒体库', 'Media')}</h2>
+            <button
+              className='icon'
+              aria-label={t('关闭', 'Close')}
+              ref={closePanel}
+              onClick={dismiss}
+            >
+              <X size={16} />
+            </button>
+          </div>
           <Library
             lang={lang}
             choose={item => {
@@ -693,7 +733,8 @@ export default function Editor({ initial, local, lang, close }: Props) {
             <button
               className='icon'
               aria-label={t('关闭', 'Close')}
-              onClick={() => showPanel(false)}
+              ref={closePanel}
+              onClick={dismiss}
             >
               <X size={16} />
             </button>
@@ -780,42 +821,48 @@ export default function Editor({ initial, local, lang, close }: Props) {
               onChange={e => setDate(e.target.value)}
             />
           </label>
-          <button
-            className='secondary'
-            disabled={busy || !!recovery}
-            onClick={() => act(save)}
-          >
-            {t('保存草稿', 'Save draft')}
-          </button>
-          {meta.path && (
+          <div className='row'>
             <button
               className='secondary'
-              onClick={() =>
-                act(async () => {
-                  await api(path + '/withdraw', 'POST')
-                  setMeta(await api<Entry>(path))
-                })
-              }
+              disabled={busy || !!recovery}
+              onClick={() => act(save)}
             >
-              {t('撤回发布', 'Withdraw')}
+              {t('保存草稿', 'Save draft')}
             </button>
-          )}
+            {meta.path && (
+              <button
+                className='secondary'
+                onClick={() =>
+                  act(async () => {
+                    await api(path + '/withdraw', 'POST')
+                    setMeta(await api<Entry>(path))
+                  })
+                }
+              >
+                {t('撤回发布', 'Withdraw')}
+              </button>
+            )}
+          </div>
           {history.length > 0 && (
-            <h2>{t('载入历史版本', 'Load a revision')}</h2>
+            <details>
+              <summary>
+                {t('载入历史版本', 'Load a revision')} · {history.length}
+              </summary>
+              {history.map(h => (
+                <button
+                  key={h.id}
+                  onClick={() =>
+                    act(async () => {
+                      change(await api<Partial<Draft>>(path + '/' + h.id))
+                      showPanel(false)
+                    })
+                  }
+                >
+                  v{h.version} · {new Date(h.created_at).toLocaleString(lang)}
+                </button>
+              ))}
+            </details>
           )}
-          {history.map(h => (
-            <button
-              key={h.id}
-              onClick={() =>
-                act(async () => {
-                  change(await api<Partial<Draft>>(path + '/' + h.id))
-                  showPanel(false)
-                })
-              }
-            >
-              v{h.version} · {new Date(h.created_at).toLocaleString(lang)}
-            </button>
-          ))}
         </aside>
       )}
     </main>

@@ -25,6 +25,10 @@ export async function api<T = void>(
 export function explain(lang: Locale, error: unknown) {
   const t = words(lang)
   const messages: Record<string, string> = {
+    missing: t(
+      '找不到内容，可能已移到回收站。',
+      'Content not found. Check the trash.'
+    ),
     capacity: t(
       '令牌已达 50 个，请先撤销旧令牌。',
       'Revoke an old token before creating more than 50.'

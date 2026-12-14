@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import type { Locale } from '../shared/content'
 import { words } from '../shared/ui'
 import { api, explain } from './api'
+import { PageList } from './pager'
 
 type Row = { label: string; total: number }
 type Report = { enabled: boolean; days: Row[]; pages: Row[]; sources: Row[] }
@@ -10,6 +11,7 @@ export function Traffic({ lang }: { lang: Locale }) {
   const [report, show] = useState<Report>()
   const [error, fail] = useState('')
   const [busy, set] = useState(false)
+  const [view, choose] = useState<'days' | 'pages' | 'sources'>('days')
   async function load(enabled?: boolean) {
     set(true)
     fail('')
@@ -31,20 +33,32 @@ export function Traffic({ lang }: { lang: Locale }) {
     external: t('外部链接', 'External'),
     search: t('搜索引擎', 'Search'),
   }
-  function list(title: string, rows: Row[], source = false) {
+  function list(rows: Row[]) {
     const max = Math.max(1, ...rows.map(row => row.total))
     return (
-      <section className='stack'>
-        <h2>{title}</h2>
-        {rows.map((row, i) => (
-          <div key={i} className='row between'>
-            <span className='entryTitle'>
-              {source ? sources[row.label] : row.label}
-            </span>
-            <meter max={max} value={row.total} />
-            {row.total}
-          </div>
-        ))}
+      <section className='stack report' key={view}>
+        <PageList
+          lang={lang}
+          rows={rows}
+          rowHeight={36}
+          reserved={332}
+          render={(row, i) => (
+            <div key={i} className='row between'>
+              <span
+                className='entryTitle'
+                title={view === 'sources' ? sources[row.label] : row.label}
+              >
+                {view === 'sources' ? sources[row.label] : row.label}
+              </span>
+              <meter
+                max={max}
+                value={row.total}
+                aria-label={view === 'sources' ? sources[row.label] : row.label}
+              />
+              {row.total}
+            </div>
+          )}
+        />
       </section>
     )
   }
@@ -72,9 +86,25 @@ export function Traffic({ lang }: { lang: Locale }) {
             <p className='empty'>{t('暂无样本', 'No samples yet')}</p>
           ) : (
             <>
-              {list(t('每日访问', 'Daily views'), report.days)}
-              {list(t('热门内容', 'Top pages'), report.pages)}
-              {list(t('来源', 'Sources'), report.sources, true)}
+              <div className='row wrap'>
+                {(
+                  [
+                    ['days', t('每日访问', 'Daily views')],
+                    ['pages', t('热门内容', 'Top pages')],
+                    ['sources', t('来源', 'Sources')],
+                  ] as const
+                ).map(([key, title]) => (
+                  <button
+                    key={key}
+                    aria-pressed={key === view}
+                    className={key === view ? 'primary' : 'secondary'}
+                    onClick={() => choose(key)}
+                  >
+                    {title}
+                  </button>
+                ))}
+              </div>
+              {list(report[view])}
             </>
           )}
         </>
