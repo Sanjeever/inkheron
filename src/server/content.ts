@@ -35,7 +35,10 @@ const joins = `from content_translations t join contents c on t.content_id=c.id
   join content_drafts d on d.id=t.id left join content_revisions r on t.current_revision=r.id`
 async function readDraft(id: string) {
   const item = await env.DB.prepare(
-    metadata + ',d.markdown ' + joins + ' where t.id=?'
+    metadata +
+      ',d.markdown,s.name as series_name,s.position ' +
+      joins +
+      ' left join series s on s.translation_id=t.id where t.id=?'
   )
     .bind(id)
     .first<Entry>()

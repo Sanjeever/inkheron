@@ -63,6 +63,8 @@ export const draft = z.object({
 })
 export type Draft = z.infer<typeof draft>
 export type Entry = Draft & {
+  series_name: string | null
+  position: number | null
   comments_open: number
   suggested_at: number | null
   updated_at: number
@@ -72,7 +74,12 @@ export type Entry = Draft & {
   trashed_at: number | null
   published_version: number | null
 }
-export type EntrySummary = Omit<Entry, 'markdown'> & { translated: number }
+export type EntrySummary = Omit<
+  Entry,
+  'markdown' | 'series_name' | 'position'
+> & {
+  translated: number
+}
 export function makeDraft(
   lang: Locale,
   kind: Draft['kind'] = 'post',

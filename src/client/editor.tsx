@@ -43,6 +43,7 @@ import { api, explain } from './api'
 import { downloadDraft, fromMarkdown } from './files'
 import { liveMarkdown } from './live-markdown'
 import { RevisionPreview, type Revision } from './revision'
+import { SeriesPicker, updateSeries } from './series'
 import { deriveReaderKey } from '../shared/reader-key'
 import 'katex/dist/katex.min.css'
 
@@ -77,6 +78,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
   )
   const [formatting] = useState(() => new Compartment())
   const [panel, showPanel] = useState(false)
+  const [seriesOpen, showSeries] = useState(false)
   const [media, browse] = useState(false)
   const closePanel = useRef<HTMLButtonElement>(null)
   const panelButton = useRef<HTMLButtonElement>(null)
@@ -767,6 +769,20 @@ export default function Editor({ initial, local, lang, close }: Props) {
               onChange={e => change({ tags: e.target.value })}
             />
           </label>
+          {data.kind === 'post' && (
+            <div className='row between'>
+              <span>{t('合集', 'Series')}</span>
+              <button
+                className='seriesAction'
+                disabled={busy || !!recovery || conflict}
+                onClick={() => showSeries(true)}
+              >
+                {meta.series_name
+                  ? meta.series_name + ' · #' + meta.position
+                  : t('加入合集', 'Add to series')}
+              </button>
+            </div>
+          )}
           <label>
             {t('访问权限', 'Visibility')}
             <select
@@ -872,6 +888,26 @@ export default function Editor({ initial, local, lang, close }: Props) {
             </details>
           )}
         </aside>
+      )}
+      {seriesOpen && panel && (
+        <SeriesPicker
+          lang={lang}
+          locale={data.locale}
+          name={meta.series_name ?? ''}
+          position={meta.position ?? null}
+          close={() => showSeries(false)}
+          save={async (name, position) => {
+            await save()
+            const membership = await updateSeries(
+              data.id,
+              current.current.version,
+              meta.series_name ?? '',
+              name,
+              position
+            )
+            setMeta(previous => ({ ...previous, ...membership }))
+          }}
+        />
       )}
       {selected && !recovery && !conflict && (
         <RevisionPreview

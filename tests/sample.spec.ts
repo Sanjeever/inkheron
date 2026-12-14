@@ -54,6 +54,33 @@ test('install a bilingual journal and clean up without losing edits or reused im
   await page.getByLabel('Filter', { exact: true }).selectOption('en')
   await page.getByText('What an Egret Wrote in Water', { exact: true }).click()
   await page.getByLabel('Post settings').click()
+  await test.step('edit series without republishing or changing the draft', async () => {
+    const [post] = await get('posts?q=egret&filter=en&kind=post')
+    const picker = page.getByRole('dialog')
+    await page.getByText('River Notes · #4').click()
+    await expect(picker.getByText('河流手记')).toHaveCount(0)
+    await picker.getByText('Remove from series').click()
+    await page.locator('.panel').getByText('Add to series').click()
+    await picker.getByText('New series').click()
+    await picker.getByLabel('Series name').fill('Field notes')
+    await picker.getByRole('button', { name: 'Add to series' }).click()
+    await page.getByText('Field notes · #1').click()
+    await picker.getByText('River Notes', { exact: true }).click()
+    await picker.getByRole('button', { name: 'Add to series' }).click()
+    await page.getByText('River Notes · #4').click()
+    await picker.getByRole('spinbutton').fill('7')
+    await picker.getByText('Save order').click()
+    await expect(page.getByText('River Notes · #7')).toBeVisible()
+    expect(await get('posts/' + post.id)).toMatchObject({
+      tags: post.tags,
+      version: post.version,
+      series_name: 'River Notes',
+      position: 7,
+    })
+    expect(await (await request.get('/posts/egret')).text()).toContain(
+      'River Notes'
+    )
+  })
   await page.getByText(/Revision history/).click()
   const first = page.locator('.panel details button').last()
   await first.click()

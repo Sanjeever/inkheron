@@ -19,6 +19,7 @@ export async function manageGroups(request: Request, url: URL) {
       .string()
       .max(220)
       .parse(url.searchParams.get('q') ?? '')
+    const lang = locale.nullable().parse(url.searchParams.get('locale'))
     if (url.searchParams.has('directory')) {
       const kind = z
         .enum(['tags', 'series'])
@@ -32,8 +33,8 @@ export async function manageGroups(request: Request, url: URL) {
         (
           await db
             .prepare(`select t.locale,${fields} as name,count(distinct t.id) as total from content_translations t ${join}
-      where t.trashed_at is null and ${fields}<>'' and instr(lower(${fields}),lower(?)) group by t.locale,${fields} order by name,t.locale limit 21 offset ?`)
-            .bind(q, offset)
+      where t.trashed_at is null and (? is null or t.locale=?) and ${fields}<>'' and instr(lower(${fields}),lower(?)) group by t.locale,${fields} order by name,t.locale limit 21 offset ?`)
+            .bind(lang, lang, q, offset)
             .all()
         ).results
       )
@@ -96,30 +97,52 @@ export async function manageGroups(request: Request, url: URL) {
     .object({
       id: z.uuid(),
       version: z.number().int().positive(),
-      tags: draft.shape.tags,
       name: z.string().trim().max(100),
-      position: z.number().int().min(0).max(999999),
+      position: z.number().int().min(0).max(999999).optional(),
     })
+    .and(
+      z.union([
+        z.object({ tags: draft.shape.tags }),
+        z.object({ expected_name: z.string().max(100) }),
+      ])
+    )
     .parse(await request.json())
   // 版本匹配后再改合集和草稿，排序不会触发重新发布。
   const allowed = `select d.id from content_drafts d join content_translations t on d.id=t.id join contents c on c.id=t.content_id where d.id=? and d.version=? and t.trashed_at is null and (?='' or c.kind='post')`
   const args = [data.id, data.version, data.name]
-  const [found] = await db.batch([
-    db.prepare(allowed).bind(...args),
-    db
-      .prepare('delete from series where translation_id in (' + allowed + ')')
-      .bind(...args),
-    db
-      .prepare(`insert into series select id,?,? from (${allowed}) where ?<>''`)
-      .bind(data.name, data.position, ...args, data.name),
-    db
-      .prepare(
-        `update content_drafts set tags=?,version=version+1,updated_at=? where id in (${allowed}) and tags<>?`
-      )
-      .bind(data.tags, Date.now(), ...args, data.tags),
-  ])
+  const guard =
+    'tags' in data
+      ? allowed
+      : allowed +
+        " and coalesce((select name from series where translation_id=t.id),'')=?"
+  const guarded = 'tags' in data ? args : [...args, data.expected_name]
+  // 未指定顺序时，在同语言的合集末尾追加。查询与写入在同一事务内完成。
+  const change = data.name
+    ? db
+        .prepare(`insert or replace into series(translation_id,name,position)
+        select id,?,coalesce(?,(select min(coalesce(max(s.position),0)+1,999999)
+          from series s join content_translations p on p.id=s.translation_id
+          where s.name=? and p.locale=(select locale from content_translations where id=?) and p.trashed_at is null))
+        from (${guard}) returning position`)
+        .bind(data.name, data.position ?? null, data.name, data.id, ...guarded)
+    : db
+        .prepare('delete from series where translation_id in (' + guard + ')')
+        .bind(...guarded)
+  const statements = [db.prepare(guard).bind(...guarded), change]
+  if ('tags' in data)
+    statements.push(
+      db
+        .prepare(
+          `update content_drafts set tags=?,version=version+1,updated_at=? where id in (${guard}) and tags<>?`
+        )
+        .bind(data.tags, Date.now(), ...guarded, data.tags)
+    )
+  const [found, changed] = await db.batch<{ position?: number }>(statements)
   if (!found.results.length) throw new HttpError(409, 'conflict')
-  return json({})
+  return json({
+    series_name: data.name || null,
+    position: changed.results[0]?.position ?? null,
+  })
 }
 export async function groups(
   lang: Locale,
