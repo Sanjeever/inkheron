@@ -17,7 +17,8 @@ There is no separate service or content management CLI.
   `pnpm db:generate --name <name>`. Apply local changes with `pnpm db:migrate`.
 - `src/routes/$.tsx` loads public data with a server function. The admin
   application uses session-authenticated endpoints under `/api/v1`.
-  These endpoints are under development. No stable token API is available yet.
+  [Token API v1](api.md) lists bearer endpoints. Configure API_LIMIT for
+  per-client and per-token throttling. Dashboard operations require a session.
 
 ## Publication
 

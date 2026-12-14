@@ -25,6 +25,10 @@ export async function api<T = void>(
 export function explain(lang: Locale, error: unknown) {
   const t = words(lang)
   const messages: Record<string, string> = {
+    capacity: t(
+      '令牌已达 50 个，请先撤销旧令牌。',
+      'Revoke an old token before creating more than 50.'
+    ),
     duplicate: t(
       '内容重复或评论已关闭。',
       'Duplicate comment or discussion closed.'

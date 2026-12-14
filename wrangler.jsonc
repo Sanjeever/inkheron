@@ -14,6 +14,11 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "inkheron-media" }],
   "ratelimits": [
     {
+      "name": "API_LIMIT",
+      "namespace_id": "1003",
+      "simple": { "limit": 60, "period": 60 },
+    },
+    {
       "name": "COMMENT_LIMIT",
       "namespace_id": "1002",
       "simple": { "limit": 6, "period": 60 },

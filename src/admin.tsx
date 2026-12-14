@@ -4,6 +4,7 @@ import { Account } from './client/account'
 import { Groups } from './client/groups'
 import { Moderation } from './client/moderation'
 import { Traffic } from './client/traffic'
+import { Tokens } from './client/tokens'
 import Library, { Pager } from './client/library'
 import { BackupPanel } from './client/backup-panel'
 import { useTranslation } from 'react-i18next'
@@ -322,6 +323,7 @@ export function Admin() {
               <button className='primary'>{t('保存', 'Save')}</button>
             </form>
             <Account lang={lang} signedOut={() => run(refresh)} />
+            <Tokens lang={lang} />
             <BackupPanel
               lang={lang}
               empty={empty && !locals.length}

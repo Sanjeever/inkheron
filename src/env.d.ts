@@ -7,6 +7,7 @@ declare namespace Cloudflare {
     MEDIA: R2Bucket
     AUTH_LIMIT: RateLimit
     COMMENT_LIMIT: RateLimit
+    API_LIMIT: RateLimit
     TURNSTILE_SITE_KEY?: string
     TURNSTILE_SECRET?: string
     INKHERON_SETUP_KEY: string

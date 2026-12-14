@@ -3,6 +3,27 @@ import { makeDraft, pathFor, slugify, pattern } from '../src/shared/content'
 import { render, excerptText } from '../src/shared/markdown'
 import { fromMarkdown } from '../src/client/files'
 import { guest } from '../src/shared/comments'
+import { issue, permission } from '../src/shared/tokens'
+it('denies management endpoints and ambiguous paths to bearer tokens', () => {
+  const id = crypto.randomUUID()
+  expect(permission('POST', ['posts', id, 'publish'])).toBe('publish')
+  expect(permission('POST', ['media'])).toBe('media:upload')
+  for (const path of [
+    'backup',
+    'tokens',
+    'settings',
+    'posts/batch',
+    'posts/' + id + '/trash',
+    'posts/' + id + '/publish/extra',
+  ])
+    expect(permission('POST', path.split('/'))).toBeNull()
+  expect(issue.safeParse({ name: 'a', scopes: [], days: 1 }).success).toBe(
+    false
+  )
+  expect(
+    issue.safeParse({ name: 'a', scopes: ['publish'], days: 366 }).success
+  ).toBe(false)
+})
 import { sourceFor } from '../src/shared/traffic'
 it('honors privacy signals and never stores referrer URLs', () => {
   const ref = (headers: Record<string, string>) =>

@@ -14,6 +14,7 @@ import { prefix } from './shared/paths'
 import { unlock } from './server/reader'
 import { backup } from './server/backup'
 import { traffic } from './server/traffic'
+import { authorize, tokens } from './server/tokens'
 import { discussion, moderate } from './server/comments'
 import { manageGroups } from './server/groups'
 
@@ -89,8 +90,13 @@ export default {
     const path = url.pathname
     try {
       if (path.startsWith('/api/v1/')) {
-        checkOrigin(request)
         const parts = path.slice(8).split('/')
+        if (request.headers.has('Authorization')) {
+          await authorize(request, parts)
+          if (parts[0] === 'media') return await manageMedia(request, url)
+          return await manage(request, parts)
+        }
+        checkOrigin(request)
         if (parts[0] === 'comments')
           return await discussion(request, url, parts[1])
         if (parts[0] === 'unlock' && request.method === 'POST')
@@ -104,6 +110,7 @@ export default {
           )
         if (parts[0] === 'auth') return await auth(request, parts[1])
         if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
+        if (parts[0] === 'tokens') return await tokens(request, parts[1])
         if (parts[0] === 'traffic') return await traffic(request)
         if (parts[0] === 'moderation') return await moderate(request, url)
         if (parts[0] === 'backup') return await backup(request, url, parts)

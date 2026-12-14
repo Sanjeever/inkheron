@@ -724,8 +724,37 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.getByRole('button', { name: '设置', exact: true }).click()
   })
   await test.step('export an encrypted ZIP and restore to an independent empty Worker', async () => {
+    await page.getByText('新建令牌').click()
+    await page.getByLabel('令牌名称').fill('Reader test')
+    await page.getByLabel('读取草稿').check()
+    await page.getByText('生成令牌').click()
+    const secret = await page.getByLabel('令牌（仅显示一次）').inputValue()
+    const bearer = { Authorization: 'Bearer ' + secret }
+    expect(
+      (await request.get('/api/v1/posts', { headers: bearer })).ok()
+    ).toBeTruthy()
+    expect(
+      (
+        await request.put('/api/v1/posts', { headers: bearer, data: draft })
+      ).status()
+    ).toBe(403)
+    expect(
+      (await page.request.get('/api/v1/backup', { headers: bearer })).status()
+    ).toBe(403)
+    const tokenList = await (await page.request.get('/api/v1/tokens')).json()
+    expect(tokenList[0].last_used_at).toBeGreaterThan(0)
+    expect(tokenList[0]).not.toHaveProperty('digest')
+    expect(JSON.stringify(tokenList)).not.toContain(secret)
+    await page.getByText('关闭', { exact: true }).click()
     const archivePassword = randomUUID()
     const before = await (await page.request.get('/api/v1/backup')).json()
+    expect(JSON.stringify(before)).not.toContain('Reader test')
+    page.once('dialog', d => d.accept())
+    await page.getByText('撤销令牌', { exact: true }).click()
+    await expect(page.getByText('Reader test')).toHaveCount(0)
+    expect(
+      (await request.get('/api/v1/posts', { headers: bearer })).status()
+    ).toBe(401)
     expect((await request.get('/api/v1/backup')).status()).toBe(401)
     expect(
       (

@@ -14,7 +14,8 @@ Cloudflare Vite 插件使用 1.x。Static Assets 分发客户端资源，Worker 
 - `src/server/schema.ts` 定义 Drizzle 数据表。通过 `pnpm db:generate --name <name>`
   生成迁移，执行 `pnpm db:migrate` 应用到本地。
 - `src/routes/$.tsx` 通过 Server Function 读取公开内容。后台使用
-  `/api/v1` 下的会话认证接口。接口仍在开发，尚未提供稳定的 Token API。
+  `/api/v1` 下的会话认证接口。[令牌接口 v1](api.zh-CN.md) 列出开放接口。
+  配置 API_LIMIT 按客户端和令牌限流。后台管理操作需要登录会话。
 
 ## 发布流程
 

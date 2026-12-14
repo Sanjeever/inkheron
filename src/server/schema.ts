@@ -43,6 +43,15 @@ export const sessions = sqliteTable('sessions', {
 export const pendingDeletes = sqliteTable('pending_media_deletes', {
   id: text().primaryKey(),
 })
+export const tokens = sqliteTable('api_tokens', {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  digest: text().notNull().unique(),
+  scopes: text().notNull(),
+  expires_at: integer().notNull(),
+  last_used_at: integer(),
+  created_at: integer().notNull(),
+})
 export const restoreStage = sqliteTable(
   'restore_stage',
   {
