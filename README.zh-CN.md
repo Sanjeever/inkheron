@@ -21,6 +21,14 @@ pnpm dev
 请妥善保管该文件，重复运行 `init:local` 会拒绝覆盖它。
 丢失 `OPAQUE_SERVER_SETUP` 将导致现有密码凭据失效。
 
+初始化默认创建空白站点。选择「候鸟来信」会公开发布双语示例，启用项目、唱片墙和个人简介。
+在 `/posts/rain` 查看 Markdown 排版。示例 `/posts/2036` 的公开演示密码为
+`river-2036`，改作私人文章前请更换密码。先同步各设备上的草稿，再到「设置 → 站点」
+清理示例。已编辑的内容、有新评论的文章和仍在使用的图片会保留。备份恢复后，示例按普通内容管理。
+
+若已有本地数据，可用 `pnpm db:migrate --persist-to .wrangler/letters` 和
+`INKHERON_STATE_DIR=.wrangler/letters pnpm dev` 启动独立站点。
+
 在「设置 → 账户」生成一次性恢复码，离线保存。忘记密码时，在登录页选择
 「使用恢复码」，输入用户名和恢复码。修改或重设密码后，所有旧会话失效，
 请重新生成恢复码。「设置 → 图片清理」会检查已保存的草稿与历史版本。
@@ -58,7 +66,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-浏览器测试启动两个本地 Worker，使用各自独立的 D1 和 R2 演练备份恢复。设置
+浏览器测试启动三个本地 Worker，使用各自独立的 D1 和 R2 演练备份恢复与示例初始化。设置
 `PLAYWRIGHT_CHANNEL=chrome` 可使用本机 Chrome。设置 `INKHERON_SAMPLE`
 为长篇 Markdown 文章路径可替换测试生成的长文本。请使用不含敏感信息的本地样本。
 

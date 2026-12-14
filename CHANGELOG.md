@@ -6,6 +6,8 @@
 
 ### Added
 
+- Start with an optional bilingual literary journal and remove unchanged samples from site settings.
+
 - Manage expiring tokens for the [v1 API](docs/api.md).
 - Preview and import Markdown and ZIP batches with translations and local images.
 - Publish optional projects, album covers, profiles and social links.

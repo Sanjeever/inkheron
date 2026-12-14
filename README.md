@@ -22,6 +22,16 @@ Open `/admin` at the local URL. Enter `INKHERON_SETUP_KEY` from the generated
 exists. Keep this file private. Running `init:local` again refuses to overwrite
 it. Losing `OPAQUE_SERVER_SETUP` invalidates the password record.
 
+Setup defaults to an empty site. Choose **Letters from Migratory Birds** to publish
+a bilingual sample journal with projects, albums and a profile. Visit `/posts/rain`
+for Markdown examples. The public demo password for `/posts/2036` is `river-2036`.
+Change it before using the post for private writing. Sync drafts on all devices
+before removing samples in **Settings → Site**. Edited content, posts with new
+comments and images still in use are kept. Restored samples become ordinary content.
+
+To keep existing local data separate, run `pnpm db:migrate --persist-to .wrangler/letters`
+and `INKHERON_STATE_DIR=.wrangler/letters pnpm dev`.
+
 In **Settings → Account**, generate a one-time recovery code and
 store it offline. To reset a forgotten password, choose **Use recovery code**
 at sign-in and enter your username and code. Changing or resetting the
@@ -69,7 +79,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Browser tests start two local Workers with separate D1 and R2 storage for
+Browser tests start three local Workers with separate D1 and R2 storage for sample setup and
 the backup and restore drill. Set
 `PLAYWRIGHT_CHANNEL=chrome` to use an installed Chrome instead. Set
 `INKHERON_SAMPLE` to the path of a long Markdown article to replace the
