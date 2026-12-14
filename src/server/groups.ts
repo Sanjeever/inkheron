@@ -2,7 +2,9 @@ import { env } from 'cloudflare:workers'
 import { z } from 'zod'
 import { HttpError, json } from './auth'
 import { discoverable, listing, published } from './content'
-import { type Locale, type PublicItem, draft } from '../shared/content'
+import { type Locale, type PublicItem, draft, locale } from '../shared/content'
+
+const tags = `json_each(replace(replace(json_array(d.tags),'，',','),',','","'))`
 
 export async function manageGroups(request: Request, url: URL) {
   const db = env.DB
@@ -17,6 +19,25 @@ export async function manageGroups(request: Request, url: URL) {
       .string()
       .max(220)
       .parse(url.searchParams.get('q') ?? '')
+    if (url.searchParams.has('directory')) {
+      const kind = z
+        .enum(['tags', 'series'])
+        .parse(url.searchParams.get('directory'))
+      const fields = kind === 'tags' ? 'trim(j.value)' : 'j.name'
+      const join =
+        kind === 'tags'
+          ? `join content_drafts d on d.id=t.id, ${tags} j`
+          : 'join series j on j.translation_id=t.id'
+      return json(
+        (
+          await db
+            .prepare(`select t.locale,${fields} as name,count(distinct t.id) as total from content_translations t ${join}
+      where t.trashed_at is null and ${fields}<>'' and instr(lower(${fields}),lower(?)) group by t.locale,${fields} order by name,t.locale limit 21 offset ?`)
+            .bind(q, offset)
+            .all()
+        ).results
+      )
+    }
     return json(
       (
         await db
@@ -28,6 +49,47 @@ export async function manageGroups(request: Request, url: URL) {
           .all()
       ).results
     )
+  }
+  if (request.method === 'PATCH') {
+    const input = z
+      .object({
+        kind: z.enum(['tags', 'series']),
+        locale,
+        name: z.string().trim().min(1).max(400),
+        replacement: z.string().trim().max(400),
+      })
+      .parse(await request.json())
+    const { name, replacement } = input
+    const active =
+      'select id from content_translations where locale=? and trashed_at is null'
+    if (input.kind === 'series') {
+      if (replacement.length > 100) throw new HttpError(400, 'invalid')
+      const update = replacement
+        ? 'update series set name=?'
+        : 'delete from series'
+      await db
+        .prepare(`${update} where name=? and translation_id in (${active})`)
+        .bind(...(replacement ? [replacement] : []), name, input.locale)
+        .run()
+    } else {
+      if (/[,，]/.test(replacement)) throw new HttpError(400, 'invalid')
+      // 同一批次按当前草稿重算，保留并发正文编辑。长度超限时整批回滚。
+      try {
+        await db
+          .prepare(`with changes as materialized (
+        select d.id,coalesce((select group_concat(label,',') from
+        (select distinct case when trim(value)=?1 then ?2 else trim(value) end as label from ${tags}) where label<>''),'') as result
+        from content_drafts d where d.id in (${active}) and exists(select 1 from ${tags} where trim(value)=?1)
+      ) update content_drafts set tags=case when length(result)<=400 then result end,version=version+1,updated_at=? from changes where content_drafts.id=changes.id`)
+          .bind(name, replacement, input.locale, Date.now())
+          .run()
+      } catch (e) {
+        if (String(e).includes('NOT NULL constraint'))
+          throw new HttpError(400, 'invalid')
+        throw e
+      }
+    }
+    return json({})
   }
   if (request.method !== 'PUT') throw new HttpError(405, 'method')
   const data = z

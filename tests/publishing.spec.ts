@@ -874,6 +874,24 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await reader.close()
     await page.getByRole('button', { name: '设置', exact: true }).click()
   })
+  await test.step('rename draft tags without mutating published revisions', async () => {
+    await page.getByRole('button', { name: '标签与合集' }).click()
+    await page.getByRole('button', { name: '草稿标签' }).click()
+    await page.locator('summary').filter({ hasText: 'Travel' }).click()
+    await page
+      .getByLabel('新名称（留空移除）')
+      .filter({ visible: true })
+      .fill('Journal')
+    page.once('dialog', d => d.accept())
+    await page.getByRole('button', { name: '批量应用' }).click()
+    await expect(
+      page.locator('summary').filter({ hasText: 'Journal' })
+    ).toContainText('(16)')
+    expect(await (await request.get('/posts/page-1')).text()).toContain(
+      'Travel'
+    )
+    await page.getByRole('button', { name: '设置', exact: true }).click()
+  })
   await test.step('export an encrypted ZIP and restore to an independent empty Worker', async () => {
     await page.getByText('新建令牌').click()
     await page.getByLabel('令牌名称').fill('Reader test')
