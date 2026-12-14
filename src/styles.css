@@ -1206,6 +1206,9 @@ label.row:has(> input:disabled) {
 .editModes {
   display: flex;
 }
+.editModes button[hidden] {
+  display: none;
+}
 .editModes .icon[aria-pressed='true'],
 .readingChoice button[aria-pressed='true'] {
   background: var(--raised);
@@ -1278,6 +1281,7 @@ label.row:has(> input:disabled) {
 .title:focus {
   outline: 2px solid transparent;
   caret-color: var(--accent);
+  box-shadow: 0 2px var(--focus);
 }
 .editActions {
   margin: 16px 0 24px;
@@ -1343,13 +1347,16 @@ label.row:has(> input:disabled) {
 .split .panes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 50px;
+  gap: 24px;
+}
+.split .panes article {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
 }
 .cm-editor {
   min-height: 28dvh;
   flex: 1;
-  line-height: 1.85;
-  font-size: 16px;
+  font-size: 15px;
 }
 .cm-editor .cm-content {
   padding: 0;
@@ -1360,6 +1367,7 @@ label.row:has(> input:disabled) {
 }
 .cm-editor .cm-scroller {
   font-family: var(--mono);
+  line-height: 1.65;
 }
 .cm-editor.cm-focused {
   outline: none;
@@ -2025,7 +2033,7 @@ time {
   font: 18px/1.8 var(--serif);
   overflow-wrap: anywhere;
 }
-.reader:lang(zh-CN) .prose {
+.prose:lang(zh-CN) {
   font-family: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   line-height: 1.92;
 }
@@ -2525,9 +2533,6 @@ html:has(dialog:modal) {
   .editor > header {
     gap: 3px;
   }
-  .editor .icon.split {
-    display: none;
-  }
   .editor .primary {
     padding-inline: 9px;
   }
@@ -2557,11 +2562,8 @@ html:has(dialog:modal) {
   .editor:has(> .panel) .sheet {
     visibility: hidden;
   }
-  .split .panes {
-    display: block;
-  }
-  .split article {
-    display: none;
+  html:has(.editor > .panel) {
+    overflow: hidden;
   }
 }
 @media (max-width: 480px) {

@@ -58,6 +58,8 @@
 
 ### Fixed
 
+- Split view switches to source when the writing area is too narrow and returns when there is room. Album covers keep their square format on phones.
+
 - Markdown links, text selections and highlighted code stay legible in dark mode.
 
 - Display equations no longer show a vertical scrollbar around fractions. Wide equations can still scroll horizontally.

@@ -82,9 +82,19 @@ export default function Editor({ initial, local, lang, close }: Props) {
     version: number
     revision: Revision
   }>()
-  const [mode, setMode] = useState<Mode>(() =>
+  const [preferredMode, setMode] = useState<Mode>(() =>
     localStorage.getItem('inkheron.editor') === 'live' ? 'live' : 'write'
   )
+  const sheet = useRef<HTMLDivElement>(null)
+  const [canSplit, allowSplit] = useState(false)
+  const mode = preferredMode === 'split' && !canSplit ? 'write' : preferredMode
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      allowSplit(entry.borderBoxSize[0].inlineSize > 760)
+    })
+    observer.observe(sheet.current!, { box: 'border-box' })
+    return () => observer.disconnect()
+  }, [])
   const [formatting] = useState(() => new Compartment())
   const [panel, showPanel] = useState(false)
   const [seriesOpen, showSeries] = useState(false)
@@ -481,6 +491,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
             ).map(([id, Icon, label]) => (
               <button
                 key={id}
+                hidden={id === 'split' && !canSplit}
                 title={label}
                 aria-label={label}
                 aria-pressed={mode === id}
@@ -581,7 +592,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
           </button>
         </div>
       )}
-      <div className={'sheet ' + mode} inert={!!recovery}>
+      <div className={'sheet ' + mode} ref={sheet} inert={!!recovery}>
         <textarea
           rows={1}
           className='title'
@@ -753,6 +764,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
           {(mode === 'split' || mode === 'preview') && (
             <article
               ref={output}
+              lang={data.locale}
               className='prose'
               dangerouslySetInnerHTML={{ __html: html }}
             />
