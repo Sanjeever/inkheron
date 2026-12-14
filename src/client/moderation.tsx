@@ -2,19 +2,19 @@ import { useEffect, useState } from 'react'
 import type { Locale } from '../shared/content'
 import type { ModerationRow } from '../shared/comments'
 import { words } from '../shared/ui'
-import { Pager } from './library'
+import { Pager, usePager } from './pager'
 import { api, explain } from './api'
 
 export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
   const t = words(lang)
   const [filter, choose] = useState(inbox ? 'inbox' : 'pending')
-  const [offset, page] = useState(0)
+  const { offset, page, size } = usePager(148, 310, 414)
   const [error, fail] = useState('')
   const [version, refresh] = useState(0)
   const [reply, respond] = useState('')
   const [busy, set] = useState(false)
   const [data, load] = useState<{ enabled: boolean; rows: ModerationRow[] }>()
-  const rows = data?.rows.slice(0, 20) ?? []
+  const rows = data?.rows.slice(0, size) ?? []
   const labels = {
     pending: t('待审核', 'Pending'),
     approved: t('已批准', 'Approved'),
@@ -30,7 +30,9 @@ export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
       .then(d => {
         if (active) load(d)
       })
-      .catch(e => fail(explain(lang, e)))
+      .catch(e => {
+        if (active) fail(explain(lang, e))
+      })
     return () => {
       active = false
     }
@@ -67,6 +69,7 @@ export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
         ).map(key => (
           <button
             className={filter === key ? 'primary' : 'secondary'}
+            aria-pressed={filter === key}
             key={key}
             onClick={() => {
               choose(key)
@@ -173,7 +176,8 @@ export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
         lang={lang}
         offset={offset}
         set={page}
-        more={(data?.rows.length ?? 0) > 20}
+        size={size}
+        more={(data?.rows.length ?? 0) > size}
       />
     </fieldset>
   )

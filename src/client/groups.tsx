@@ -2,51 +2,44 @@ import { useEffect, useState } from 'react'
 import { api, explain } from './api'
 import type { EntrySummary, Locale } from '../shared/content'
 import { words } from '../shared/ui'
-import { Pager } from './library'
+import { Pager, usePager } from './pager'
 type Row = EntrySummary & { name: string | null; position: number | null }
 export function Groups({ lang }: { lang: Locale }) {
   const t = words(lang)
   const [q, search] = useState('')
-  const [offset, page] = useState(0)
+  const { offset, page, size } = usePager(55, 290, 356)
   const [version, load] = useState(0)
   const [rows, list] = useState<Row[]>([])
   const [error, fail] = useState('')
+  const [loading, pending] = useState(true)
   const [directory, choose] = useState('')
   const [names, show] = useState<
     { locale: Locale; name: string; total: number }[]
   >([])
   useEffect(() => {
     let current = true
-    if (directory) {
-      const timer = setTimeout(
-        () =>
-          api<typeof names>(
-            'groups?directory=' +
-              directory +
-              '&offset=' +
-              offset +
-              '&q=' +
-              encodeURIComponent(q)
-          )
-            .then(r => {
-              if (current) show(r)
-            })
-            .catch(e => fail(explain(lang, e))),
-        160
-      )
-      return () => {
-        current = false
-        clearTimeout(timer)
-      }
-    }
+    pending(true)
+    fail('')
+    const params = new URLSearchParams({ offset: String(offset), q })
+    if (directory) params.set('directory', directory)
     const timer = setTimeout(
-      () =>
-        api<Row[]>('groups?offset=' + offset + '&q=' + encodeURIComponent(q))
-          .then(r => {
-            if (current) list(r)
-          })
-          .catch(e => fail(explain(lang, e))),
-      160
+      async () => {
+        try {
+          const path = 'groups?' + params
+          if (directory) {
+            const result = await api<typeof names>(path)
+            if (current) show(result)
+          } else {
+            const result = await api<Row[]>(path)
+            if (current) list(result)
+          }
+        } catch (e) {
+          if (current) fail(explain(lang, e))
+        } finally {
+          if (current) pending(false)
+        }
+      },
+      q ? 160 : 0
     )
     return () => {
       current = false
@@ -63,8 +56,10 @@ export function Groups({ lang }: { lang: Locale }) {
         ].map(([key, name]) => (
           <button
             className={key === directory ? 'primary' : 'secondary'}
+            aria-pressed={key === directory}
             key={key}
             onClick={() => {
+              if (key === directory) return
               choose(key)
               page(0)
               show([])
@@ -80,6 +75,7 @@ export function Groups({ lang }: { lang: Locale }) {
         className='filter'
         value={q}
         type='search'
+        aria-label={t('标题、标签或合集', 'Title, tag or series')}
         placeholder={t('标题、标签或合集', 'Title, tag or series')}
         onChange={e => {
           page(0)
@@ -87,8 +83,17 @@ export function Groups({ lang }: { lang: Locale }) {
         }}
       />
       {error && <p role='alert'>{error}</p>}
+      {!error && !(directory ? names : rows).length && (
+        <p className='empty' role='status'>
+          {loading
+            ? t('加载中…', 'Loading…')
+            : q
+              ? t('没有匹配的内容', 'No matches')
+              : t('暂无内容', 'No entries yet')}
+        </p>
+      )}
       {directory &&
-        names.slice(0, 20).map(row => (
+        names.slice(0, size).map(row => (
           <details className='lineItem' key={row.locale + row.name + version}>
             <summary>
               {row.name} · {row.locale} <small>({row.total})</small>
@@ -145,7 +150,7 @@ export function Groups({ lang }: { lang: Locale }) {
           </details>
         ))}
       {!directory &&
-        rows.slice(0, 20).map(row => (
+        rows.slice(0, size).map(row => (
           <details className='lineItem' key={row.id + version}>
             <summary>
               {row.title || row.id} · {row.locale}{' '}
@@ -216,7 +221,8 @@ export function Groups({ lang }: { lang: Locale }) {
         lang={lang}
         offset={offset}
         set={page}
-        more={(directory ? names : rows).length > 20}
+        size={size}
+        more={(directory ? names : rows).length > size}
       />
     </>
   )
