@@ -4,40 +4,34 @@
 @import 'highlight.js/styles/github.css' layer(base);
 
 :root {
-  --bg: #fff;
-  --fg: #191919;
-  --muted: #687079;
-  --line: #e5e6e8;
-  --surface: #f7f8f8;
-  --accent: #265f9e;
-  --alert: #b7252c;
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #101113);
+  --fg: light-dark(#191c21, #f1f2f4);
+  --muted: light-dark(#606975, #a5adb9);
+  --line: light-dark(#e6e8eb, #2c3036);
+  --control: light-dark(#d6d9df, #40454d);
+  --surface: light-dark(#f7f8fa, #1a1c20);
+  --hover: color-mix(in srgb, var(--fg) 6%, transparent);
+  --accent: light-dark(#245d94, #90c4fa);
+  --selected: color-mix(in srgb, var(--accent) 11%, var(--bg));
+  --alert: light-dark(#b7252c, #ff9898);
+  --success: light-dark(#11733f, #78e4a7);
+  --shadow: 0 1px 3px #0001, 0 10px 32px light-dark(#151e3014, #0005);
+  --quick: 140ms ease-out;
   --mono: 'Geist Mono Variable', monospace;
   --serif:
     Charter, 'Bitstream Charter', Georgia, 'Songti SC', 'Noto Serif CJK SC',
     serif;
+}
+:root[data-theme='light'] {
   color-scheme: light;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #101112;
-  --fg: #eee;
-  --muted: #a0a6ae;
-  --line: #2c3034;
-  --surface: #191b1d;
-  --accent: #86bafd;
-  --alert: #ff9898;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-    --bg: #101112;
-    --fg: #eee;
-    --muted: #a0a6ae;
-    --line: #2c3034;
-    --surface: #191b1d;
-    --accent: #86bafd;
-    --alert: #ff9898;
-  }
+::selection {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 25%, var(--bg));
 }
 body {
   background: var(--bg);
@@ -50,13 +44,26 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 button,
-a {
+a,
+summary,
+select {
   cursor: pointer;
-  transition:
-    color 0.16s,
-    background-color 0.16s;
 }
-button:disabled {
+button,
+a,
+summary,
+input,
+select,
+textarea,
+.entry {
+  transition:
+    color var(--quick),
+    background-color var(--quick),
+    border-color var(--quick),
+    box-shadow var(--quick),
+    scale var(--quick);
+}
+:is(button, input, select, textarea):disabled {
   opacity: 0.55;
   cursor: default;
 }
@@ -71,7 +78,7 @@ button,
   justify-content: center;
   gap: 7px;
 }
-button:hover,
+button:where(:enabled):hover,
 a:hover {
   color: var(--accent);
 }
@@ -80,14 +87,19 @@ a:hover {
   min-height: 32px;
   border-radius: 6px;
 }
-.icon:hover,
-.icon[aria-pressed='true'] {
-  background: var(--surface);
+.icon:where(:not(:disabled)):hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.icon:is([aria-pressed='true'], [aria-expanded='true']),
+.readingMenu[open] > summary {
+  background: var(--selected);
   color: var(--accent);
 }
 .primary,
 .secondary {
-  padding: 8px 15px;
+  padding: 7px 14px;
+  border: 1px solid transparent;
   border-radius: 7px;
   font-weight: 500;
   line-height: 20px;
@@ -96,12 +108,19 @@ a:hover {
   background: var(--fg);
   color: var(--bg);
 }
-.primary:hover {
+.primary:where(:not(:disabled)):hover {
   color: var(--bg);
   background: color-mix(in srgb, var(--fg) 82%, var(--bg));
 }
 .secondary {
-  border: 1px solid var(--line);
+  border-color: var(--control);
+  background: var(--bg);
+  box-shadow: 0 1px 2px #00000008;
+}
+.secondary:enabled:hover {
+  border-color: var(--muted);
+  background: var(--surface);
+  color: var(--fg);
 }
 .logo {
   font-size: 19px;
@@ -149,10 +168,18 @@ textarea {
   font-size: 14px;
   font-weight: 400;
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control);
   border-radius: 7px;
   padding: 8px 11px;
-  box-shadow: 0 1px 2px #00000005;
+  box-shadow: 0 1px 2px #00000008;
+}
+:where(input:not([type='checkbox'], .title), select, textarea):enabled:hover {
+  border-color: color-mix(in srgb, var(--muted) 45%, var(--control));
+}
+:where(input:not([type='checkbox'], .title), select, textarea):enabled:focus {
+  border-color: var(--accent);
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 3px var(--selected);
 }
 textarea {
   min-height: 96px;
@@ -409,9 +436,10 @@ p[role='alert'] {
   width: 13px;
   height: 13px;
   border-radius: 50%;
+  transition: translate var(--quick);
 }
 .reportHeader input:checked::before {
-  margin-left: auto;
+  translate: 13px;
 }
 .reportTotal {
   display: flex;
@@ -981,39 +1009,28 @@ label.row:has(> input:disabled) {
   text-align: center;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .dashboard main {
-    animation: fadeIn 180ms ease-out;
-  }
-  .dashboard main > .row:first-child,
+  .dashboard main,
   .settingsBody,
   .dashboard details[open] > :not(summary),
   .editor .outline,
-  .gallery,
-  .mediaDetail {
+  .mediaDetail,
+  .readingOptions,
+  dialog[open] {
     animation: appear 180ms ease-out;
+  }
+  dialog[open]::backdrop {
+    animation: fadeIn var(--quick);
   }
   .editor .panel {
     animation: revealPanel 200ms cubic-bezier(0.2, 0.75, 0.2, 1);
   }
-  :is(.dashboard, .editor, .login) button,
-  .entry,
-  .dashboard nav svg {
-    transition:
-      background-color 150ms,
-      color 150ms,
-      transform 130ms ease-out;
-  }
-  :is(.dashboard, .editor, .login)
-    button:is(.primary, .secondary, .icon):enabled:active {
-    transform: scale(0.96);
-  }
-  .dashboard nav a:hover svg {
-    transform: translateX(2px);
+  :is(.primary, .secondary, .icon):not(:disabled):active {
+    scale: 0.98;
   }
 }
 @keyframes fadeIn {
   from {
-    opacity: 0.3;
+    opacity: 0;
   }
 }
 @keyframes appear {
@@ -1334,21 +1351,23 @@ label.row:has(> input:disabled) {
   width: min(760px, 94vw);
   max-height: 86dvh;
 }
-.seriesDialog,
-.revision {
-  margin: auto;
+dialog {
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--fg);
+  box-shadow: var(--shadow);
+}
+.seriesDialog,
+.revision {
+  margin: auto;
 }
 .revision[open] {
   display: flex;
   flex-direction: column;
 }
-.seriesDialog::backdrop,
-.revision::backdrop {
-  background: #0006;
+dialog::backdrop {
+  background: light-dark(#10182452, #0009);
 }
 .revisionHead,
 .revisionActions {
@@ -1389,7 +1408,7 @@ label.row:has(> input:disabled) {
   --change: var(--alert);
 }
 .revisionBody ins {
-  --change: light-dark(#11733f, #78e4a7);
+  --change: var(--success);
 }
 .revisionBody span {
   color: var(--change);
@@ -1452,10 +1471,6 @@ html:has(.reader) {
 .readingMenu > summary::-webkit-details-marker {
   display: none;
 }
-.readingMenu[open] > summary {
-  background: var(--surface);
-  color: var(--accent);
-}
 .readingOptions {
   position: absolute;
   top: calc(100% + 10px);
@@ -1469,7 +1484,7 @@ html:has(.reader) {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 10px;
-  box-shadow: 0 10px 32px #0001;
+  box-shadow: var(--shadow);
 }
 .readingOptions h2 {
   font-size: 14px;
@@ -1775,11 +1790,7 @@ time {
 }
 .searchBox {
   margin: 12vh auto 0;
-  background: var(--bg);
-  color: var(--fg);
   padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
   width: min(570px, 92vw);
   max-height: 70vh;
 }
@@ -1797,9 +1808,6 @@ time {
 .searchBox mark {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--fg);
-}
-.searchBox::backdrop {
-  background: #0005;
 }
 .zoom {
   position: fixed;
@@ -2039,7 +2047,9 @@ time {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
   }
 }

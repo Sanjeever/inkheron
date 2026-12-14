@@ -38,6 +38,8 @@
 
 ### Changed
 
+- Forms, menus and dialogs share clearer focus and selection states across light and dark themes. Transitions respect reduced motion.
+
 - Browse 30 days of traffic samples in an interactive chart and compare shares by page or source.
 - Public lists use small text links and arrows for pagination. Previous page replaces First page.
 - The header marks the current section.
