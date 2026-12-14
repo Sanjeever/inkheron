@@ -56,6 +56,9 @@ importers:
       idb-keyval:
         specifier: ^6.3.0
         version: 6.3.0
+      image-size:
+        specifier: ^2.3.0
+        version: 2.3.0
       katex:
         specifier: ^0.19.1
         version: 0.19.1
@@ -2222,6 +2225,11 @@ packages:
 
   idb-keyval@6.3.0:
     resolution: {integrity: sha512-um+2dgAWmYsu615EXpWVwSmapJhON0G43t3Ka/EVaohzPQXSMqKEqeDK/oIW3Ow+BXaF2PvSc+oBTFp793A5Ow==}
+
+  image-size@2.3.0:
+    resolution: {integrity: sha512-OirTT5/ya5cES3zMK1MHMIZMI+ibRSbLLoggn6dKJxdGI257GjXjmTz2+a5DzCSXrItGJuJb9H4pWYVMtUQ5JQ==}
+    engines: {node: '>=22'}
+    hasBin: true
 
   isbot@5.2.5:
     resolution: {integrity: sha512-gspMa/NLiRYqjwiqbvtnUdqNTkeERrELY3L8ZmVmpqiX0k28zyu9mrMYNNQACbhUhIVaD4kVlTmoCIb0/9FUFA==}
@@ -4491,6 +4499,8 @@ snapshots:
       typescript: 7.0.2
 
   idb-keyval@6.3.0: {}
+
+  image-size@2.3.0: {}
 
   isbot@5.2.5: {}
 

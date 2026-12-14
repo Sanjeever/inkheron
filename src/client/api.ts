@@ -54,6 +54,10 @@ export function explain(lang: Locale, error: unknown) {
     ),
     large: t('内容或图片过大。', 'Content or image too large.'),
     localRead: t('无法读取本地草稿。', 'Cannot read the local draft.'),
+    referenced: t(
+      '图片已被引用或已删除，请重新扫描。',
+      'The image is in use or has been deleted. Scan again.'
+    ),
     local: t(
       '本地保存失败，请导出草稿。',
       'Local storage failed. Export the draft.'

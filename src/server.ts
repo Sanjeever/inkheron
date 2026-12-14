@@ -1,53 +1,11 @@
 import handler from '@tanstack/react-start/server-entry'
-import { env } from 'cloudflare:workers'
+import { download, manageMedia } from './server/media'
 import { z } from 'zod'
 import { auth, checkOrigin, HttpError, json, signedIn } from './server/auth'
 import { manage, listPublic, readSite, searchPublic } from './server/content'
 import { locale } from './shared/content'
 import { prefix } from './shared/paths'
 
-async function upload(request: Request, url: URL) {
-  const owner = z.uuid().parse(url.searchParams.get('owner'))
-  const name = z.string().max(255).parse(url.searchParams.get('name'))
-  const mime = z
-    .enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'])
-    .parse(request.headers.get('Content-Type'))
-  const size = Number(request.headers.get('Content-Length'))
-  if (!size || size > 10 * 1024 * 1024 || !request.body)
-    throw new HttpError(413, 'large')
-  const id = crypto.randomUUID()
-  await env.MEDIA.put(id, request.body)
-  try {
-    await env.DB.prepare(
-      'insert into media(id,owner,name,mime,size,created_at) values(?,?,?,?,?,?)'
-    )
-      .bind(id, owner, name, mime, size, Date.now())
-      .run()
-  } catch (e) {
-    await env.MEDIA.delete(id)
-    throw e
-  }
-  return json({ url: '/media/' + id }, 201)
-}
-async function download(request: Request, id: string) {
-  const file =
-    await env.DB.prepare(`select m.mime,exists(select 1 from media_references ref join content_translations t on ref.revision_id=t.current_revision
-    where ref.media_id=m.id and t.visibility in ('public','unlisted') and t.trashed_at is null and t.published_at<=?) as visible from media m where m.id=?`)
-      .bind(Date.now(), id)
-      .first<{ mime: string; visible: number }>()
-  if (!file || (!file.visible && !(await signedIn(request))))
-    throw new HttpError(404, 'missing')
-  const object = await env.MEDIA.get(id)
-  if (!object) throw new HttpError(404, 'missing')
-  return new Response(object.body, {
-    headers: {
-      'Content-Type': file.mime,
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'private, no-store',
-      'Content-Security-Policy': "default-src 'none'; sandbox",
-    },
-  })
-}
 const xml = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 async function feed(url: URL) {
@@ -133,8 +91,8 @@ export default {
           )
         if (parts[0] === 'auth') return await auth(request, parts[1])
         if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
-        if (parts[0] === 'media' && request.method === 'POST')
-          return await upload(request, url)
+        if (parts[0] === 'media')
+          return await manageMedia(request, url, parts[1])
         return await manage(request, parts)
       }
       if (path.startsWith('/media/'))

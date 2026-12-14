@@ -3,35 +3,33 @@ import { Logo, words, Theme } from '../shared/ui'
 import type { Locale } from '../shared/content'
 import { api, explain } from './api'
 
-async function authenticate(
+export async function enroll(
   username: string,
   password: string,
-  info?: Record<string, FormDataEntryValue>
+  options: { setup_key?: FormDataEntryValue; code?: string }
 ) {
   const { client, ready } = await import('@serenity-kit/opaque')
   await ready
-  if (info) {
-    const start = client.startRegistration({ password })
-    const { response } = await api<{ response: string }>(
-      'auth/register',
-      'POST',
-      {
-        username,
-        setup_key: info.setup_key,
-        message: start.registrationRequest,
-      }
-    )
-    const { registrationRecord } = client.finishRegistration({
-      clientRegistrationState: start.clientRegistrationState,
-      registrationResponse: response,
-      password,
-    })
-    await api('auth/setup', 'POST', {
-      ...info,
+  const start = client.startRegistration({ password })
+  const { response } = await api<{ response: string }>(
+    options.setup_key ? 'auth/register' : 'auth/enroll',
+    'POST',
+    {
       username,
-      message: registrationRecord,
-    })
-  }
+      ...options,
+      message: start.registrationRequest,
+    }
+  )
+  const { registrationRecord } = client.finishRegistration({
+    clientRegistrationState: start.clientRegistrationState,
+    registrationResponse: response,
+    password,
+  })
+  return registrationRecord
+}
+export async function prove(username: string, password: string) {
+  const { client, ready } = await import('@serenity-kit/opaque')
+  await ready
   const start = client.startLogin({ password })
   const { id, response } = await api<{ id: string; response: string }>(
     'auth/login',
@@ -44,7 +42,7 @@ async function authenticate(
     loginResponse: response,
   })
   if (!result) throw new Error('credentials')
-  await api('auth/verify', 'POST', { id, message: result.finishLoginRequest })
+  return { id, message: result.finishLoginRequest }
 }
 
 export function Login({
@@ -60,22 +58,31 @@ export function Login({
 }) {
   const t = words(lang)
   const [busy, setBusy] = useState(false)
+  const [reset, setReset] = useState(false)
   const [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const { username, password, confirmation, ...info } = Object.fromEntries(
       new FormData(event.currentTarget)
     )
-    if (setup && confirmation !== password)
+    if ((setup || reset) && confirmation !== password)
       return setError(t('两次输入的密码不一致。', 'Passwords do not match.'))
     setBusy(true)
     setError('')
     try {
-      await authenticate(
-        String(username).trim(),
-        String(password),
-        setup ? info : undefined
-      )
+      const name = String(username).trim()
+      const secret = String(password)
+      if (reset) {
+        const code = String(info.code).trim()
+        const message = await enroll(name, secret, { code })
+        await api('auth/reset', 'POST', { username: name, code, message })
+      } else if (setup) {
+        const message = await enroll(name, secret, {
+          setup_key: info.setup_key,
+        })
+        await api('auth/setup', 'POST', { ...info, username: name, message })
+      }
+      await api('auth/verify', 'POST', await prove(name, secret))
       done()
     } catch (e) {
       setError(explain(lang, e))
@@ -89,10 +96,14 @@ export function Login({
         <button onClick={toggle}>{t('English', '简体中文')}</button>
         <Theme lang={lang} />
       </div>
-      <form onSubmit={submit} className='stack'>
+      <form key={String(reset)} onSubmit={submit} className='stack'>
         <Logo />
         <h1>
-          {setup ? t('创建博客', 'Set up your blog') : t('登录', 'Sign in')}
+          {reset
+            ? t('重设密码', 'Reset password')
+            : setup
+              ? t('创建博客', 'Set up your blog')
+              : t('登录', 'Sign in')}
         </h1>
         {setup && (
           <>
@@ -148,20 +159,28 @@ export function Login({
             autoComplete='username'
           />
         </label>
+        {reset && (
+          <label>
+            {t('恢复码', 'Recovery code')}
+            <input name='code' type='password' autoComplete='off' required />
+          </label>
+        )}
         <label>
-          {t('密码', 'Password')}
+          {reset ? t('新密码', 'New password') : t('密码', 'Password')}
           <input
             name='password'
             type='password'
             minLength={12}
             required
-            autoComplete={setup ? 'new-password' : 'current-password'}
+            autoComplete={setup || reset ? 'new-password' : 'current-password'}
             placeholder={
-              setup ? t('至少 12 个字符', 'At least 12 characters') : undefined
+              setup || reset
+                ? t('至少 12 个字符', 'At least 12 characters')
+                : undefined
             }
           />
         </label>
-        {setup && (
+        {(setup || reset) && (
           <label>
             {t('确认密码', 'Confirm password')}
             <input
@@ -176,10 +195,26 @@ export function Login({
         <button className='primary' disabled={busy}>
           {busy
             ? t('验证中…', 'Verifying…')
-            : setup
-              ? t('创建博客', 'Create blog')
-              : t('登录', 'Sign in')}
+            : reset
+              ? t('重设密码', 'Reset password')
+              : setup
+                ? t('创建博客', 'Create blog')
+                : t('登录', 'Sign in')}
         </button>
+        {!setup && (
+          <button
+            type='button'
+            disabled={busy}
+            onClick={() => {
+              setError('')
+              setReset(!reset)
+            }}
+          >
+            {reset
+              ? t('返回登录', 'Back to sign in')
+              : t('使用恢复码', 'Use recovery code')}
+          </button>
+        )}
       </form>
     </main>
   )

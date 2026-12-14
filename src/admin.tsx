@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { entries, get } from 'idb-keyval'
+import { Account } from './client/account'
 import { useTranslation } from 'react-i18next'
 import { adminI18n } from './client/i18n'
 import {
@@ -192,37 +193,40 @@ export function Admin() {
         </div>
         {error && <p role='alert'>{error}</p>}
         {tab === 'settings' ? (
-          <form
-            className='stack'
-            onSubmit={event => {
-              event.preventDefault()
-              const input = Object.fromEntries(
-                new FormData(event.currentTarget)
-              )
-              run(async () => {
-                await api('settings', 'PUT', { ...site, ...input })
-                await refresh()
-              })
-            }}
-          >
-            <label>
-              {t('站点名称', 'Site name')}
-              <input name='name' defaultValue={site.name} required />
-            </label>
-            <label>
-              {t('作者', 'Author')}
-              <input name='author' defaultValue={site.author} required />
-            </label>
-            <label>
-              {t('首页布局', 'Homepage')}
-              <select name='layout' defaultValue={site.layout}>
-                <option value='index'>{t('目次', 'Index')}</option>
-                <option value='list'>{t('摘要', 'List')}</option>
-                <option value='journal'>{t('图文', 'Journal')}</option>
-              </select>
-            </label>
-            <button className='primary'>{t('保存', 'Save')}</button>
-          </form>
+          <>
+            <form
+              className='stack'
+              onSubmit={event => {
+                event.preventDefault()
+                const input = Object.fromEntries(
+                  new FormData(event.currentTarget)
+                )
+                run(async () => {
+                  await api('settings', 'PUT', { ...site, ...input })
+                  await refresh()
+                })
+              }}
+            >
+              <label>
+                {t('站点名称', 'Site name')}
+                <input name='name' defaultValue={site.name} required />
+              </label>
+              <label>
+                {t('作者', 'Author')}
+                <input name='author' defaultValue={site.author} required />
+              </label>
+              <label>
+                {t('首页布局', 'Homepage')}
+                <select name='layout' defaultValue={site.layout}>
+                  <option value='index'>{t('目次', 'Index')}</option>
+                  <option value='list'>{t('摘要', 'List')}</option>
+                  <option value='journal'>{t('图文', 'Journal')}</option>
+                </select>
+              </label>
+              <button className='primary'>{t('保存', 'Save')}</button>
+            </form>
+            <Account lang={lang} signedOut={() => run(refresh)} />
+          </>
         ) : (
           <>
             <input

@@ -22,6 +22,13 @@ Open `/admin` at the local URL. Enter `INKHERON_SETUP_KEY` from the generated
 exists. Keep this file private. Running `init:local` again refuses to overwrite
 it. Losing `OPAQUE_SERVER_SETUP` invalidates the password record.
 
+In **Settings → Account security**, generate a one-time recovery code and
+store it offline. To reset a forgotten password, choose **Use recovery code**
+at sign-in and enter your username and code. Changing or resetting the
+password signs out all existing sessions. Generate a new code afterwards.
+**Settings → Unused images** checks saved drafts and historical revisions.
+Check offline edits on other devices before permanently deleting an image.
+
 Use **New** to write a post, then **Publish**. Editing the draft leaves the
 published revision intact. Use **Post settings** for visibility, scheduling,
 history and withdrawal. Export downloads a single Markdown file. Back up

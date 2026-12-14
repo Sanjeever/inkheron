@@ -272,6 +272,36 @@ p[role='alert'] {
   max-width: 420px;
   margin-top: 30px;
 }
+.account {
+  margin-top: 36px;
+  max-width: 420px;
+  font-size: 14px;
+}
+.account h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.account .row {
+  flex-wrap: wrap;
+}
+.account form {
+  margin-top: 0;
+}
+.account small {
+  color: var(--muted);
+}
+.account strong,
+.mediaName {
+  overflow-wrap: anywhere;
+}
+.mediaName {
+  color: var(--accent);
+  flex: 1;
+}
+.account input {
+  min-width: 0;
+  width: 100%;
+}
 .filter {
   margin: 28px 0 18px;
   max-width: 320px;
