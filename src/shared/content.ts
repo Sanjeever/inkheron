@@ -64,6 +64,7 @@ export const draft = z.object({
 export type Draft = z.infer<typeof draft>
 export type Entry = Draft & {
   comments_open: number
+  suggested_at: number | null
   updated_at: number
   path: string | null
   published_at: number | null

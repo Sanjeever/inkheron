@@ -1,0 +1,209 @@
+import { useRef, useState } from 'react'
+import { prepare, unpack } from './import-files'
+import { api, explain } from './api'
+import { words } from '../shared/ui'
+import type { Locale, SiteInfo } from '../shared/content'
+type Row = {
+  path: string
+  item?: ReturnType<typeof prepare>
+  error?: string
+  blocked?: boolean
+  saved?: boolean
+  done?: boolean
+}
+export default function Imports({
+  lang,
+  site,
+}: {
+  lang: Locale
+  site: SiteInfo
+}) {
+  const t = words(lang)
+  const [rows, list] = useState<Row[]>([])
+  const [publish, enable] = useState(false)
+  const [busy, set] = useState(false)
+  const [error, fail] = useState('')
+  const urls = useRef(new Map<File, string>())
+  function message(e: unknown) {
+    if (e instanceof Error && e.message === 'conflict')
+      return t('内容或地址冲突', 'Duplicate content or path')
+    if (e instanceof Error && e.message === 'missing_image')
+      return t('缺少关联图片', 'Missing image')
+    return explain(lang, e)
+  }
+  async function preview(files: File[]) {
+    set(true)
+    fail('')
+    list([])
+    enable(false)
+    urls.current.clear()
+    try {
+      const { names, assets } = await unpack(files)
+      const groups = new Map<string, string>()
+      const keys = new Set<string>()
+      const result: Row[] = []
+      const candidates = []
+      for (const path of names) {
+        try {
+          const item = prepare(
+            path,
+            await assets.get(path)!.text(),
+            site.locale,
+            groups,
+            assets
+          )
+          const { id, content_id, kind, locale, title, slug } = item.entry
+          const key = locale + '/' + kind + '/' + slug
+          const language = content_id + locale
+          if (keys.has(key) || keys.has(language)) throw new Error('conflict')
+          keys.add(key)
+          keys.add(language)
+          candidates.push({
+            id,
+            content_id,
+            kind,
+            locale,
+            title,
+            slug,
+            date: item.date,
+          })
+          result.push({ path, item })
+        } catch (e) {
+          result.push({
+            path,
+            blocked: true,
+            error:
+              e instanceof Error &&
+              ['conflict', 'missing_image', 'incomplete'].includes(e.message)
+                ? message(e)
+                : explain(lang, new Error('invalid')),
+          })
+        }
+      }
+      const conflicts = new Set(
+        candidates.length
+          ? await api<string[]>('imports', 'POST', candidates)
+          : []
+      )
+      list(
+        result.map(r =>
+          r.item && conflicts.has(r.item.entry.id)
+            ? { ...r, error: message(new Error('conflict')), blocked: true }
+            : r
+        )
+      )
+    } catch (e) {
+      fail(message(e))
+    } finally {
+      set(false)
+    }
+  }
+  async function run() {
+    set(true)
+    for (const row of rows) {
+      if (row.blocked || row.done || !row.item) continue
+      const { entry, date, links } = row.item
+      try {
+        if (!row.saved) {
+          let markdown = entry.markdown
+          for (const { from, to, file } of links.slice().reverse()) {
+            if (!urls.current.has(file)) {
+              const { url } = await api<{ url: string }>(
+                'media?name=' + encodeURIComponent(file.name),
+                'POST',
+                file
+              )
+              urls.current.set(file, url)
+            }
+            markdown =
+              markdown.slice(0, from) +
+              urls.current.get(file) +
+              markdown.slice(to)
+          }
+          await api('imports', 'PUT', { ...entry, markdown, date })
+          row.saved = true
+        }
+        if (publish)
+          await api('posts/' + entry.id + '/publish', 'POST', {
+            version: 1,
+            visibility: 'public',
+            published_at: date ?? undefined,
+          })
+        row.done = true
+        row.error = undefined
+      } catch (e) {
+        row.error = message(e)
+      }
+      list([...rows])
+    }
+    set(false)
+  }
+  const ready = rows.filter(r => !r.done && !r.blocked)
+  return (
+    <fieldset className='stack discussion' disabled={busy}>
+      <label>
+        {t('Markdown、图片或 ZIP', 'Markdown, images or ZIP')}
+        <input
+          type='file'
+          multiple
+          accept='.md,.markdown,.zip,image/*'
+          onChange={e => {
+            const files = Array.from(e.target.files ?? [])
+            e.target.value = ''
+            if (files.length) void preview(files)
+          }}
+        />
+      </label>
+      {error && <p role='alert'>{error}</p>}
+      {!!ready.length && (
+        <>
+          <label className='row'>
+            <input
+              type='checkbox'
+              checked={publish}
+              disabled={rows.some(r => r.saved)}
+              onChange={e => enable(e.target.checked)}
+            />
+            {t(
+              '导入后公开发布（含定时）',
+              'Publish publicly after import (including schedules)'
+            )}
+          </label>
+          <button className='primary' onClick={run}>
+            {ready.some(r => r.error)
+              ? t('重试失败项', 'Retry failed')
+              : publish
+                ? t('导入并发布', 'Import and publish')
+                : t('导入草稿', 'Import drafts')}{' '}
+            · {ready.length}
+          </button>
+        </>
+      )}
+      {rows.map(({ path, item, error, saved, done }) => (
+        <details className='lineItem' key={path}>
+          <summary>
+            {path} · {item?.entry.title} {item?.entry.locale}{' '}
+            {done
+              ? publish
+                ? t('已提交发布', 'Publication saved')
+                : t('草稿已保存', 'Draft saved')
+              : saved
+                ? t('草稿已保存', 'Draft saved')
+                : ''}{' '}
+            {error && <span role='alert'>{error}</span>}
+          </summary>
+          {item && (
+            <>
+              <small>
+                {item.entry.slug} · {item.entry.tags}{' '}
+                {item.date !== null && new Date(item.date).toLocaleString(lang)}{' '}
+                · {item.links.length} {t('张图片', 'images')}
+              </small>
+              <p>{item.entry.markdown.slice(0, 1200)}</p>
+            </>
+          )}
+        </details>
+      ))}
+    </fieldset>
+  )
+}

@@ -1,7 +1,7 @@
 import { parse, stringify } from 'yaml'
 import type { Draft } from '../shared/content'
 
-export function fromMarkdown(source: string) {
+export function readMarkdown(source: string) {
   const front = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source)
   const meta = front ? parse(front[1], { maxAliasCount: 10 }) : {}
   let body = source.slice(front?.[0].length ?? 0).trimStart()
@@ -11,12 +11,19 @@ export function fromMarkdown(source: string) {
     body = body.slice(heading[0].length).trimStart()
   const summary = /^<!-- DESC SEP -->([\s\S]*?)<!-- DESC SEP -->/.exec(body)
   return {
+    meta,
     title,
     slug: String(meta?.slug ?? ''),
     description: String(meta?.description ?? summary?.[1]?.trim() ?? ''),
-    tags: Array.isArray(meta?.tags) ? meta.tags.join(', ') : '',
+    tags: Array.isArray(meta?.tags)
+      ? meta.tags.join(', ')
+      : String(meta?.tags ?? ''),
     markdown: body.slice(summary?.[0].length ?? 0).trimStart(),
   }
+}
+export function fromMarkdown(source: string) {
+  const { title, slug, description, tags, markdown } = readMarkdown(source)
+  return { title, slug, description, tags, markdown }
 }
 
 export function downloadDraft(d: Draft) {

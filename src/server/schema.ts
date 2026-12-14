@@ -87,6 +87,8 @@ export const translations = sqliteTable(
     path: text(),
     trashed_at: integer(),
     comments_open: integer().notNull().default(1),
+    import_key: text().unique(),
+    suggested_at: integer(),
   },
   t => [
     uniqueIndex('translation_language').on(t.content_id, t.locale),

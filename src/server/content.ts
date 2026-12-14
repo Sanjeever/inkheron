@@ -26,7 +26,7 @@ const publicSite =
 export function readSite() {
   return env.DB.prepare(publicSite).first<SiteInfo>()
 }
-const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,t.visibility,t.trashed_at,t.comments_open,
+const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,t.visibility,t.trashed_at,t.comments_open,t.suggested_at,
   d.title,d.slug,d.description,d.tags,d.version,d.updated_at,r.version as published_version,
   exists(select 1 from content_translations sibling where sibling.content_id=t.content_id and sibling.id<>t.id) as translated`
 const joins = `from content_translations t join contents c on t.content_id=c.id
@@ -40,7 +40,10 @@ async function readDraft(id: string) {
   if (!item) throw new HttpError(404, 'missing')
   return item
 }
-async function save(input: unknown) {
+export async function save(
+  input: unknown,
+  source?: { key: string; date: number | null }
+) {
   const d = draft.parse(input)
   const db = env.DB
   const now = Date.now()
@@ -55,9 +58,15 @@ async function save(input: unknown) {
           .bind(d.content_id, d.kind, now),
         db
           .prepare(
-            'insert into content_translations(id,content_id,locale) values(?,?,?)'
+            'insert into content_translations(id,content_id,locale,import_key,suggested_at) values(?,?,?,?,?)'
           )
-          .bind(d.id, d.content_id, d.locale),
+          .bind(
+            d.id,
+            d.content_id,
+            d.locale,
+            source?.key ?? null,
+            source?.date ?? null
+          ),
         db
           .prepare(
             'insert into content_drafts(id,version,title,slug,description,tags,markdown,updated_at) values(?,1,?,?,?,?,?,?)'
@@ -87,7 +96,8 @@ async function publishDraft(id: string, input: unknown) {
     throw new HttpError(409, 'conflict')
   const info = await readSite()
   const now = Date.now()
-  const publishedAt = options.published_at ?? d.published_at ?? now
+  const publishedAt =
+    options.published_at ?? d.published_at ?? d.suggested_at ?? now
   const path =
     info &&
     pathFor(d, info.locale, info.post_pattern, publishedAt, info.timezone)

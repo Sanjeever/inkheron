@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import {
+  ZipWriter,
+  Uint8ArrayWriter,
+  Uint8ArrayReader,
+  TextReader,
+} from '@zip.js/zip.js'
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { fromMarkdown } from '../src/client/files'
@@ -723,6 +729,57 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(page.getByText('站内')).toBeVisible()
     await page.getByRole('button', { name: '设置', exact: true }).click()
   })
+  await test.step('preview a bilingual ZIP, retry one failed draft and prevent duplicates', async () => {
+    const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false })
+    await zip.add(
+      'entries/bird.en.md',
+      new TextReader(
+        '---\ntitle: Birdwatching\ntags: [field]\ndate: 2020-01-02\n---\n![Bird](../bird.png)'
+      )
+    )
+    await zip.add('entries/bird.zh-CN.md', new TextReader('# 观鸟\n\n河边'))
+    await zip.add(
+      'bird.png',
+      new Uint8ArrayReader(await (await page.request.get(image)).body())
+    )
+    const file = {
+      name: 'journal.zip',
+      mimeType: 'application/zip',
+      buffer: Buffer.from(await zip.close()),
+    }
+    await page.getByRole('button', { name: '批量导入' }).click()
+    const picker = page.locator('input[type=file]')
+    await picker.setInputFiles(file)
+    await expect(page.getByText('导入草稿 · 2')).toBeVisible()
+    await page.route(
+      '**/api/v1/imports',
+      route => route.fulfill({ status: 503, json: { error: 'server' } }),
+      { times: 1 }
+    )
+    await page.getByText('导入草稿 · 2').click()
+    await page.getByText('重试失败项 · 1').click()
+    await expect(page.getByText(/草稿已保存/)).toHaveCount(2)
+    const [en] = await (
+      await page.request.get('/api/v1/posts?q=Birdwatching')
+    ).json()
+    expect(en.path).toBeNull()
+    expect(en.translated).toBe(1)
+    expect(en.suggested_at).toBe(Date.UTC(2020, 0, 2))
+    const copy = await (await page.request.get('/api/v1/posts/' + en.id)).json()
+    expect(copy.markdown).toMatch(/!\[Bird\]\(\/media\//)
+    await picker.setInputFiles(file)
+    await expect(page.getByText('内容或地址冲突')).toHaveCount(2)
+    await picker.setInputFiles({
+      name: 'harbor.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from('# Harbor\n\nFields'),
+    })
+    await page.getByLabel(/导入后公开发布/).check()
+    await page.getByText('导入并发布 · 1').click()
+    await expect(page.getByText(/已提交发布/)).toBeVisible()
+    expect((await request.get('/posts/harbor')).status()).toBe(200)
+    await page.getByRole('button', { name: '设置', exact: true }).click()
+  })
   await test.step('export an encrypted ZIP and restore to an independent empty Worker', async () => {
     await page.getByText('新建令牌').click()
     await page.getByLabel('令牌名称').fill('Reader test')
@@ -791,7 +848,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(
       destination.getByRole('button', { name: 'New', exact: true })
     ).toBeVisible()
-    const staged = before.media[0]
+    const staged = before.media.find((m: { id: string }) =>
+      image.endsWith(m.id)
+    )
     const query = new URLSearchParams({
       id: staged.id,
       name: staged.name,

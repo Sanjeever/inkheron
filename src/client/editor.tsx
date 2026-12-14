@@ -58,7 +58,13 @@ export default function Editor({ initial, local, lang, close }: Props) {
   const [meta, setMeta] = useState(initial as Partial<Entry>)
   const [visibility, setVisibility] = useState(meta.visibility ?? 'public')
   const [password, setPassword] = useState('')
-  const [date, setDate] = useState('')
+  const [date, setDate] = useState(() => {
+    if (meta.suggested_at == null || meta.path) return ''
+    const when = new Date(meta.suggested_at)
+    return new Date(when.getTime() - when.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16)
+  })
   const [history, setHistory] = useState<Snapshot[]>([])
   const [mode, setMode] = useState<Mode>(() =>
     localStorage.getItem('inkheron.editor') === 'live' ? 'live' : 'write'

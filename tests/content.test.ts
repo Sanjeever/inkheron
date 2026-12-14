@@ -2,6 +2,29 @@ import { describe, it, expect } from 'vitest'
 import { makeDraft, pathFor, slugify, pattern } from '../src/shared/content'
 import { render, excerptText } from '../src/shared/markdown'
 import { fromMarkdown } from '../src/client/files'
+import { prepare } from '../src/client/import-files'
+it('groups translations and rewrites image links outside code', () => {
+  const groups = new Map<string, string>()
+  const files = new Map([
+    ['pic.png', new File(['x'], 'pic.png', { type: 'image/png' })],
+  ])
+  const a = prepare(
+    'a.en.md',
+    '---\ndate: 2020-01-02\ntags: books, ink\n---\n# A\n\n![one](pic.png)\n\n`![no](missing.png)`',
+    'en',
+    groups,
+    files
+  )
+  const b = prepare('a.zh-CN.md', '# 文章\n正文', 'en', groups, files)
+  expect(a.links).toHaveLength(1)
+  expect(a.date).toBe(Date.UTC(2020, 0, 2))
+  expect(a.entry.tags).toBe('books, ink')
+  expect(b.entry.content_id).toBe(a.entry.content_id)
+  expect(b.entry.locale).toBe('zh-CN')
+  expect(() =>
+    prepare('c.md', '![broken](missing.png)', 'en', groups, files)
+  ).toThrow('missing_image')
+})
 import { guest } from '../src/shared/comments'
 import { issue, permission } from '../src/shared/tokens'
 it('denies management endpoints and ambiguous paths to bearer tokens', () => {

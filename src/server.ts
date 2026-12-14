@@ -14,6 +14,7 @@ import { prefix } from './shared/paths'
 import { unlock } from './server/reader'
 import { backup } from './server/backup'
 import { traffic } from './server/traffic'
+import { importDrafts } from './server/imports'
 import { authorize, tokens } from './server/tokens'
 import { discussion, moderate } from './server/comments'
 import { manageGroups } from './server/groups'
@@ -110,6 +111,7 @@ export default {
           )
         if (parts[0] === 'auth') return await auth(request, parts[1])
         if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
+        if (parts[0] === 'imports') return await importDrafts(request)
         if (parts[0] === 'tokens') return await tokens(request, parts[1])
         if (parts[0] === 'traffic') return await traffic(request)
         if (parts[0] === 'moderation') return await moderate(request, url)
