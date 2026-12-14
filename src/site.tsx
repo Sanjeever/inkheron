@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUp,
   Languages,
+  Menu,
   Rss,
   Search,
   X,
@@ -157,6 +158,21 @@ function Paper({
     prefix(lang === 'en' ? 'zh-CN' : 'en', site.locale) +
       (article || group?.posts ? '/' : path)
   const dialog = useRef<HTMLDialogElement>(null)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const [menu, setMenu] = useState(false)
+  useEffect(() => {
+    if (!menu) return
+    const dismiss = (event: Event) => {
+      if (event.target instanceof Element && !event.target.closest('.siteMenu'))
+        setMenu(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('focusin', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('focusin', dismiss)
+    }
+  }, [menu])
   const [results, setResults] = useState<Result[]>()
   const [query, search] = useState('')
   const [failed, fail] = useState(false)
@@ -193,6 +209,7 @@ function Paper({
       year: 'numeric',
     }).format(v)
   function open() {
+    setMenu(false)
     dialog.current?.showModal()
   }
   useEffect(() => {
@@ -239,83 +256,105 @@ function Paper({
   }, [lang, article])
   return (
     <div className='reader' lang={lang}>
-      <header className='mast row between'>
+      <header className='mast'>
         <a className='logo' href={base + '/'} aria-current={current('/')}>
           <img src='/heron.svg' width='26' height='26' alt='' />
-          {site.name}
+          <span>{site.name}</span>
         </a>
-        <nav className='row' aria-label={t('主导航', 'Main navigation')}>
-          <a href={base + '/archive'} aria-current={current('/archive')}>
-            {t('归档', 'Archive')}
-          </a>
-          <a href={base + '/notes'} aria-current={current('/notes')}>
-            {t('动态', 'Notes')}
-          </a>
-          <a href={base + '/tags'} aria-current={current('/tags')}>
-            {t('标签', 'Tags')}
-          </a>
-          <a href={base + '/series'} aria-current={current('/series')}>
-            {t('合集', 'Series')}
-          </a>
-          {!!site.extensions &&
-            Object.entries(sections).map(
-              ([key, bit]) =>
-                (site.extensions! & bit) !== 0 && (
-                  <a
-                    key={key}
-                    href={base + '/~' + key}
-                    aria-current={current('/~' + key)}
-                  >
-                    {labels(lang)[key as keyof typeof sections]}
-                  </a>
-                )
-            )}
-          {items
-            .filter(d => d.kind === 'page' && d.locale === lang)
-            .slice(0, 24)
-            .map(d => (
-              <a
-                key={d.id}
-                href={d.path}
-                aria-current={d.path === base + path ? 'page' : undefined}
-              >
-                {d.title}
+        <div className='readerTools row'>
+          <button
+            className='icon'
+            aria-label={t('搜索', 'Search')}
+            title={t('搜索', 'Search')}
+            onClick={open}
+          >
+            <Search size={17} />
+          </button>
+          {article && (
+            <ReadingSettings value={reading} change={setReading} lang={lang} />
+          )}
+        </div>
+        <div
+          className='siteMenu'
+          onKeyDown={event => {
+            if (event.key === 'Escape' && menu) {
+              setMenu(false)
+              menuButton.current?.focus()
+            }
+          }}
+        >
+          <button
+            ref={menuButton}
+            className='icon menuToggle'
+            aria-label={t('导航菜单', 'Navigation menu')}
+            aria-expanded={menu}
+            aria-controls='site-nav'
+            onClick={() => setMenu(!menu)}
+          >
+            {menu ? <X size={19} /> : <Menu size={19} />}
+          </button>
+          <nav id='site-nav' aria-label={t('主导航', 'Main navigation')}>
+            <div className='menuLinks'>
+              <a href={base + '/archive'} aria-current={current('/archive')}>
+                {t('归档', 'Archive')}
               </a>
-            ))}
-          <div className='readerTools row'>
-            <button
-              className='icon'
-              aria-label={t('搜索', 'Search')}
-              title={t('搜索', 'Search')}
-              onClick={open}
-            >
-              <Search size={16} />
-            </button>
-            <a
-              href={switchTo}
-              className='icon'
-              aria-label={t('English', '简体中文')}
-              title={t('English', '简体中文')}
-            >
-              <Languages size={17} />
-            </a>
-            {article && (
-              <ReadingSettings
-                value={reading}
-                change={setReading}
-                lang={lang}
-              />
-            )}
-            <Theme lang={lang} />
-          </div>
-        </nav>
+              <a href={base + '/notes'} aria-current={current('/notes')}>
+                {t('动态', 'Notes')}
+              </a>
+              <a href={base + '/tags'} aria-current={current('/tags')}>
+                {t('标签', 'Tags')}
+              </a>
+              <a href={base + '/series'} aria-current={current('/series')}>
+                {t('合集', 'Series')}
+              </a>
+              {!!site.extensions &&
+                Object.entries(sections).map(
+                  ([key, bit]) =>
+                    (site.extensions! & bit) !== 0 && (
+                      <a
+                        key={key}
+                        href={base + '/~' + key}
+                        aria-current={current('/~' + key)}
+                      >
+                        {labels(lang)[key as keyof typeof sections]}
+                      </a>
+                    )
+                )}
+              {items
+                .filter(d => d.kind === 'page' && d.locale === lang)
+                .slice(0, 24)
+                .map(d => (
+                  <a
+                    key={d.id}
+                    href={d.path}
+                    aria-current={d.path === base + path ? 'page' : undefined}
+                  >
+                    {d.title}
+                  </a>
+                ))}
+            </div>
+            <div className='siteOptions row'>
+              <a
+                href={switchTo}
+                className='icon'
+                aria-label={t('English', '简体中文')}
+                title={t('English', '简体中文')}
+              >
+                <Languages size={17} />
+              </a>
+              <Theme lang={lang} />
+            </div>
+          </nav>
+        </div>
       </header>
       <main className='paper' data-width={article ? reading.width : undefined}>
         {article ? (
           <>
             <h1>{article.title}</h1>
             <div className='byline'>
-              {site.author} · {date(article.published_at)}{' '}
+              <span>
+                {site.author} · {date(article.published_at)}
+              </span>
               {Array.from(new Set(splitTags(article.tags))).map(s => (
                 <a key={s} href={base + '/tags/' + groupKey(s)}>
                   #{s}

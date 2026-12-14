@@ -132,6 +132,18 @@ test('install a bilingual journal and clean up without losing edits or reused im
     ).toHaveAttribute('href', path)
   }
   await page.goto('/archive')
+  await page.setViewportSize({ width: 320, height: 640 })
+  const menu = page.getByRole('button', { name: 'Navigation menu' })
+  await expect(nav.first()).toBeHidden()
+  await menu.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(nav.first()).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+  await expect(nav.first()).toBeHidden()
+  await menu.click()
+  await expect(page.getByRole('link', { name: '简体中文' })).toBeInViewport()
+  await page.setViewportSize({ width: 1280, height: 850 })
   await expect(page.getByRole('link', { name: '简体中文' })).toHaveAttribute(
     'href',
     '/zh-CN/archive'
