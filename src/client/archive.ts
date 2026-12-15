@@ -20,7 +20,6 @@ import { api } from './api'
 type Progress = (current: number, total: number) => void
 const manifest = catalog.safeExtend({ batch: z.uuid() })
 function* chunks(data: z.infer<typeof catalog>) {
-  if (!data.features) return
   for (const kind of sections)
     for (let offset = 0; offset < data.features[kind]; offset += chunkSize)
       yield { kind, offset, name: kind + '/' + offset + '.json' }
@@ -30,10 +29,7 @@ const count = (data: z.infer<typeof catalog>) =>
   data.drafts.length +
   data.revisions.length +
   data.media.length +
-  sections.reduce(
-    (n, k) => n + Math.ceil((data.features?.[k] ?? 0) / chunkSize),
-    0
-  )
+  sections.reduce((n, k) => n + Math.ceil(data.features[k] / chunkSize), 0)
 export async function exportSite(password: string, progress: Progress) {
   const snapshot = await load()
   const total = count(snapshot)
@@ -51,8 +47,7 @@ export async function exportSite(password: string, progress: Progress) {
       await api('backup/records?kind=' + kind + '&offset=' + offset)
     )
     if (
-      part.rows.length !==
-      Math.min(chunkSize, snapshot.features![kind] - offset)
+      part.rows.length !== Math.min(chunkSize, snapshot.features[kind] - offset)
     )
       throw new Error('changed')
     await write(name, part)
@@ -134,7 +129,7 @@ export async function restoreSite(
         part.kind !== kind ||
         part.offset !== offset ||
         part.rows.length !==
-          Math.min(chunkSize, snapshot.features![kind] - offset)
+          Math.min(chunkSize, snapshot.features[kind] - offset)
       )
         throw new Error('archive')
       await api(base + 'records', 'POST', part)

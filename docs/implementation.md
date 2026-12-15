@@ -87,19 +87,18 @@ include absolute language alternates.
 
 ## Backup and restore
 
-The browser creates a password-encrypted `inkheron-2` ZIP. Entries contain a
+The browser creates a password-encrypted `inkheron-1` ZIP. Entries contain a
 manifest, drafts, revision sources and original media. The manifest includes
 reading password digests and salts. File names expose opaque IDs. Keep the
 archive private. The administrator, session records, reader grants, recovery
 code and Worker secrets stay outside the archive.
 
-Version 2 adds series order, per-translation discussion settings, import keys
-and dates. The manifest records feature flags and counts. Encrypted pages of
-20 records hold comments including read state, daily aggregates and showcase
-entries. Tags and media references are rebuilt from revisions. API tokens
-and their digests are excluded. Restore accepts version 1 with empty extra
-tables, extensions and analytics off and site comments disabled. Older builds
-cannot read version 2. Quiesce edits, moderation and analytics during export.
+The manifest requires feature flags and record counts. Each translation
+includes its series order, discussion setting, import key and date.
+Encrypted pages of 20 records hold comments including read state, daily
+aggregates and showcase entries. Tags and media references are rebuilt from
+revisions. API tokens and their digests are excluded. Pause edits, moderation
+and analytics during export.
 The final transaction checks counts, parent links and the empty destination,
 including independent uploads and extension records.
 

@@ -74,9 +74,9 @@ preview before importing. New entries start as drafts by default.
 **Extensions** manages projects, albums and profiles in each language.
 Create scoped credentials under **Settings → API tokens**. See [API v1](docs/api.md).
 
-**Settings → Backup** exports an encrypted version 2 ZIP with saved content,
-revisions, redirects, settings, images, comments, extensions and traffic samples.
-Restore accepts versions 1 and 2. Keep the backup password separately.
+**Settings → Backup** exports an encrypted ZIP with saved content, revisions,
+redirects, settings, images, series, comments, extensions and traffic samples.
+Keep the backup password separately.
 Initialize an empty destination, sign in and select **Restore backup** there.
 The destination keeps its administrator. Unsynced local edits and deployment
 secrets are excluded. Editor export still downloads a single Markdown file.

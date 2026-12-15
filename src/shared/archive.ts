@@ -6,6 +6,10 @@ import { moderation, commentBody } from './comments'
 const stamp = z.number().int().min(0).max(253402300799999)
 const flag = z.union([z.literal(0), z.literal(1)])
 const count = z.number().int().min(0).max(5000000)
+const archiveSite = siteInfo.extend({
+  layout: siteInfo.shape.layout.unwrap(),
+  post_pattern: siteInfo.shape.post_pattern.unwrap(),
+})
 const features = z.object({
   comments_enabled: flag,
   analytics: flag,
@@ -74,11 +78,11 @@ const translation = z
     path: path.nullable(),
     visibility,
     trashed_at: stamp.nullable(),
-    comments_open: flag.default(1),
-    import_key: z.string().max(240).nullable().default(null),
-    suggested_at: stamp.nullable().default(null),
-    series_name: z.string().min(1).max(100).nullable().default(null),
-    position: z.number().int().min(0).max(999999).nullable().default(null),
+    comments_open: flag,
+    import_key: z.string().max(240).nullable(),
+    suggested_at: stamp.nullable(),
+    series_name: z.string().min(1).max(100).nullable(),
+    position: z.number().int().min(0).max(999999).nullable(),
     reader_salt: z.uuid().nullable(),
     reader_digest: z
       .string()
@@ -89,6 +93,7 @@ const translation = z
     t =>
       !!t.current_revision === !!t.path &&
       !!t.path === (t.published_at !== null) &&
+      (t.series_name === null) === (t.position === null) &&
       (t.visibility === 'password') === (!!t.reader_salt && !!t.reader_digest)
   )
 const revision = z.object({
@@ -105,17 +110,15 @@ export const archiveImage = z.object({
   mime: z.string(),
   created_at: stamp,
 })
-export const catalog = z
-  .object({
-    format: z.enum(['inkheron-1', 'inkheron-2']),
-    features: features.optional(),
-    site: siteInfo,
-    drafts: translation.array(),
-    revisions: revision.array(),
-    aliases: z.object({ path, translation_id: z.uuid() }).array(),
-    media: archiveImage.array(),
-  })
-  .refine(c => (c.format === 'inkheron-2') === !!c.features)
+export const catalog = z.object({
+  format: z.literal('inkheron-1'),
+  features,
+  site: archiveSite,
+  drafts: translation.array(),
+  revisions: revision.array(),
+  aliases: z.object({ path, translation_id: z.uuid() }).array(),
+  media: archiveImage.array(),
+})
 export const draftBackup = z
   .object({ entry: draft, meta: translation, aliases: path.array() })
   .refine(
@@ -129,8 +132,8 @@ export const revisionBackup = revision.extend({
   markdown: draft.shape.markdown,
 })
 export const restorePlan = z.object({
-  features: features.optional(),
-  site: siteInfo,
+  features,
+  site: archiveSite,
   drafts: z.number().int().nonnegative(),
   revisions: z.number().int().nonnegative(),
   media: z.number().int().nonnegative(),

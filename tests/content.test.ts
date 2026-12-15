@@ -27,15 +27,25 @@ it('groups translations and rewrites image links outside code', () => {
 })
 import { guest } from '../src/shared/comments'
 import { showcase } from '../src/shared/showcase'
-import { catalog } from '../src/shared/archive'
-it('rejects incomplete or unknown archive versions and strips credentials', () => {
+import { catalog, restorePlan } from '../src/shared/archive'
+it('requires complete backup settings and counts and strips credentials', () => {
   const data = {
     format: 'inkheron-1',
+    features: {
+      comments_enabled: 0,
+      analytics: 0,
+      extensions: 0,
+      comments: 0,
+      daily_views: 0,
+      showcases: 0,
+    },
     site: {
       name: 'Site',
       author: 'Writer',
       timezone: 'UTC',
       locale: 'en',
+      layout: 'index',
+      post_pattern: '/posts/{slug}',
       credential: 'sensitive',
     },
     drafts: [],
@@ -45,12 +55,48 @@ it('rejects incomplete or unknown archive versions and strips credentials', () =
     api_tokens: [{ digest: 'sensitive' }],
   }
   expect(JSON.stringify(catalog.parse(data))).not.toContain('sensitive')
-  expect(catalog.safeParse({ ...data, format: 'inkheron-2' }).success).toBe(
+  expect(catalog.safeParse({ ...data, features: undefined }).success).toBe(
     false
   )
+  expect(
+    catalog.safeParse({ ...data, site: { ...data.site, layout: undefined } })
+      .success
+  ).toBe(false)
+  const plan = { site: data.site, drafts: 0, revisions: 0, media: 0 }
+  expect(restorePlan.safeParse(plan).success).toBe(false)
+  expect(
+    restorePlan.safeParse({ ...plan, features: data.features }).success
+  ).toBe(true)
   expect(catalog.safeParse({ ...data, format: 'inkheron-9' }).success).toBe(
     false
   )
+})
+it('distinguishes missing draft metadata from explicit nulls in backups', () => {
+  const meta = {
+    id: crypto.randomUUID(),
+    created_at: 1,
+    updated_at: 1,
+    version: 1,
+    current_revision: null,
+    published_at: null,
+    path: null,
+    visibility: 'public',
+    trashed_at: null,
+    reader_salt: null,
+    reader_digest: null,
+    comments_open: 0,
+    import_key: null,
+    suggested_at: null,
+    series_name: null,
+    position: null,
+  }
+  const drafts = catalog.shape.drafts
+  expect(drafts.parse([meta])).toEqual([meta])
+  for (const key of Object.keys(meta))
+    expect(drafts.safeParse([{ ...meta, [key]: undefined }]).success, key).toBe(
+      false
+    )
+  expect(drafts.safeParse([{ ...meta, position: 1 }]).success).toBe(false)
 })
 it('restricts social links to web URLs and covers to local media IDs', () => {
   const item = {

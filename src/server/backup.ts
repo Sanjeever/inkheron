@@ -37,7 +37,7 @@ async function index() {
     ])
   return json(
     catalog.parse({
-      format: 'inkheron-2',
+      format: catalog.shape.format.value,
       features: features.results[0],
       site: settings.results[0],
       drafts: translations.results,
@@ -73,9 +73,9 @@ export function restoreStatements(batch: string, input: unknown) {
         s.timezone,
         s.locale,
         s.post_pattern,
-        f?.comments_enabled ?? 0,
-        f?.analytics ?? 0,
-        f?.extensions ?? 0
+        f.comments_enabled,
+        f.analytics,
+        f.extensions
       ),
     apply(`insert into contents(id,kind,created_at)
         select distinct payload->>'$.entry.content_id',payload->>'$.entry.kind',payload->>'$.meta.created_at'
