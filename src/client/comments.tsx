@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import type { Locale } from '../shared/content'
 import type { CommentRow } from '../shared/comments'
 import { words } from '../shared/ui'
@@ -25,7 +25,10 @@ export default function Comments({
   const [error, fail] = useState('')
   const [pending, sent] = useState(false)
   const [busy, set] = useState(false)
-  const field = useRef<HTMLTextAreaElement>(null)
+  const nameField = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    if (writing) nameField.current?.focus()
+  }, [writing])
   const widget = useRef<HTMLDivElement>(null)
   const turnstile = useRef<{ reset: () => void; remove: () => void } | null>(
     null
@@ -84,7 +87,6 @@ export default function Comments({
     reply(comment)
     sent(false)
     write(true)
-    requestAnimationFrame(() => field.current?.focus())
   }
   return (
     <section
@@ -137,7 +139,7 @@ export default function Comments({
       >
         <label>
           {t('昵称', 'Name')}
-          <input required name='name' maxLength={64} />
+          <input ref={nameField} required name='name' maxLength={64} />
         </label>
         {parent && (
           <button type='button' onClick={() => reply(undefined)}>
@@ -146,7 +148,7 @@ export default function Comments({
         )}
         <label>
           {t('评论', 'Comment')}
-          <textarea required ref={field} name='body' maxLength={2000} />
+          <textarea required name='body' maxLength={2000} />
         </label>
         {siteKey && <div ref={widget} />}
         <button className='primary' disabled={busy}>
