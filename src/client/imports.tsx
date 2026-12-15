@@ -138,7 +138,7 @@ export default function Imports({
           })
           row.saved = true
         }
-        if (publish)
+        if (publish && !row.item.hasHtml)
           await api('posts/' + entry.id + '/publish', 'POST', {
             version: 1,
             visibility: 'public',
@@ -210,12 +210,20 @@ export default function Imports({
               <summary>
                 {path} · {item?.entry.title} {item?.entry.locale}{' '}
                 {done
-                  ? publish
+                  ? publish && !item?.hasHtml
                     ? t('已提交发布', 'Publication saved')
                     : t('草稿已保存', 'Draft saved')
                   : saved
                     ? t('草稿已保存', 'Draft saved')
                     : ''}{' '}
+                {item?.hasHtml && !done && (
+                  <span className='importWarning'>
+                    {t(
+                      '含 HTML 或组件，排版需检查，将保存为草稿',
+                      'HTML or components need review. Will save as a draft.'
+                    )}
+                  </span>
+                )}
                 {error && <span role='alert'>{error}</span>}
               </summary>
               {item && (

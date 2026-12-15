@@ -1134,6 +1134,11 @@ test('install, sign in, publish a revision and restrict its image', async ({
       data.items.add(
         new File(['# Harbor\n\nFields'], 'harbor.md', { type: 'text/markdown' })
       )
+      data.items.add(
+        new File(['# Poem\n\n<figure>Line<br/>Line</figure>'], 'poem.md', {
+          type: 'text/markdown',
+        })
+      )
       return data
     })
     await page
@@ -1146,9 +1151,14 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.locator('.filePicker').dispatchEvent('drop', { dataTransfer })
     await dataTransfer.dispose()
     await page.getByLabel(/导入后公开发布/).check()
-    await page.getByText('导入并发布 · 1').click()
+    await expect(page.getByText(/含 HTML 或组件/)).toBeVisible()
+    await page.getByText('导入并发布 · 2').click()
     await expect(page.getByText(/已提交发布/)).toBeVisible()
     expect((await request.get('/posts/harbor')).status()).toBe(200)
+    await expect(
+      page.locator('summary').filter({ hasText: 'poem.md' })
+    ).toContainText('草稿已保存')
+    expect((await request.get('/posts/poem')).status()).toBe(404)
     await section(page, '设置')
   })
   await test.step('export an encrypted ZIP and restore to an independent empty Worker', async () => {

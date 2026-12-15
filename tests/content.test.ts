@@ -42,6 +42,16 @@ it('pairs localized VitePress paths and preserves old URLs without publishing dr
     prepare('docs/posts/drafts/private.md', 'Secret', 'en', groups, assets)
   ).toThrow('draft_folder')
 })
+it('flags embedded layouts but leaves code examples alone', () => {
+  const check = (text: string) =>
+    prepare('entry.md', text, 'en', new Map(), new Map()).hasHtml
+  expect(
+    check('<figure>\nA<br />B\n</figure>\n\n<style scoped>p{color:red}</style>')
+  ).toBe(true)
+  expect(check('Line<br/>break')).toBe(true)
+  expect(check('<ProjectList />')).toBe(true)
+  expect(check('```html\n<figure>\n```\n\n`<figure>`')).toBe(false)
+})
 it('groups translations and rewrites image links outside code', () => {
   const groups = new Map<string, string>()
   const files = new Map([

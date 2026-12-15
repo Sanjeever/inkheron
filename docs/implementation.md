@@ -130,6 +130,7 @@ dates with an offset or epoch milliseconds. Match translation_key or id, or
 pair `story.en.md` and `story.zh-CN.md`. Relative inline Markdown image links
 resolve within the package. Remote URLs are left alone. The preview checks
 language, slug, current and historical paths. Re-import never updates a draft.
+The importer flags HTML blocks and inline tags outside code and saves these files as drafts for review.
 Retry failed rows in the same tab. A failed publication keeps the saved draft.
 Review unused uploads if an import is abandoned.
 

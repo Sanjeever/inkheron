@@ -154,8 +154,10 @@ export function prepare(
   )
     throw new Error('invalid')
   const links: { from: number; to: number; file: File }[] = []
+  let hasHtml = false
   markdownLanguage.parser.parse(data.markdown).iterate({
     enter(node) {
+      if (node.name === 'HTMLBlock' || node.name === 'HTMLTag') hasHtml = true
       if (node.name !== 'URL' || node.node.parent?.name !== 'Image') return
       const ref = data.markdown.slice(node.from, node.to).replace(/^<|>$/g, '')
       if (/^(https?:|data:|\/\/|\/media\/)/i.test(ref)) return
@@ -172,5 +174,5 @@ export function prepare(
       links.push({ from: node.from, to: node.to, file })
     },
   })
-  return { entry, date, links, original_path }
+  return { entry, date, links, original_path, hasHtml }
 }

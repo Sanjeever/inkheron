@@ -97,6 +97,7 @@ YAML 支持 title、slug、description、tags、type、language、date、publish
 时间使用带时区的 ISO 日期或 Unix 毫秒。相同 translation_key 或 id 关联翻译，
 也可用 `story.en.md` 和 `story.zh-CN.md` 配对。包内相对路径的行内图片会上传到媒体库。
 保留外部链接。预览检查语言、slug、现有和历史路径。重复导入不会覆盖草稿。
+检测到代码以外的 HTML 块或行内标签时，导入器标记该文件，保留源码并存为草稿。
 在当前标签页重试失败项。发布失败时保留草稿，中断后可在媒体库检查未引用图片。
 
 VitePress 压缩包中，同一根目录下的 `posts/` 与 `en/posts/` 按相对路径配对，

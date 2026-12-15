@@ -869,6 +869,10 @@ label.row:has(> input:disabled) {
   padding: 16px 0;
   border-bottom: 1px solid var(--line);
 }
+.importWarning {
+  display: block;
+  color: var(--warning);
+}
 .lineItem summary {
   cursor: pointer;
 }
