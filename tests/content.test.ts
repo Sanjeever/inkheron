@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { makeDraft, pathFor, slugify, pattern } from '../src/shared/content'
 import { render, excerptText } from '../src/shared/markdown'
-import { fromMarkdown } from '../src/client/files'
+import { fromMarkdown, toMarkdown } from '../src/client/files'
 import { prepare } from '../src/client/import-files'
 it('pairs localized VitePress paths and preserves old URLs without publishing drafts', () => {
   const groups = new Map<string, string>()
@@ -51,6 +51,24 @@ it('flags embedded layouts but leaves code examples alone', () => {
   expect(check('Line<br/>break')).toBe(true)
   expect(check('<ProjectList />')).toBe(true)
   expect(check('```html\n<figure>\n```\n\n`<figure>`')).toBe(false)
+})
+it('keeps exported drafts and restricted imports out of public batch publishing', () => {
+  const load = (source: string) =>
+    prepare('letter.md', source, 'en', new Map(), new Map())
+  const draft = {
+    ...makeDraft('en'),
+    title: 'Letter',
+    markdown: 'Work in progress',
+  }
+  expect(load(toMarkdown(draft)).canPublish).toBe(false)
+  for (const access of ['private', 'password', 'unlisted'] as const) {
+    const exported = toMarkdown({ ...draft, draft_visibility: access })
+    expect(load(exported).entry.draft_visibility).toBe(access)
+    expect(
+      load('---\nvisibility: ' + access + '\n---\nLetter').canPublish
+    ).toBe(false)
+  }
+  expect(load('---\ndraft: false\n---\nLetter').canPublish).toBe(true)
 })
 it('groups translations and rewrites image links outside code', () => {
   const groups = new Map<string, string>()

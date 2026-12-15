@@ -84,6 +84,8 @@ Drop images into **Media** or select **Upload images**. **Settings → Data → 
 Markdown, linked images and ZIP files by drop or file picker. Review the
 preview before importing. New entries start as drafts by default.
 Files flagged for embedded HTML or components stay in drafts for layout review, even when publishing the batch.
+Drafts and files with restricted visibility also stay unpublished. The button shows how many files will be published.
+
 Use **Pages** for an About page, a project portfolio or a collection. Public pages appear in the navigation for their language.
 When the page list is empty, **Start with an About page** opens a draft with your author name.
 

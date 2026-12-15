@@ -96,8 +96,8 @@ code and Worker secrets stay outside the archive.
 
 The manifest requires feature flags and record counts. Each translation
 includes its discussion setting and import key. Drafts include
-visibility and publication time. Earlier development databases and backups
-without these fields are incompatible with the current baseline.
+visibility and publication time. Earlier databases and archives with notes,
+series or showcase records are incompatible with this baseline.
 Encrypted pages store 20 comments each, including read state. Restore rebuilds
 tags and image references from revisions. Pause edits and moderation during export.
 The final transaction checks counts, parent links and the empty destination,
@@ -131,6 +131,7 @@ pair `story.en.md` and `story.zh-CN.md`. Relative inline Markdown image links
 resolve within the package. Remote URLs are left alone. The preview checks
 language, slug, current and historical paths. Re-import never updates a draft.
 The importer flags HTML blocks and inline tags outside code and saves these files as drafts for review.
+Markdown exports contain the current working copy with `draft: true` and `visibility`. Batch publication skips drafts and any entry whose visibility is restricted. Reading passwords stay out of Markdown.
 Retry failed rows in the same tab. A failed publication keeps the saved draft.
 Review unused uploads if an import is abandoned.
 

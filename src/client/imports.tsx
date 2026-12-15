@@ -138,7 +138,7 @@ export default function Imports({
           })
           row.saved = true
         }
-        if (publish && !row.item.hasHtml)
+        if (publish && row.item.canPublish)
           await api('posts/' + entry.id + '/publish', 'POST', {
             version: 1,
             visibility: 'public',
@@ -154,6 +154,7 @@ export default function Imports({
     set(false)
   }
   const ready = rows.filter(r => !r.done && !r.blocked)
+  const eligible = ready.filter(r => r.item?.canPublish).length
   return (
     <fieldset className='stack discussion' disabled={busy}>
       <FilePicker
@@ -177,25 +178,29 @@ export default function Imports({
       {error && <p role='alert'>{error}</p>}
       {!!ready.length && (
         <>
-          <label className='row'>
-            <input
-              type='checkbox'
-              checked={publish}
-              disabled={rows.some(r => r.saved)}
-              onChange={e => enable(e.target.checked)}
-            />
-            {t(
-              '导入后公开发布（含定时）',
-              'Publish publicly after import (including schedules)'
-            )}
-          </label>
+          {eligible > 0 && (
+            <label className='row'>
+              <input
+                type='checkbox'
+                checked={publish}
+                disabled={rows.some(r => r.saved)}
+                onChange={e => enable(e.target.checked)}
+              />
+              {t(
+                '导入后公开发布（含定时）',
+                'Publish publicly after import (including schedules)'
+              )}
+            </label>
+          )}
           <button className='primary' onClick={run}>
             {ready.some(r => r.error)
-              ? t('重试失败项', 'Retry failed')
-              : publish
-                ? t('导入并发布', 'Import and publish')
-                : t('导入草稿', 'Import drafts')}{' '}
-            · {ready.length}
+              ? t('重试失败项', 'Retry failed') + ' · ' + ready.length
+              : publish && eligible
+                ? t(
+                    `导入 ${ready.length} 篇，发布 ${eligible} 篇`,
+                    `Import ${ready.length}, publish ${eligible}`
+                  )
+                : t('导入草稿', 'Import drafts') + ' · ' + ready.length}
           </button>
         </>
       )}
@@ -210,18 +215,20 @@ export default function Imports({
               <summary>
                 {path} · {item?.entry.title} {item?.entry.locale}{' '}
                 {done
-                  ? publish && !item?.hasHtml
+                  ? publish && item?.canPublish
                     ? t('已提交发布', 'Publication saved')
                     : t('草稿已保存', 'Draft saved')
                   : saved
                     ? t('草稿已保存', 'Draft saved')
                     : ''}{' '}
-                {item?.hasHtml && !done && (
+                {item && !item.canPublish && !done && (
                   <span className='importWarning'>
-                    {t(
-                      '含 HTML 或组件，排版需检查，将保存为草稿',
-                      'HTML or components need review. Will save as a draft.'
-                    )}
+                    {item.hasHtml
+                      ? t(
+                          '含 HTML 或组件，排版需检查，将保存为草稿',
+                          'HTML or components need review. Will save as a draft.'
+                        )
+                      : t('保留为草稿', 'Will stay a draft')}
                   </span>
                 )}
                 {error && <span role='alert'>{error}</span>}

@@ -1161,7 +1161,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await dataTransfer.dispose()
       await page.getByLabel(/导入后公开发布/).check()
       await expect(page.getByText(/含 HTML 或组件/)).toBeVisible()
-      await page.getByText('导入并发布 · 2').click()
+      await page.getByText('导入 2 篇，发布 1 篇').click()
       await expect(page.getByText(/已提交发布/)).toBeVisible()
       expect((await request.get('/posts/harbor')).status()).toBe(200)
       await expect(
@@ -1208,6 +1208,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     if (!bird || bird.directory) throw new Error('Missing exported post')
     const text = await bird.getData(new TextWriter())
     expect(text).toContain('title: Birdwatching')
+    expect(text).toContain('draft: true')
     const imageRef = /!\[Bird\]\(\.\.\/(media\/[\w-]+\.png)\)/.exec(text)
     expect(files.some(file => file.filename === imageRef?.[1])).toBe(true)
     expect(files.some(file => file.filename === 'manifest.json')).toBe(false)

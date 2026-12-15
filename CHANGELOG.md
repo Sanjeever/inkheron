@@ -12,7 +12,7 @@
 - Choose public, unlisted, private or password-protected access. Reading passwords grant temporary access to the article and its images.
 - Organize posts with tags. Filter entries by publication status or visibility and manage them in batches.
 - Upload and reuse images, check their format and dimensions, and review unused files before deleting them.
-- Preview and import Markdown files or ZIP archives with translations and local images. Pair VitePress posts by path and preserve their old links. Export a single draft or download all Markdown files and images together.
+- Preview and import Markdown files or ZIP archives with translations and local images. Pair VitePress posts by path and preserve their old links. Export a single draft or download all Markdown files and images together. Batch publishing skips drafts, restricted entries and files with embedded HTML.
 - Customize post URLs and redirect previous addresses after republication. Publish canonical URLs, language links, Open Graph metadata and JSON-LD.
 - Browse server-rendered articles, archives and full-text search results with matching excerpts. Subscribe through RSS or Atom and discover public content through the sitemap.
 - Adjust typography, resume reading, navigate headings, enlarge images and copy code. Choose a light or dark theme or follow the system. Desktop and mobile layouts support keyboard navigation and reduced motion.

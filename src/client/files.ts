@@ -31,6 +31,8 @@ export function toMarkdown(d: Draft, publishedAt?: number | null) {
   const header = stringify({
     id: content_id,
     type: kind,
+    draft: true,
+    visibility: d.draft_visibility,
     title,
     slug,
     language: locale,

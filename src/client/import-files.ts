@@ -5,6 +5,7 @@ import {
   locale,
   makeDraft,
   slugify,
+  visibility,
   type Locale,
 } from '../shared/content'
 import { readMarkdown } from './files'
@@ -141,6 +142,7 @@ export function prepare(
   const entry = draft.parse({
     ...makeDraft(lang, kind, groups.get(key)),
     ...data,
+    draft_visibility: visibility.parse(meta?.visibility ?? 'public'),
     title,
     slug,
   })
@@ -174,5 +176,7 @@ export function prepare(
       links.push({ from: node.from, to: node.to, file })
     },
   })
-  return { entry, date, links, original_path, hasHtml }
+  const canPublish =
+    !hasHtml && !meta?.draft && entry.draft_visibility === 'public'
+  return { entry, date, links, original_path, hasHtml, canPublish }
 }
