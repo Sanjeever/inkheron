@@ -8,6 +8,7 @@ import {
   ArrowUp,
   CornerDownLeft,
   Languages,
+  LayoutDashboard,
   LoaderCircle,
   LockKeyhole,
   Menu,
@@ -175,6 +176,7 @@ function Paper({
   const [reading, setReading] = useState(defaultReading)
   const archive = path === '/archive'
   const home = path === '/'
+  const adminLabel = t('管理后台', 'Admin dashboard')
   const page = before?.startsWith('p') ? Number(before.slice(1)) : 0
   const prev = page > 1 ? 'p' + (page - 1) : previous
   const current = (href: string) =>
@@ -466,9 +468,24 @@ function Paper({
         )}
         <footer className='row between'>
           <span>© {site.author}</span>
-          <a aria-label='RSS' href={base + '/feed.xml'}>
-            <Rss size={15} />
-          </a>
+          <div className='row'>
+            <a
+              className='icon'
+              href='/admin'
+              aria-label={adminLabel}
+              title={adminLabel}
+            >
+              <LayoutDashboard size={15} />
+            </a>
+            <a
+              className='icon'
+              aria-label='RSS'
+              title='RSS'
+              href={base + '/feed.xml'}
+            >
+              <Rss size={15} />
+            </a>
+          </div>
         </footer>
       </main>
       <dialog

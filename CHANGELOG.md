@@ -7,6 +7,7 @@
 ### Added
 
 - Create a single-author blog in English or Simplified Chinese with an optional sample draft and an About page template. Generate missing Cloudflare secrets in the browser before installation.
+- Open the admin dashboard from the footer of any reading page.
 - Preview, replace or reset the public site logo and favicon independently in Settings.
 - Write posts and pages with live Markdown preview, image insertion, lists, formatted paste, link fields and editable tables. Switch to source or split view for diagrams, equations and code. Recover local drafts after working offline.
 - Save visibility and publication time with each translation's draft. Read published revisions, compare changes and restore earlier text.

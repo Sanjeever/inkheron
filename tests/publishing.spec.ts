@@ -712,6 +712,14 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(link).toHaveAttribute('href', '/letters')
     await expect(reader.locator('a.post')).toHaveCount(1)
     await reader.screenshot({ path: testInfo.outputPath('listed.png') })
+    await reader.setViewportSize({ width: 320, height: 640 })
+    await reader.emulateMedia({ colorScheme: 'dark' })
+    await reader.getByLabel('Navigation menu').click()
+    await expect(link).toBeVisible()
+    await reader.screenshot({
+      path: testInfo.outputPath('listed-mobile.png'),
+      animations: 'disabled',
+    })
     await link.click()
     await expect(reader.getByLabel('Reading password')).toBeVisible()
     await editor.getByLabel('Close', { exact: true }).click()
@@ -720,7 +728,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       .click()
     await expect(editor.locator('.editStatus small')).toHaveText('Published')
     await reader.goto(origin)
-    await expect(link).toHaveCount(0)
+    await expect(reader.locator('a[href="/letters"]')).toHaveCount(0)
     expect(await (await request.get('/archive')).text()).not.toContain(
       '/letters'
     )
@@ -728,6 +736,25 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(reader.getByLabel('Reading password')).toBeVisible()
     await reader.close()
     await editor.close()
+  })
+  await test.step('open the dashboard from the footer with and without a session', async () => {
+    const guest = await browser.newPage({ locale: 'en-US' })
+    await guest.goto(origin)
+    const admin = guest.getByRole('link', { name: 'Admin dashboard' })
+    await expect(admin).toHaveAttribute('href', '/admin')
+    await expect(admin).toHaveAttribute('title', 'Admin dashboard')
+    await expect(guest.getByRole('link', { name: 'RSS' })).toHaveAttribute(
+      'href',
+      '/feed.xml'
+    )
+    await admin.press('Enter')
+    await expect(guest.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+    await guest.close()
+    const owner = await page.context().newPage()
+    await owner.goto('/archive')
+    await owner.getByRole('link', { name: 'Admin dashboard' }).click()
+    await expect(owner.getByRole('heading', { name: 'Posts' })).toBeVisible()
+    await owner.close()
   })
   const postId = randomUUID()
   const sample = process.env.INKHERON_SAMPLE
@@ -807,6 +834,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
     const reader = await page.context().newPage()
     const article = reader.locator('article')
     await reader.goto(publicPath)
+    await expect(
+      reader.getByRole('link', { name: '管理后台' })
+    ).toHaveAttribute('href', '/admin')
     await reader.getByLabel('阅读设置').click()
     await reader.getByRole('button', { name: '增大字号' }).click()
     await reader.getByRole('button', { name: '宽', exact: true }).click()

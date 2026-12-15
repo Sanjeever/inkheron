@@ -79,6 +79,8 @@ publication of each post applies the pattern and preserves previous URLs.
 
 ## Manage the blog
 
+Open **Admin dashboard** next to RSS in the footer to return to `/admin`.
+
 Enable **Show translation tools on this device** under **Settings → Advanced**
 to create a second language version from the post or page list.
 Edit tags in **Post settings**. **Media** lists saved
