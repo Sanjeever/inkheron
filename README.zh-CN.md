@@ -29,6 +29,10 @@ pnpm start:local
 
 默认创建空白站点，也可添加一篇尚未发布的示例草稿。
 
+如需重新开始，先停止开发服务，再运行 `pnpm reset:local`。该命令会永久删除
+`.wrangler/blog` 中的数据库和上传文件，保留 `.dev.vars`，重新建库并启动开发服务。
+如果设置了 `INKHERON_STATE_DIR`，命令会在删除数据前退出。
+
 初始迁移需要空数据库。新版在 `.wrangler/blog` 创建本地站点，原数据保留在
 `.wrangler/state`。移除短记和系列之前的开发版数据库与备份不兼容。
 如需指定其他目录，执行 `pnpm exec wrangler d1 migrations apply DB --local --persist-to <目录>`，

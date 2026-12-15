@@ -1,14 +1,19 @@
 import { existsSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
 import { randomBytes } from 'node:crypto'
 import { ready, server } from '@serenity-kit/opaque'
 
-if (process.argv.includes('--if-missing')) {
+const reset = process.argv.includes('--reset')
+if (reset || process.argv.includes('--if-missing')) {
   if (process.env.INKHERON_STATE_DIR)
     throw new Error(
       'For custom storage, run pnpm exec wrangler d1 migrations apply DB --local --persist-to <directory> and pnpm dev.'
     )
+  if (reset) {
+    await rm('.wrangler/blog', { recursive: true, force: true })
+    process.exit(0)
+  }
   if (existsSync('.wrangler/state') && !existsSync('.wrangler/blog'))
     console.log(
       'Starting a new blog in .wrangler/blog. Earlier data stays in .wrangler/state.'

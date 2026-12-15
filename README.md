@@ -30,6 +30,11 @@ on later starts. Losing `OPAQUE_SERVER_SETUP` invalidates the password record.
 
 Start with an empty blog or add one unpublished sample draft.
 
+To start over, stop the dev server and run `pnpm reset:local`. This permanently
+deletes the database and uploads in `.wrangler/blog`, keeps `.dev.vars` and
+restarts the server with a fresh database. If `INKHERON_STATE_DIR` is set,
+the command stops before deleting any data.
+
 The initial migrations require an empty database. The new local site uses
 `.wrangler/blog`. Earlier data stays in `.wrangler/state`. Development databases
 and backups from before the removal of notes and series are incompatible.
