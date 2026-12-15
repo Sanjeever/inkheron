@@ -53,6 +53,7 @@ import Library from './library'
 import { api, explain } from './api'
 import { downloadDraft, fromMarkdown } from './files'
 import { liveMarkdown } from './live-markdown'
+import { Insert } from './insert'
 import { RevisionPreview, type Revision } from './revision'
 import { SeriesPicker, updateSeries } from './series'
 import { deriveReaderKey } from '../shared/reader-key'
@@ -146,7 +147,12 @@ export default function Editor({ initial, local, lang, close }: Props) {
       }
     },
   })
+  const [insert, setInsert] = useState<'link' | 'table'>()
   function wrap(view: EditorView, left: string, right: string) {
+    if (left === 'link' || left === 'table') {
+      setInsert(left)
+      return true
+    }
     const { from, to } = view.state.selection.main
     const text = view.state.sliceDoc(from, to)
     const anchor = from + left.length
@@ -162,18 +168,12 @@ export default function Editor({ initial, local, lang, close }: Props) {
   const formats = [
     [Bold, t('加粗', 'Bold'), 'Mod-b', '**', '**'],
     [Italic, t('斜体', 'Italic'), 'Mod-i', '*', '*'],
-    [Link, t('链接', 'Link'), 'Mod-k', '[', '](https://)'],
+    [Link, t('链接', 'Link'), 'Mod-k', 'link', ''],
     [Code, t('代码', 'Code'), 'Mod-e', '`', '`'],
     [Heading2, t('标题 2', 'Heading 2'), 'Mod-Alt-2', '## ', ''],
     [Quote, t('引用', 'Quote'), 'Mod-Shift-.', '> ', ''],
     [Sigma, t('公式', 'Math'), 'Mod-Shift-m', '$', '$'],
-    [
-      Table,
-      t('表格', 'Table'),
-      'Mod-Alt-t',
-      '\n| ',
-      ' |  |\n| --- | --- |\n|  |  |\n',
-    ],
+    [Table, t('表格', 'Table'), 'Mod-Alt-t', 'table', ''],
   ] as const
   const path = 'posts/' + data.id
   function change(patch: Partial<Draft>, fromView = false) {
@@ -426,6 +426,17 @@ export default function Editor({ initial, local, lang, close }: Props) {
   }
   return (
     <main className='editor'>
+      {insert && (
+        <Insert
+          view={cm.current!}
+          kind={insert}
+          lang={lang}
+          close={() => {
+            setInsert(undefined)
+            requestAnimationFrame(() => cm.current?.focus())
+          }}
+        />
+      )}
       <header className='row between'>
         <div className='row editStatus'>
           <button

@@ -165,6 +165,32 @@ test('install, sign in, publish a revision and restrict its image', async ({
   }
   await page.keyboard.press('Enter')
   await expect(body).toBeFocused()
+  await test.step('insert links and edit a table without entering Markdown', async () => {
+    await body.fill('Journal')
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+k')
+    await expect(page.getByLabel('Link text')).toHaveValue('Journal')
+    await page.getByLabel('URL', { exact: true }).fill('https://example.org')
+    await page.getByRole('button', { name: 'Insert', exact: true }).click()
+    await page.keyboard.press('Control+End')
+    await page.getByRole('button', { name: 'Table', exact: true }).click()
+    await page.getByLabel('Row 1 column 1').fill('Place')
+    await page.getByLabel('Row 2 column 1').fill('Paris')
+    await page.getByRole('button', { name: 'Insert', exact: true }).click()
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    await page.getByRole('button', { name: 'Table', exact: true }).click()
+    await expect(page.getByLabel('Row 2 column 1')).toHaveValue('Paris')
+    await page.getByLabel('Row 2 column 1').fill('Kyoto')
+    await page.getByRole('button', { name: 'Update table' }).click()
+    await page.getByRole('button', { name: 'Preview', exact: true }).click()
+    await expect(page.locator('article td').first()).toHaveText('Kyoto')
+    await expect(page.locator('article a')).toHaveAttribute(
+      'href',
+      'https://example.org'
+    )
+    await page.getByRole('button', { name: 'Resume editing' }).click()
+  })
   const source =
     '## Introduction\n\nThis is **published**. Read [the journal](/) or use `pnpm dev`.\n\n'
   const example =
@@ -211,7 +237,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(body).toContainText('[the journal](/)')
   await body.focus()
   await page.keyboard.press('Control+End')
-  const upload = page.waitForResponse(r => r.url().includes('/api/v1/media?'))
+  const upload = page.waitForResponse(
+    r => r.request().method() === 'POST' && r.url().includes('/api/v1/media?')
+  )
   await page.getByRole('button', { name: 'Insert image' }).click()
   await page.locator('input[accept*="image/png"]').setInputFiles({
     name: 'sample.png',

@@ -1766,8 +1766,31 @@ dialog {
   box-shadow: var(--shadow);
 }
 .seriesDialog,
+.insertDialog,
 .revision {
   margin: auto;
+}
+.insertDialog {
+  width: min(94vw, 500px);
+  max-height: 90dvh;
+  padding: 20px;
+}
+.insertDialog .row:last-child {
+  justify-content: flex-end;
+}
+.tableInputs {
+  overflow: auto;
+  padding: 3px;
+}
+.tableInputs table {
+  width: 100%;
+}
+.tableInputs input {
+  min-width: 120px;
+}
+.tableInputs tr:first-child input {
+  font-weight: 600;
+  background: var(--surface);
 }
 .revision[open] {
   display: flex;
