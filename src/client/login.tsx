@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { Logo, Select, words, Theme } from '../shared/ui'
 import type { Locale } from '../shared/content'
 import { api, explain } from './api'
-import { deriveReaderKey } from '../shared/reader-key'
 
 export async function enroll(
   username: string,
@@ -86,17 +85,11 @@ export function Login({
         const message = await enroll(name, secret, {
           setup_key: info.setup_key,
         })
-        const keys = sample
-          ? {
-              zh_cn: await deriveReaderKey('river-2036', crypto.randomUUID()),
-              en: await deriveReaderKey('river-2036', crypto.randomUUID()),
-            }
-          : undefined
         await api('auth/setup', 'POST', {
           ...info,
           username: name,
           message,
-          sample: keys,
+          sample,
         })
       }
       await api('auth/verify', 'POST', await prove(name, secret))
@@ -140,29 +133,11 @@ export function Login({
             <div className='pair'>
               <label>
                 {t('站点名称', 'Site name')}
-                <input
-                  name='name'
-                  required
-                  maxLength={80}
-                  defaultValue={
-                    sample
-                      ? locale === 'en'
-                        ? 'Letters from Migratory Birds'
-                        : '候鸟来信'
-                      : ''
-                  }
-                />
+                <input name='name' required maxLength={80} />
               </label>
               <label>
                 {t('作者', 'Author')}
-                <input
-                  name='author'
-                  required
-                  maxLength={80}
-                  defaultValue={
-                    sample ? (locale === 'en' ? 'Lin Du' : '林渡') : ''
-                  }
-                />
+                <input name='author' required maxLength={80} />
               </label>
             </div>
             <details className='setupOptions'>
@@ -201,10 +176,7 @@ export function Login({
                 checked={sample}
                 onChange={e => setSample(e.target.checked)}
               />
-              {t(
-                '同时公开发布双语示例博客',
-                'Publish the bilingual sample blog'
-              )}
+              {t('添加一篇示例草稿', 'Add a sample draft')}
             </label>
           </>
         )}

@@ -20,12 +20,7 @@ This creates `.dev.vars` if missing, applies local migrations and opens
 The setup form closes once the site exists. Keep the file private and reuse it
 on later starts. Losing `OPAQUE_SERVER_SETUP` invalidates the password record.
 
-Setup defaults to an empty site. Select **Publish the bilingual sample blog**
-to include posts, projects, albums and a profile. Visit `/posts/rain`
-for Markdown examples. The public demo password for `/posts/2036` is `river-2036`.
-Change it before using the post for private writing. Sync drafts on all devices
-before removing samples in **Settings → Site**. Edited content, posts with new
-comments and images still in use are kept. Restored samples become ordinary content.
+Start with an empty blog or add one unpublished sample draft.
 
 The initial migrations require an empty database. To keep existing development
 data, choose a fresh directory with `pnpm db:migrate --persist-to .wrangler/letters`

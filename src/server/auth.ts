@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { ready, server } from 'opaque-worker'
-import { readerKey, siteInfo } from '../shared/content'
+import { siteInfo } from '../shared/content'
 
 export class HttpError extends Error {
   constructor(
@@ -81,10 +81,7 @@ export async function auth(request: Request, action: string) {
       )
       .first()
     const authenticated = !!site && (await signedIn(request))
-    const sample =
-      authenticated &&
-      !!(await db.prepare('select 1 from sample_items limit 1').first())
-    return json({ site, authenticated, sample })
+    return json({ site, authenticated })
   }
   if (action === 'account' || action === 'revoke') {
     if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
@@ -180,10 +177,8 @@ export async function auth(request: Request, action: string) {
       })
       return json({ response: result.registrationResponse })
     }
-    const { sample, ...info } = siteInfo
-      .extend({
-        sample: z.object({ zh_cn: readerKey, en: readerKey }).optional(),
-      })
+    const info = siteInfo
+      .extend({ sample: z.boolean().optional() })
       .parse(input)
     const create = db
       .prepare(
@@ -198,9 +193,36 @@ export async function auth(request: Request, action: string) {
         message,
         info.layout
       )
-    if (sample) {
-      const { installSample } = await import('./sample/install')
-      await installSample(create, info, sample, new URL(request.url).origin)
+    if (info.sample) {
+      const id = crypto.randomUUID()
+      const translation = crypto.randomUUID()
+      const now = Date.now()
+      const zh = info.locale === 'zh-CN'
+      await db.batch([
+        create,
+        db
+          .prepare(
+            "insert into contents(id,kind,created_at) values (?,'post',?)"
+          )
+          .bind(id, now),
+        db
+          .prepare(
+            'insert into content_translations(id,content_id,locale) values (?,?,?)'
+          )
+          .bind(translation, id, info.locale),
+        db
+          .prepare(
+            "insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,updated_at) values (?,1,?,'','','',?,'public',?)"
+          )
+          .bind(
+            translation,
+            zh ? '窗边的第一场雨' : 'Rain at the window',
+            zh
+              ? '## 清晨\n\n昨晚忘了关窗。醒来时，窗台上多了一排**小水珠**。\n\n> 今天的第一件事，给薄荷换个盆。'
+              : '## Morning\n\nI left the window open last night. By morning the sill held a row of **tiny drops**.\n\n> First thing today, repot the mint.',
+            now
+          ),
+      ])
     } else await create.run()
     return json({}, 201)
   }

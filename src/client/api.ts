@@ -25,7 +25,6 @@ export async function api<T = void>(
 export function explain(lang: Locale, error: unknown) {
   const t = words(lang)
   const messages: Record<string, string> = {
-    unsynced: t('请先同步本机草稿。', 'Sync local drafts first.'),
     missing: t(
       '找不到内容，可能已移到回收站。',
       'Content not found. Check the trash.'

@@ -61,7 +61,6 @@ export function restoreStatements(batch: string, input: unknown) {
   const f = plan.features
   return [
     marker('commit'),
-    db.prepare('delete from sample_items'),
     db
       .prepare(
         'update site set name=?,author=?,layout=?,timezone=?,locale=?,post_pattern=?,comments_enabled=?,analytics=?,extensions=? where id=1'
