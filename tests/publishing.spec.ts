@@ -178,6 +178,44 @@ test('install, sign in, publish a revision and restrict its image', async ({
   }
   await page.keyboard.press('Enter')
   await expect(body).toBeFocused()
+  await test.step('write paragraphs, verse and lists and paste formatted text', async () => {
+    await page.keyboard.type('One')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Two')
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.type('Three')
+    await page.getByRole('button', { name: 'Preview', exact: true }).click()
+    await expect(page.locator('article p')).toHaveCount(2)
+    await expect(page.locator('article p br')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Resume editing' }).click()
+    await body.fill('Apples\nPears')
+    await page.keyboard.press('Control+a')
+    await page.getByRole('button', { name: 'Numbered list' }).click()
+    await expect(body.locator('.cm-line')).toHaveText(['1. Apples', '2. Pears'])
+    await page.getByRole('button', { name: 'Bulleted list' }).click()
+    await expect(body.locator('.cm-line')).toHaveText(['- Apples', '- Pears'])
+    await page.keyboard.press('Control+a')
+    await body.evaluate(el => {
+      const clipboardData = new DataTransfer()
+      clipboardData.setData(
+        'text/html',
+        '<p>First <strong>light</strong></p><p><a href="https://example.org/">Second</a></p>'
+      )
+      el.dispatchEvent(
+        new ClipboardEvent('paste', {
+          clipboardData,
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+    })
+    await page.getByRole('button', { name: 'Preview', exact: true }).click()
+    await expect(page.locator('article strong')).toHaveText('light')
+    await expect(page.locator('article a')).toHaveText('Second')
+    await page.getByRole('button', { name: 'Resume editing' }).click()
+    await body.fill('')
+    await body.focus()
+  })
   await test.step('insert links and edit a table without entering Markdown', async () => {
     await page.getByRole('button', { name: 'Heading 2' }).click()
     await page.keyboard.type('Journal')

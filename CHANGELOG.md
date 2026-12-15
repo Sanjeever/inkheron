@@ -7,7 +7,7 @@
 ### Added
 
 - Create a single-author blog in English or Simplified Chinese with an optional sample draft.
-- Write posts and pages with live Markdown preview, image insertion, link fields and editable tables. Switch to source or split view for diagrams, equations and code. Recover local drafts after working offline.
+- Write posts and pages with live Markdown preview, image insertion, lists, formatted paste, link fields and editable tables. Switch to source or split view for diagrams, equations and code. Recover local drafts after working offline.
 - Save visibility and publication time with each translation's draft. Read published revisions, compare changes and restore earlier text.
 - Choose public, unlisted, private or password-protected access. Reading passwords grant temporary access to the article and its images.
 - Organize posts with tags. Filter entries by publication status or visibility and manage them in batches.

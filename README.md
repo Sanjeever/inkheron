@@ -38,6 +38,8 @@ Check offline edits on other devices before permanently deleting an image.
 Choose **Write post**. The editor opens in **Live preview**. Use the toolbar
 to format text, add links, insert images or fill in a table. Click a table
 row to edit it. **More** contains **Source** and, on wider screens, **Split**.
+In ordinary paragraphs, Enter starts a paragraph and Shift+Enter inserts a line break.
+Select lines to make a list. Pasting formatted text keeps headings, emphasis and links.
 
 Set visibility and publication time in **Post settings**. Both are saved
 with the draft. Check the audience on the publish button before publishing.

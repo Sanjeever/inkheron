@@ -33,6 +33,9 @@ import {
   Link,
   Code,
   Heading2,
+  Heading3,
+  List,
+  ListOrdered,
   Quote,
   Table,
   Undo,
@@ -52,7 +55,7 @@ import { MarkdownPreview } from './markdown-preview'
 import Library from './library'
 import { api, explain } from './api'
 import { downloadDraft, fromMarkdown } from './files'
-import { liveMarkdown } from './live-markdown'
+import { liveMarkdown, formatLines } from './live-markdown'
 import { Insert } from './insert'
 import { RevisionPreview, type Revision } from './revision'
 import { deriveReaderKey } from '../shared/reader-key'
@@ -171,26 +174,7 @@ export default function Editor({
       return true
     }
     const range = view.state.selection.main
-    if (!right) {
-      const line = view.state.doc.lineAt(range.from)
-      const remove = line.text.startsWith(left)
-      view.dispatch({
-        changes: {
-          from: line.from,
-          to: line.from + (remove ? left.length : 0),
-          insert: remove ? '' : left,
-        },
-        selection: remove
-          ? undefined
-          : {
-              anchor: range.anchor + left.length,
-              head: range.head + left.length,
-            },
-        userEvent: 'input.format',
-      })
-      view.focus()
-      return true
-    }
+    if (!right) return formatLines(view, left)
     const { from, to } = range
     const text = view.state.sliceDoc(from, to)
     const remove =
@@ -214,6 +198,9 @@ export default function Editor({
     [Italic, t('斜体', 'Italic'), 'Mod-i', '*', '*'],
     [Link, t('链接', 'Link'), 'Mod-k', 'link', ''],
     [Heading2, t('标题 2', 'Heading 2'), 'Mod-Alt-2', '## ', ''],
+    [Heading3, t('标题 3', 'Heading 3'), 'Mod-Alt-3', '### ', ''],
+    [List, t('无序列表', 'Bulleted list'), 'Mod-Shift-8', '- ', ''],
+    [ListOrdered, t('有序列表', 'Numbered list'), 'Mod-Shift-7', '1. ', ''],
     [Quote, t('引用', 'Quote'), 'Mod-Shift-.', '> ', ''],
     [Table, t('表格', 'Table'), 'Mod-Alt-t', 'table', ''],
   ] as const
@@ -336,6 +323,7 @@ export default function Editor({
       parent: host.current!,
       doc: data.markdown,
       extensions: [
+        formatting.of(mode === 'live' ? liveMarkdown : []),
         keymap.of([
           { key: 'Ctrl-End', run: cursorDocEnd },
           { key: 'Ctrl-Home', run: cursorDocStart },
@@ -347,7 +335,6 @@ export default function Editor({
         minimalSetup,
         syntaxHighlighting(classHighlighter),
         markdown({ base: markdownLanguage }),
-        formatting.of(mode === 'live' ? liveMarkdown : []),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': 'Markdown' }),
         EditorView.updateListener.of(event => {

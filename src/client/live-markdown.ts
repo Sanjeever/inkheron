@@ -1,3 +1,5 @@
+import TurndownService from 'turndown'
+import { keymap } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
 import type { EditorState, Range } from '@codemirror/state'
 import {
@@ -217,7 +219,76 @@ function decorate(view: EditorView) {
   return Decoration.set(ranges, true)
 }
 
-export const liveMarkdown = ViewPlugin.fromClass(
+const paste = new TurndownService({
+  headingStyle: 'atx',
+  codeBlockStyle: 'fenced',
+  bulletListMarker: '-',
+  emDelimiter: '*',
+})
+paste.remove(['script', 'style', 'iframe', 'object', 'noscript'])
+
+function insideCode(state: EditorState, pos: number) {
+  for (let node = syntaxTree(state).resolveInner(pos, -1); node;) {
+    if (['FencedCode', 'CodeBlock', 'InlineCode'].includes(node.name))
+      return true
+    if (!node.parent) break
+    node = node.parent
+  }
+  return false
+}
+
+function lineBreak(view: EditorView, soft: boolean) {
+  const { state } = view
+  const range = state.selection.main
+  const line = state.doc.lineAt(range.from)
+  // 代码、表格和列表交给 Markdown 的原生键位处理，避免破坏缩进和编号。
+  if (
+    view.composing ||
+    insideCode(state, range.from) ||
+    /^\s*(?:>|\||[-*+]\s|\d+[.)]\s)/.test(line.text)
+  )
+    return false
+  const newline = soft ? '  \n' : line.length ? '\n\n' : '\n'
+  view.dispatch({
+    ...state.replaceSelection(newline),
+    userEvent: 'input.type',
+    scrollIntoView: true,
+  })
+  return true
+}
+
+export function formatLines(view: EditorView, marker: string) {
+  const { state } = view
+  const { from, to } = state.selection.main
+  const start = state.doc.lineAt(from).number
+  const end = state.doc.lineAt(Math.max(from, to - 1)).number
+  const lines = Array.from({ length: end - start + 1 }, (_, i) =>
+    state.doc.line(start + i)
+  ).filter(line => start === end || line.text.trim())
+  const numbered = marker === '1. '
+  const remove = lines.every(line =>
+    numbered ? /^\d+\. /.test(line.text) : line.text.startsWith(marker)
+  )
+  const changes = state.changes(
+    lines.map((line, i) => {
+      const prefix = line.text.match(/^(?:#{1,6}|>|[-*+]|\d+[.)]) /)?.[0] ?? ''
+      return {
+        from: line.from,
+        to: line.from + prefix.length,
+        insert: remove ? '' : numbered ? i + 1 + '. ' : marker,
+      }
+    })
+  )
+  view.dispatch({
+    changes,
+    selection: { anchor: changes.mapPos(from, 1), head: changes.mapPos(to, 1) },
+    userEvent: 'input.format',
+  })
+  view.focus()
+  return true
+}
+
+const decorations = ViewPlugin.fromClass(
   class {
     decorations
     constructor(view: EditorView) {
@@ -247,3 +318,31 @@ export const liveMarkdown = ViewPlugin.fromClass(
       ),
   }
 )
+
+export const liveMarkdown = [
+  keymap.of([
+    { key: 'Enter', run: view => lineBreak(view, false) },
+    { key: 'Shift-Enter', run: view => lineBreak(view, true) },
+  ]),
+  EditorView.domEventHandlers({
+    paste(event, view) {
+      const data = event.clipboardData
+      const html = data?.getData('text/html')
+      if (
+        !html ||
+        data?.files.length ||
+        insideCode(view.state, view.state.selection.main.from)
+      )
+        return false
+      const text = paste.turndown(html)
+      if (!text) return false
+      view.dispatch({
+        ...view.state.replaceSelection(text),
+        userEvent: 'input.paste',
+        scrollIntoView: true,
+      })
+      return true
+    },
+  }),
+  decorations,
+]
