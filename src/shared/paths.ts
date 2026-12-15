@@ -1,4 +1,7 @@
 import type { Locale } from './content'
+export function siteIcon(id: string | null) {
+  return id === null ? '/heron.svg' : '/media/' + id
+}
 export function prefix(lang: Locale, base: Locale) {
   return lang === base ? '' : lang === 'en' ? '/en' : '/zh-CN'
 }

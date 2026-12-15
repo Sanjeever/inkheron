@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-router'
 import sheet from '../styles.css?url'
 import type { SiteData } from '../site'
+import { siteIcon } from '../shared/paths'
 function ReadingHead() {
   const tags = useTags()
   return tags
@@ -26,13 +27,10 @@ export const Route = createRootRouteWithContext<{
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { title: 'InkHeron' },
     ],
-    links: [
-      { rel: 'stylesheet', href: sheet },
-      { rel: 'icon', href: '/heron.svg' },
-    ],
+    links: [{ rel: 'stylesheet', href: sheet }],
   }),
   component: function Document() {
-    const lang = useRouter().options.context?.publication.data?.lang
+    const data = useRouter().options.context?.publication.data
     const reading = useMatches({
       select: matches =>
         matches.some(
@@ -40,8 +38,12 @@ export const Route = createRootRouteWithContext<{
         ),
     })
     return (
-      <html lang={lang} suppressHydrationWarning>
+      <html lang={data?.lang} suppressHydrationWarning>
         <head>
+          <link
+            rel='icon'
+            href={siteIcon(data ? data.site.favicon_id : null)}
+          />
           <script dangerouslySetInnerHTML={{ __html: theme }} />
           {reading ? <ReadingHead /> : <HeadContent />}
         </head>

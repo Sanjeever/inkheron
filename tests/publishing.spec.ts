@@ -374,6 +374,14 @@ test('install, sign in, publish a revision and restrict its image', async ({
     expect((await request.get(url)).status()).toBe(404)
     expect((await save(id, id)).ok()).toBe(true)
     expect((await request.get(url)).ok()).toBe(true)
+    const home = await browser.newPage({ javaScriptEnabled: false })
+    await home.goto(origin)
+    await expect(home.locator('.mast .logo img')).toHaveAttribute('src', url)
+    await expect(home.locator('link[rel="icon"]')).toHaveAttribute('href', url)
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+      'href',
+      '/heron.svg'
+    )
     expect(await (await page.request.get('/api/v1/media')).json()).toEqual([])
     const asset = '/api/v1/media/' + id
     expect((await page.request.delete(asset, { headers })).status()).toBe(409)
@@ -384,6 +392,13 @@ test('install, sign in, publish a revision and restrict its image', async ({
     ])
     expect((await save(null, id)).ok()).toBe(true)
     expect((await request.get(url)).ok()).toBe(true)
+    await home.reload()
+    await expect(home.locator('.mast .logo img')).toHaveAttribute(
+      'src',
+      '/heron.svg'
+    )
+    await expect(home.locator('link[rel="icon"]')).toHaveAttribute('href', url)
+    await home.close()
     expect((await save(null, null)).ok()).toBe(true)
     expect((await request.get(url)).status()).toBe(404)
   })

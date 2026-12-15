@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import type { PublicItem, ReaderSite, Locale } from './shared/content'
-import { prefix, splitTags, groupKey } from './shared/paths'
+import { prefix, splitTags, groupKey, siteIcon } from './shared/paths'
 import { Theme, words, Logo, useNavigationMenu } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
 import 'katex/dist/katex.min.css'
@@ -61,19 +61,17 @@ export function PublicSite({ data }: { data: SiteData | null }) {
       </main>
     )
   if (data.locked)
-    return (
-      <PasswordGate salt={data.locked} lang={data.lang} name={data.site.name} />
-    )
+    return <PasswordGate salt={data.locked} lang={data.lang} site={data.site} />
   return <Paper {...data} />
 }
 function PasswordGate({
   salt,
   lang,
-  name,
+  site,
 }: {
   salt: string
   lang: Locale
-  name: string
+  site: ReaderSite
 }) {
   const t = words(lang)
   const [busy, setBusy] = useState(false)
@@ -100,8 +98,8 @@ function PasswordGate({
         }}
       >
         <a className='logo' href='/'>
-          <img src='/heron.svg' alt='' width='28' height='28' />
-          {name}
+          <img src={siteIcon(site.logo_id)} alt='' width='28' height='28' />
+          {site.name}
         </a>
         <h1>{t('密码保护', 'Password protected')}</h1>
         <label>
@@ -247,7 +245,7 @@ function Paper({
     <div className='reader' lang={lang}>
       <header className='mast'>
         <a className='logo' href={base + '/'} aria-current={current('/')}>
-          <img src='/heron.svg' width='26' height='26' alt='' />
+          <img src={siteIcon(site.logo_id)} width='26' height='26' alt='' />
           <span>{site.name}</span>
         </a>
         <div className='readerTools row'>

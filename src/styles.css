@@ -137,6 +137,7 @@ a:hover {
 }
 .logo img {
   flex-shrink: 0;
+  object-fit: contain;
 }
 :focus-visible {
   outline: 2px solid var(--accent);
