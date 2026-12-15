@@ -175,6 +175,12 @@ export default function Editor({
           to: line.from + (remove ? left.length : 0),
           insert: remove ? '' : left,
         },
+        selection: remove
+          ? undefined
+          : {
+              anchor: range.anchor + left.length,
+              head: range.head + left.length,
+            },
         userEvent: 'input.format',
       })
       view.focus()

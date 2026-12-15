@@ -173,7 +173,12 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await page.keyboard.press('Enter')
   await expect(body).toBeFocused()
   await test.step('insert links and edit a table without entering Markdown', async () => {
-    await body.fill('Journal')
+    await page.getByRole('button', { name: 'Heading 2' }).click()
+    await page.keyboard.type('Journal')
+    await page.getByLabel('Title', { exact: true }).focus()
+    await expect(body.locator('.live-heading')).toHaveText('Journal')
+    await page.getByRole('button', { name: 'Heading 2' }).click()
+    await expect(body).toHaveText('Journal')
     await page.keyboard.press('Control+a')
     await page.getByRole('button', { name: 'Bold', exact: true }).click()
     await page.getByLabel('Title', { exact: true }).focus()
@@ -239,7 +244,8 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(body.locator('.live-strong')).toHaveText('published')
   await expect(body.locator('.live-code')).toHaveText('pnpm dev')
   await expect(body.locator('.live-link')).toHaveText('the journal')
-  await expect(body.locator('.live-block')).toContainText(['code'])
+  await expect(body.locator('.live-block')).toContainText(['const day = 14'])
+  await expect(body).not.toContainText('```')
   await body.locator('.live-strong').click()
   await expect(body).toContainText('**published**')
   await page.keyboard.press('Control+End')
@@ -1511,6 +1517,14 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await destination.request.get(target + '/api/v1/posts/' + entry.id)
     ).json()
     expect(draftCopy.markdown).toBe('Unpublished changes')
+    const [offline] = await (
+      await destination.request.get(target + '/api/v1/posts?q=Offline')
+    ).json()
+    const restored = await (
+      await destination.request.get(target + '/api/v1/posts/' + offline.id)
+    ).json()
+    expect(restored.draft_visibility).toBe('private')
+    expect(restored.draft_publish_at).toBeNull()
     expect(
       (
         await (
