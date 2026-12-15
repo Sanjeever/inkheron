@@ -5,7 +5,6 @@ import { Account, UnusedImages } from './client/account'
 import { Groups } from './client/groups'
 import { Moderation } from './client/moderation'
 import { Traffic } from './client/traffic'
-import { Tokens } from './client/tokens'
 import Library from './client/library'
 import { Pager, usePager } from './client/pager'
 import { BackupPanel } from './client/backup-panel'
@@ -512,7 +511,6 @@ export function Admin() {
                 [
                   ['site', t('站点', 'Site')],
                   ['account', t('账户', 'Account')],
-                  ['tokens', t('API 令牌', 'API tokens')],
                   ['images', t('图片清理', 'Cleanup')],
                   ['backup', t('备份', 'Backup')],
                 ] as const
@@ -636,8 +634,6 @@ export function Admin() {
                 </form>
               ) : section === 'account' ? (
                 <Account lang={lang} signedOut={() => run(refresh)} />
-              ) : section === 'tokens' ? (
-                <Tokens lang={lang} />
               ) : section === 'images' ? (
                 <UnusedImages lang={lang} />
               ) : (

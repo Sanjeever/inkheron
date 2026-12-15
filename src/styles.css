@@ -932,27 +932,6 @@ label.row:has(> input:disabled) {
   color: var(--accent);
   flex: 1;
 }
-.tokenScopes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
-  gap: 4px 14px;
-  min-width: 0;
-}
-.tokenScopes legend {
-  font-weight: 500;
-  font-size: 13px;
-  margin-bottom: 6px;
-}
-.tokenScopes label {
-  font-weight: 400;
-  font-size: 14px;
-}
-.account .tokenFields {
-  grid-template-columns: minmax(0, 1fr) minmax(110px, 30%);
-}
-.account .tokenFields input {
-  height: 40px;
-}
 .account form > button.primary {
   align-self: start;
 }
@@ -3074,7 +3053,7 @@ html:has(dialog:modal) {
   }
 }
 @media (max-width: 480px) {
-  .settingsBody fieldset > .pair:not(.tokenFields) {
+  .settingsBody fieldset > .pair {
     grid-template-columns: minmax(0, 1fr);
   }
 }

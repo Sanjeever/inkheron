@@ -82,7 +82,6 @@ Markdown, linked images and ZIP files by drop or file picker. Review the
 preview before importing. New entries start as drafts by default.
 Manage **Projects, albums & profile** under **Pages**. Reader navigation
 shows optional sections with public content in the current language.
-Create scoped credentials under **Settings → API tokens**. See [API v1](docs/api.md).
 
 For a VitePress blog, zip the post folders and referenced images together.
 For example, `docs/posts/2025/03/04-lake.md` and `docs/en/posts/2025/03/04-lake.md`

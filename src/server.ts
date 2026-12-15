@@ -16,7 +16,6 @@ import { backup } from './server/backup'
 import { traffic } from './server/traffic'
 import { importDrafts } from './server/imports'
 import { manageShowcase } from './server/showcase'
-import { authorize, tokens } from './server/tokens'
 import { discussion, moderate } from './server/comments'
 import { manageGroups } from './server/groups'
 
@@ -123,11 +122,6 @@ export default {
     try {
       if (path.startsWith('/api/v1/')) {
         const parts = path.slice(8).split('/')
-        if (request.headers.has('Authorization')) {
-          await authorize(request, parts)
-          if (parts[0] === 'media') return await manageMedia(request, url)
-          return await manage(request, parts)
-        }
         checkOrigin(request)
         if (parts[0] === 'comments')
           return await discussion(request, url, parts[1])
@@ -145,7 +139,6 @@ export default {
         if (parts[0] === 'showcase')
           return await manageShowcase(request, url, parts[1])
         if (parts[0] === 'imports') return await importDrafts(request)
-        if (parts[0] === 'tokens') return await tokens(request, parts[1])
         if (parts[0] === 'traffic') return await traffic(request)
         if (parts[0] === 'moderation') return await moderate(request, url)
         if (parts[0] === 'backup') return await backup(request, url, parts)

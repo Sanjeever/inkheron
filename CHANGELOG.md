@@ -20,7 +20,6 @@
 - Enable traffic sampling and compare page and referral shares over the last 30 days.
 - Publish optional project lists, album covers, profiles and social links in each language.
 - Change the administrator password, generate a one-time recovery code and revoke sessions.
-- Create scoped, expiring tokens for the [publishing API](docs/api.md).
 - Export an encrypted site backup with drafts, revisions, media, redirects, settings, series, comments, traffic samples and extensions. Restore it to an empty site.
 
 [Unreleased]: https://github.com/Sanjeever/inkheron/commits/main/

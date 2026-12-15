@@ -17,13 +17,11 @@ There is no separate service or content management CLI.
   `pnpm db:generate --name <name>`. Apply local changes with `pnpm db:migrate`.
 - `src/routes/$.tsx` loads public data with a server function. The admin
   application uses session-authenticated endpoints under `/api/v1`.
-  [Token API v1](api.md) lists bearer endpoints. Configure API_LIMIT for
-  per-client and per-token throttling. Dashboard operations require a session.
 
 ## Admin navigation
 
 TanStack Router validates the `tab`, `section` and `edit` search parameters on
-`/admin`. For example, `/admin?tab=settings&section=tokens` opens API tokens
+`/admin`. For example, `/admin?tab=settings&section=account` opens the account settings
 after sign-in. Draft links use the translation ID. Browser Back attempts to
 save pending editor changes before leaving. Lists adjust page size to the
 viewport and use the existing offset queries.
@@ -102,7 +100,7 @@ visibility and publication time. Earlier development databases and backups
 without these fields are incompatible with the current baseline.
 Encrypted pages of 20 records hold comments including read state, daily
 aggregates and showcase entries. Tags and media references are rebuilt from
-revisions. API tokens and their digests are excluded. Pause edits, moderation
+revisions. Pause edits, moderation
 and analytics during export.
 The final transaction checks counts, parent links and the empty destination,
 including independent uploads and extension records.

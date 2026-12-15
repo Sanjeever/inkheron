@@ -29,10 +29,6 @@ export function explain(lang: Locale, error: unknown) {
       '找不到内容，可能已移到回收站。',
       'Content not found. Check the trash.'
     ),
-    capacity: t(
-      '令牌已达 50 个，请先撤销旧令牌。',
-      'Revoke an old token before creating more than 50.'
-    ),
     duplicate: t(
       '内容重复或评论已关闭。',
       'Duplicate comment or discussion closed.'
