@@ -209,6 +209,21 @@ export default function Editor({
     [Sigma, t('公式', 'Math'), 'Mod-Shift-m', '$', '$'],
   ] as const
   const path = 'posts/' + data.id
+  const savedDraft = data.version > 0
+  useEffect(() => {
+    if (!panel || !savedDraft) return
+    let current = true
+    api<Snapshot[]>(path + '/history')
+      .then(rows => {
+        if (current) setHistory(rows)
+      })
+      .catch(error => {
+        if (current) setError(explain(lang, error))
+      })
+    return () => {
+      current = false
+    }
+  }, [panel, savedDraft, path, lang])
   function change(patch: Partial<Draft>, fromView = false) {
     expand([])
     const next = { ...current.current, ...patch }
@@ -626,10 +641,6 @@ export default function Editor({
             onClick={() => {
               showPanel(!panel)
               browse(false)
-              if (!panel && data.version)
-                act(async () =>
-                  setHistory(await api<Snapshot[]>(path + '/history'))
-                )
             }}
           >
             <Settings2 size={17} />
