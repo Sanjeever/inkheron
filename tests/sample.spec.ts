@@ -98,6 +98,8 @@ test('install a bilingual journal and clean up without losing edits or reused im
   const diff = page.getByRole('dialog')
   const history = page.getByText(/Revision history/)
   const versions = page.locator('.panel details button')
+  const unified = diff.getByRole('button', { name: 'Unified viewer' })
+  const split = diff.getByRole('button', { name: 'Side-by-side viewer' })
   await test.step('compare the live draft with the last publication in context', async () => {
     await page.keyboard.press('Escape')
     await page.locator('.cm-content').press('Control+Home')
@@ -114,19 +116,34 @@ test('install a bilingual journal and clean up without losing edits or reused im
     await expect(diff.getByText('## Forty minutes')).toHaveCount(0)
     await expect(diff.locator('ins').last()).toContainText('Postscript.')
     await expect(diff.locator('.revisionStats')).toContainText('+3−0')
-    const collapse = diff.getByRole('checkbox', {
+    const collapse = diff.getByRole('button', {
       name: 'Collapse unchanged sections',
     })
-    await expect(collapse).toBeChecked()
-    await collapse.uncheck()
+    await expect(collapse).toHaveAttribute('aria-pressed', 'true')
+    await expect(unified).toHaveAttribute('aria-pressed', 'true')
+    await expect(diff.locator('.revisionTools button')).toHaveText(['', '', ''])
+    await collapse.press('Space')
     await expect(diff.getByText('## Forty minutes')).toBeVisible()
     await expect(diff.getByText(/lines omitted/)).toHaveCount(0)
-    await collapse.check()
+    await split.click()
+    await expect(split).toHaveAttribute('aria-pressed', 'true')
+    await expect(collapse).toHaveAttribute('aria-pressed', 'false')
+    await expect(diff.getByText('## Forty minutes')).toHaveCount(2)
+    const top = diff.locator('.revisionRow').first()
+    await expect(top.locator('.revisionBlank:first-child')).toHaveCount(1)
+    await expect(top.locator('ins')).toContainText('Field notes')
+    await expect(diff.locator('.revisionRow').nth(1).locator('pre')).toHaveText(
+      [/The first thing a white egret/, /The first thing a white egret/]
+    )
+    await collapse.click()
     await expect(diff.getByText('## Forty minutes')).toHaveCount(0)
     const viewport = page.viewportSize()!
     await page.setViewportSize({ width: 320, height: 640 })
     await page.emulateMedia({ colorScheme: 'dark' })
     const lines = diff.locator('.revisionLines')
+    expect(await lines.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+    await unified.click()
+    await expect(collapse).toHaveAttribute('aria-pressed', 'true')
     expect(await lines.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
     await expect(
       diff.getByRole('button', { name: 'Load v2 into draft' })
@@ -145,12 +162,18 @@ test('install a bilingual journal and clean up without losing edits or reused im
   await expect(diff.locator('ins').first()).toContainText('What an Egret')
   await expect(diff.locator('del')).toContainText(['Fog. One egret'])
   await expect(diff.locator('ins')).toContainText(['Postscript. Two of them'])
+  await split.click()
+  await expect(diff.locator('.revisionPair del')).toContainText(
+    'The Flats in December'
+  )
+  await expect(diff.locator('.revisionPair ins')).toContainText('What an Egret')
   await page.keyboard.press('Escape')
   await expect(first).toBeVisible()
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
     'What an Egret Wrote in Water'
   )
   await first.click()
+  await expect(unified).toHaveAttribute('aria-pressed', 'true')
   await diff.getByRole('button', { name: 'Load v1 into draft' }).click()
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
     'The Flats in December'

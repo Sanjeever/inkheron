@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { revisionDiff } from '../src/client/revision-diff'
+import { revisionDiff, splitLines } from '../src/client/revision-diff'
 
 it('keeps three lines of Markdown on each side of a replacement', () => {
   const old = '前文\n## 示例\n\n    code\n旧段落\n\n下文\n结尾\n后记'
@@ -92,12 +92,24 @@ it('keeps the previous final line as context when appending a paragraph', () => 
 it('marks a changed final newline without counting it as another edit', () => {
   const diff = revisionDiff('end', 'end\n')!
   expect(diff).toMatchObject({ added: 1, removed: 1 })
-  expect(diff.hunks[0].lines.map(l => l.kind)).toEqual([
-    'removed',
-    'marker',
-    'added',
+  expect(diff.hunks[0].lines).toMatchObject([
+    { kind: 'removed', noNewline: true },
+    { kind: 'added' },
   ])
   expect(revisionDiff('a', 'b')!.hunks[0].lines).toHaveLength(2)
+})
+
+it('aligns replacements and leaves gaps on the shorter side of each edit', () => {
+  const diff = revisionDiff('A\nB\nC\nD\nE', 'X\nC\nY\nZ\nE')!
+  const pairs = splitLines(diff.hunks[0].lines)
+  expect(pairs.map(([left, right]) => [left?.text, right?.text])).toEqual([
+    ['A', 'X'],
+    ['B', undefined],
+    ['C', 'C'],
+    ['D', 'Y'],
+    [undefined, 'Z'],
+    ['E', 'E'],
+  ])
 })
 
 it('signals a full replacement when the edit limit is exceeded', () => {

@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronsDownUp, Columns2, Rows2 } from 'lucide-react'
 import type { Draft, Locale } from '../shared/content'
 import { words } from '../shared/ui'
-import { revisionDiff, type DiffLine } from './revision-diff'
+import { revisionDiff, splitLines, type DiffLine } from './revision-diff'
 
 const rows = {
   added: { Row: 'ins', sign: '+' },
@@ -31,7 +32,9 @@ export function RevisionPreview({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [collapsed, setCollapsed] = useState(true)
+  const [split, setSplit] = useState(false)
   const t = words(lang)
+  const collapseLabel = t('收起未更改的片段', 'Collapse unchanged sections')
   const body = useMemo(
     () => revisionDiff(revision.markdown, draft.markdown, collapsed),
     [draft.markdown, revision.markdown, collapsed]
@@ -52,46 +55,61 @@ export function RevisionPreview({
     return () => element.close()
   }, [])
   function renderLine(
-    { kind, oldLine, newLine, text }: DiffLine,
-    index: number
+    line: DiffLine | null,
+    index: number,
+    side?: 'left' | 'right'
   ) {
-    if (kind === 'marker')
-      return (
-        <div key={index} className='revisionMarker'>
-          {t('文件末尾无换行', 'No newline at end of file')}
-        </div>
-      )
+    if (!line) return <div key={index} className='revisionBlank' aria-hidden />
+    const { kind, oldLine, newLine, text } = line
     const { Row, sign } = rows[kind]
     return (
       <Row key={index} className='revisionLine'>
-        <span aria-hidden>{oldLine}</span>
-        <span aria-hidden>{newLine}</span>
+        {side !== 'right' && <span aria-hidden>{oldLine}</span>}
+        {side !== 'left' && <span aria-hidden>{newLine}</span>}
         <span>{sign}</span>
         <pre>{text}</pre>
+        {line.noNewline && (
+          <div className='revisionMarker'>
+            {t('文件末尾无换行', 'No newline at end of file')}
+          </div>
+        )}
       </Row>
     )
   }
+  function renderLines(lines: DiffLine[]) {
+    if (!split) return lines.map((line, index) => renderLine(line, index))
+    return splitLines(lines).map(([left, right], index) => (
+      <div className='revisionRow' key={index}>
+        {renderLine(left, 0, 'left')}
+        {renderLine(right, 1, 'right')}
+      </div>
+    ))
+  }
   function pair(removed: string, added: string) {
     return (
-      <>
-        {removed && (
+      <div className='revisionPair'>
+        {removed ? (
           <del>
             <span>−</span>
             <pre>{removed}</pre>
           </del>
+        ) : (
+          split && <div className='revisionBlank' aria-hidden />
         )}
-        {added && (
+        {added ? (
           <ins>
             <span>+</span>
             <pre>{added}</pre>
           </ins>
+        ) : (
+          split && <div className='revisionBlank' aria-hidden />
         )}
-      </>
+      </div>
     )
   }
   return (
     <dialog
-      className='revision'
+      className={split ? 'revision revisionSplit' : 'revision'}
       ref={dialog}
       aria-labelledby='compare-title'
       aria-describedby='compare-direction'
@@ -100,13 +118,11 @@ export function RevisionPreview({
         if (e.key === 'Escape') e.stopPropagation()
       }}
     >
-      <div className='revisionHead row between'>
-        <div>
-          <h2 id='compare-title'>{t('版本对比', 'Compare revision')}</h2>
-          <small id='compare-direction'>
-            v{version} → {t('当前草稿', 'Current draft')}
-          </small>
-        </div>
+      <div className='revisionHead'>
+        <h2 id='compare-title'>{t('版本对比', 'Compare revision')}</h2>
+        <small id='compare-direction' className={split ? 'sr-only' : undefined}>
+          v{version} → {t('当前草稿', 'Current draft')}
+        </small>
         {body && body.hunks.length > 0 && (
           <div className='revisionStats row'>
             <span className='sr-only'>
@@ -116,20 +132,52 @@ export function RevisionPreview({
             <span>−{body.removed}</span>
           </div>
         )}
+        {!same && (
+          <div className='revisionTools row'>
+            {bodyChanged && (body || !collapsed) && (
+              <button
+                className='icon'
+                title={collapseLabel}
+                aria-label={collapseLabel}
+                aria-pressed={collapsed}
+                onClick={() => setCollapsed(!collapsed)}
+              >
+                <ChevronsDownUp size={17} aria-hidden />
+              </button>
+            )}
+            <div
+              className='editModes'
+              role='group'
+              aria-label={t('对比视图', 'Diff layout')}
+            >
+              {(
+                [
+                  [false, Rows2, t('统一查看器', 'Unified viewer')],
+                  [true, Columns2, t('并排查看器', 'Side-by-side viewer')],
+                ] as const
+              ).map(([value, Icon, label]) => (
+                <button
+                  key={label}
+                  className='icon'
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={split === value}
+                  onClick={() => setSplit(value)}
+                >
+                  <Icon size={16} aria-hidden />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-      {bodyChanged && (body || !collapsed) && (
-        <div className='revisionTools row between'>
-          <label className='row'>
-            <input
-              type='checkbox'
-              checked={collapsed}
-              onChange={e => setCollapsed(e.target.checked)}
-            />
-            {t('收起未更改的片段', 'Collapse unchanged sections')}
-          </label>
-        </div>
-      )}
       <div className='revisionBody' tabIndex={0}>
+        {split && (
+          <div className='revisionSides'>
+            <span>v{version}</span>
+            <span>{t('当前草稿', 'Current draft')}</span>
+          </div>
+        )}
         {same && (
           <p>{t('与当前草稿一致。', 'This matches the current draft.')}</p>
         )}
@@ -156,7 +204,7 @@ export function RevisionPreview({
                         )}
                       </div>
                     )}
-                    {lines.map(renderLine)}
+                    {renderLines(lines)}
                   </Fragment>
                 ))}
               </div>

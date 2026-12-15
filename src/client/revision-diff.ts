@@ -1,10 +1,30 @@
 import { structuredPatch } from 'diff'
 
 export type DiffLine = {
-  kind: 'context' | 'added' | 'removed' | 'marker'
+  kind: 'context' | 'added' | 'removed'
   oldLine: number | null
   newLine: number | null
   text: string
+  noNewline?: boolean
+}
+
+export function splitLines(lines: DiffLine[]) {
+  const pairs: [DiffLine | null, DiffLine | null][] = []
+  let right = 0
+  for (const line of lines) {
+    if (line.kind === 'context') {
+      pairs.push([line, line])
+      right = pairs.length
+    } else if (line.kind === 'removed') {
+      pairs.push([line, null])
+    } else {
+      // 新增行优先与本段的删除行配对，余下的行在左侧留空。
+      if (right < pairs.length) pairs[right][1] = line
+      else pairs.push([null, line])
+      right++
+    }
+  }
+  return pairs
 }
 
 export function revisionDiff(
@@ -37,7 +57,7 @@ export function revisionDiff(
     for (const line of hunk.lines) {
       // 文件末尾换行标记属于上一行，不占用行号。
       if (line[0] === '\\') {
-        lines.push({ kind: 'marker', oldLine: null, newLine: null, text: '' })
+        lines[lines.length - 1].noNewline = true
         continue
       }
       const insert = line[0] === '+'
