@@ -34,6 +34,22 @@ it('merges touching context and counts the gap when changes move apart', () => {
   expect(split[1].lines.at(-1)).toMatchObject({ oldLine: null, newLine: 8 })
 })
 
+it('expands the beginning, middle and end without changing the edit counts', () => {
+  const context = 'unchanged\n'.repeat(9)
+  const old = [context, context, context].join('old\n')
+  const draft = old.replaceAll('old\n', 'new\n')
+  const compact = revisionDiff(old, draft)!
+  const full = revisionDiff(old, draft, false)!
+  expect(compact.hunks).toHaveLength(2)
+  expect(full).toMatchObject({ added: 2, removed: 2 })
+  expect(full.hunks).toHaveLength(1)
+  expect(full.hunks[0].omittedBefore).toBe(0)
+  const lines = full.hunks[0].lines
+  expect(lines).toHaveLength(31)
+  expect(lines[0].oldLine).toBe(1)
+  expect(lines.at(-1)?.newLine).toBe(29)
+})
+
 it('counts blank lines and handles either side being empty', () => {
   const body = '\ntext\n'
   expect(revisionDiff('', body)).toMatchObject({

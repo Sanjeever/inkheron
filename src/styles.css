@@ -1761,6 +1761,11 @@ dialog::backdrop {
 .revisionStats span:last-child {
   color: var(--alert);
 }
+.revisionTools {
+  padding: 0 var(--inset) 12px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
 .revisionActions {
   justify-content: flex-end;
   border-top: 1px solid var(--line);

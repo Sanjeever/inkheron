@@ -7,7 +7,11 @@ export type DiffLine = {
   text: string
 }
 
-export function revisionDiff(revision: string, draft: string) {
+export function revisionDiff(
+  revision: string,
+  draft: string,
+  collapsed = true
+) {
   if (revision === draft) return { hunks: [], added: 0, removed: 0 }
   // 两版都没有结尾换行时，追加段落不应把原来的末行算作替换。
   const suffix = !revision.endsWith('\n') && !draft.endsWith('\n') ? '\n' : ''
@@ -18,7 +22,7 @@ export function revisionDiff(revision: string, draft: string) {
     draft && draft + suffix,
     undefined,
     undefined,
-    { context: 3, timeout: 80, maxEditLength: 2000 }
+    { context: collapsed ? 3 : Infinity, timeout: 80, maxEditLength: 2000 }
   )
   if (!patch) return undefined
 

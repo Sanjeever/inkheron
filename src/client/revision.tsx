@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { Draft, Locale } from '../shared/content'
 import { words } from '../shared/ui'
 import { revisionDiff, type DiffLine } from './revision-diff'
@@ -30,10 +30,11 @@ export function RevisionPreview({
   apply: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [collapsed, setCollapsed] = useState(true)
   const t = words(lang)
   const body = useMemo(
-    () => revisionDiff(revision.markdown, draft.markdown),
-    [draft.markdown, revision.markdown]
+    () => revisionDiff(revision.markdown, draft.markdown, collapsed),
+    [draft.markdown, revision.markdown, collapsed]
   )
   const fields = {
     title: t('标题', 'Title'),
@@ -116,6 +117,18 @@ export function RevisionPreview({
           </div>
         )}
       </div>
+      {bodyChanged && (body || !collapsed) && (
+        <div className='revisionTools row between'>
+          <label className='row'>
+            <input
+              type='checkbox'
+              checked={collapsed}
+              onChange={e => setCollapsed(e.target.checked)}
+            />
+            {t('收起未更改的片段', 'Collapse unchanged sections')}
+          </label>
+        </div>
+      )}
       <div className='revisionBody' tabIndex={0}>
         {same && (
           <p>{t('与当前草稿一致。', 'This matches the current draft.')}</p>

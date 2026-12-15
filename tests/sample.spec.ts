@@ -114,6 +114,15 @@ test('install a bilingual journal and clean up without losing edits or reused im
     await expect(diff.getByText('## Forty minutes')).toHaveCount(0)
     await expect(diff.locator('ins').last()).toContainText('Postscript.')
     await expect(diff.locator('.revisionStats')).toContainText('+3−0')
+    const collapse = diff.getByRole('checkbox', {
+      name: 'Collapse unchanged sections',
+    })
+    await expect(collapse).toBeChecked()
+    await collapse.uncheck()
+    await expect(diff.getByText('## Forty minutes')).toBeVisible()
+    await expect(diff.getByText(/lines omitted/)).toHaveCount(0)
+    await collapse.check()
+    await expect(diff.getByText('## Forty minutes')).toHaveCount(0)
     const viewport = page.viewportSize()!
     await page.setViewportSize({ width: 320, height: 640 })
     await page.emulateMedia({ colorScheme: 'dark' })
