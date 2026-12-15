@@ -1071,14 +1071,17 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await test.step('preview a bilingual ZIP, retry one failed draft and prevent duplicates', async () => {
     const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false })
     await zip.add(
-      'entries/bird.en.md',
+      'docs/en/posts/2020/01/02-bird.md',
       new TextReader(
-        '---\ntitle: Birdwatching\ntags: [field]\ndate: 2020-01-02\n---\n![Bird](../bird.png)'
+        '---\ntitle: Birdwatching\ntags: [field]\ndate: 2020-01-02\n---\n![Bird](/bird.png)'
       )
     )
-    await zip.add('entries/bird.zh-CN.md', new TextReader('# 观鸟\n\n河边'))
     await zip.add(
-      'bird.png',
+      'docs/posts/2020/01/02-bird.md',
+      new TextReader('# 观鸟\n\n河边')
+    )
+    await zip.add(
+      'docs/public/bird.png',
       new Uint8ArrayReader(await (await page.request.get(image)).body())
     )
     const file = {
@@ -1106,6 +1109,18 @@ test('install, sign in, publish a revision and restrict its image', async ({
     expect(en.path).toBeNull()
     expect(en.translated).toBe(1)
     expect(en.draft_publish_at).toBe(Date.UTC(2020, 0, 2))
+    const oldPath = '/en/posts/2020/01/02-bird'
+    expect((await request.get(oldPath)).status()).toBe(404)
+    const published = await page.request.post(
+      '/api/v1/posts/' + en.id + '/publish',
+      { headers, data: { visibility: 'public', version: en.version } }
+    )
+    expect(published.ok()).toBeTruthy()
+    const redirect = await request.get(oldPath, { maxRedirects: 0 })
+    expect(redirect.status()).toBe(308)
+    expect(new URL(redirect.headers().location, origin).pathname).toBe(
+      '/posts/02-bird'
+    )
     const copy = await (await page.request.get('/api/v1/posts/' + en.id)).json()
     expect(copy.markdown).toMatch(/!\[Bird\]\(\/media\//)
     await picker.setInputFiles(file)

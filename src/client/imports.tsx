@@ -31,6 +31,8 @@ export default function Imports({
       return t('内容或地址冲突', 'Duplicate content or path')
     if (e instanceof Error && e.message === 'missing_image')
       return t('缺少关联图片', 'Missing image')
+    if (e instanceof Error && e.message === 'draft_folder')
+      return t('已跳过草稿目录', 'Draft folder excluded')
     return explain(lang, e)
   }
   async function preview(files: File[]) {
@@ -68,6 +70,7 @@ export default function Imports({
             title,
             slug,
             date: item.date,
+            original_path: item.original_path,
           })
           result.push({ path, item })
         } catch (e) {
@@ -76,7 +79,12 @@ export default function Imports({
             blocked: true,
             error:
               e instanceof Error &&
-              ['conflict', 'missing_image', 'incomplete'].includes(e.message)
+              [
+                'conflict',
+                'missing_image',
+                'incomplete',
+                'draft_folder',
+              ].includes(e.message)
                 ? message(e)
                 : explain(lang, new Error('invalid')),
           })
@@ -122,7 +130,12 @@ export default function Imports({
               urls.current.get(file) +
               markdown.slice(to)
           }
-          await api('imports', 'PUT', { ...entry, markdown, date })
+          await api('imports', 'PUT', {
+            ...entry,
+            markdown,
+            date,
+            original_path: row.item.original_path,
+          })
           row.saved = true
         }
         if (publish)
@@ -208,6 +221,12 @@ export default function Imports({
               {item && (
                 <>
                   <small>
+                    {item.original_path && (
+                      <>
+                        {t('原地址', 'Original URL')} {item.original_path}{' '}
+                        ·{' '}
+                      </>
+                    )}
                     {item.entry.slug} · {item.entry.tags}{' '}
                     {item.date !== null &&
                       new Date(item.date).toLocaleString(lang)}{' '}

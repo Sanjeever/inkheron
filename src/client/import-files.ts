@@ -91,9 +91,22 @@ export function prepare(
 ) {
   const { meta, ...data } = readMarkdown(source)
   const stem = path.replace(md, '')
+  const post = /^((?:.*?\/)?)(?:(en|zh-CN|zh)\/)?posts\/(.+)$/.exec(stem)
+  if (post && /^drafts\//i.test(post[3])) throw new Error('draft_folder')
+  const directoryLanguage =
+    post &&
+    (post[2] ||
+      (assets.has(post[1] + 'en/posts/' + post[3] + path.slice(stem.length))
+        ? 'zh-CN'
+        : base))
   const suffix = /\.(en|zh-CN|zh)$/i.exec(stem)
   const language = String(
-    meta?.language ?? meta?.lang ?? meta?.locale ?? suffix?.[1] ?? base
+    meta?.language ??
+      meta?.lang ??
+      meta?.locale ??
+      suffix?.[1] ??
+      directoryLanguage ??
+      base
   )
   const lang = locale.parse(
     /^zh(-cn)?$/i.test(language) ? 'zh-CN' : language.toLowerCase()
@@ -102,12 +115,29 @@ export function prepare(
     meta?.translation_key ??
       meta?.translationKey ??
       meta?.id ??
-      stem.replace(/\.(en|zh-CN|zh)$/i, '')
+      (post ? post[1] + 'posts/' + post[3] : stem).replace(
+        /\.(en|zh-CN|zh)$/i,
+        ''
+      )
   )
   if (!groups.has(key)) groups.set(key, crypto.randomUUID())
   const kind = draft.shape.kind.parse(meta?.type ?? meta?.kind ?? 'post')
   const title = data.title || stem.split('/').pop()!
-  const slug = slugify(data.slug || title)
+  const slug = slugify(
+    data.slug ||
+      (post
+        ? post[3]
+            .replace(/\.(en|zh-CN|zh)$/i, '')
+            .split('/')
+            .pop()!
+        : title)
+  )
+  const original_path =
+    post &&
+    kind === 'post' &&
+    /^[\p{L}\p{N}-]+(?:\/[\p{L}\p{N}-]+)*$/u.test(post[3])
+      ? '/' + (post[2] ? post[2] + '/' : '') + 'posts/' + post[3]
+      : null
   const entry = draft.parse({
     ...makeDraft(lang, kind, groups.get(key)),
     ...data,
@@ -132,11 +162,15 @@ export function prepare(
       const name = decodeURIComponent(
         new URL(ref, new URL(path, 'https://import.invalid/')).pathname.slice(1)
       )
-      const file = assets.get(name)
+      const file =
+        assets.get(name) ??
+        (post && ref.startsWith('/')
+          ? assets.get(post[1] + 'public/' + name)
+          : undefined)
       if (!file || !file.type.startsWith('image/'))
         throw new Error('missing_image')
       links.push({ from: node.from, to: node.to, file })
     },
   })
-  return { entry, date, links }
+  return { entry, date, links, original_path }
 }

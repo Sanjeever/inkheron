@@ -46,7 +46,10 @@ async function readDraft(id: string) {
   if (!item) throw new HttpError(404, 'missing')
   return item
 }
-export async function save(input: unknown, importKey?: string) {
+export async function save(
+  input: unknown,
+  source?: { key: string; original_path: string | null }
+) {
   const d = draft.parse(input)
   const db = env.DB
   const now = Date.now()
@@ -72,12 +75,20 @@ export async function save(input: unknown, importKey?: string) {
           .prepare(
             'insert into content_translations(id,content_id,locale,import_key) select ?,id,?,? from contents where id=? and kind=?'
           )
-          .bind(d.id, d.locale, importKey ?? null, d.content_id, d.kind),
+          .bind(d.id, d.locale, source?.key ?? null, d.content_id, d.kind),
         db
           .prepare(
             'insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_publish_at,updated_at) values(?,1,?,?,?,?,?,?,?,?)'
           )
           .bind(d.id, ...params),
+        ...(source?.original_path
+          ? [
+              db
+                .prepare(`insert into path_history(path,translation_id)
+          values (?,case when not exists(select 1 from content_translations where path=?) then ? end)`)
+                .bind(source.original_path, source.original_path, d.id),
+            ]
+          : []),
       ])
     } catch (e) {
       if (String(e).includes('constraint')) throw new HttpError(409, 'conflict')

@@ -3,6 +3,34 @@ import { makeDraft, pathFor, slugify, pattern } from '../src/shared/content'
 import { render, excerptText } from '../src/shared/markdown'
 import { fromMarkdown } from '../src/client/files'
 import { prepare } from '../src/client/import-files'
+it('pairs localized VitePress paths and preserves old URLs without publishing drafts', () => {
+  const groups = new Map<string, string>()
+  const picture = new File(['img'], 'lake.png', { type: 'image/png' })
+  const assets = new Map([['docs/public/lake.png', picture]])
+  const zh = prepare(
+    'docs/posts/2025/03/04-lake.md',
+    '# 湖\n\n![湖](/lake.png)',
+    'zh-CN',
+    groups,
+    assets
+  )
+  const en = prepare(
+    'docs/en/posts/2025/03/04-lake.md',
+    '# Lake\n\nWater',
+    'zh-CN',
+    groups,
+    assets
+  )
+  expect(zh.entry.content_id).toBe(en.entry.content_id)
+  expect(zh.links[0].file).toBe(picture)
+  expect(zh.original_path).toBe('/posts/2025/03/04-lake')
+  expect(en.original_path).toBe('/en/posts/2025/03/04-lake')
+  expect(en.entry.locale).toBe('en')
+  expect(en.entry.slug).toBe('04-lake')
+  expect(() =>
+    prepare('docs/posts/drafts/private.md', 'Secret', 'en', groups, assets)
+  ).toThrow('draft_folder')
+})
 it('groups translations and rewrites image links outside code', () => {
   const groups = new Map<string, string>()
   const files = new Map([
