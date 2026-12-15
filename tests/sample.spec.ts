@@ -62,6 +62,7 @@ test('install a bilingual journal and clean up without losing edits or reused im
     const view = page.getByRole('link', { name: 'View', exact: true })
     await expect(view).toBeInViewport()
     await expect(view).toHaveAttribute('href', '/posts/egret')
+    await page.screenshot({ path: test.info().outputPath('editor-phone.png') })
     await expect(page.getByRole('button', { name: 'Publish' })).toBeInViewport({
       ratio: 1,
     })

@@ -312,6 +312,7 @@ export function Admin() {
           key={active.initial.id}
           lang={lang}
           initial={active.initial}
+          commentsEnabled={!!site.comments_enabled}
           local={active.local}
           close={closeEditor}
         />

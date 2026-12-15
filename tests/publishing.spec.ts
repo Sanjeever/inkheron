@@ -175,6 +175,11 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await test.step('insert links and edit a table without entering Markdown', async () => {
     await body.fill('Journal')
     await page.keyboard.press('Control+a')
+    await page.getByRole('button', { name: 'Bold', exact: true }).click()
+    await page.getByLabel('Title', { exact: true }).focus()
+    await expect(body.locator('.live-strong')).toHaveText('Journal')
+    await page.getByRole('button', { name: 'Bold', exact: true }).click()
+    await expect(body).toHaveText('Journal')
     await page.keyboard.press('Control+k')
     await expect(page.getByLabel('Link text')).toHaveValue('Journal')
     await page.getByLabel('URL', { exact: true }).fill('https://example.org')
@@ -189,6 +194,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(page.getByLabel('Row 2 column 1')).toHaveValue('Paris')
     await page.getByLabel('Row 2 column 1').fill('Kyoto')
     await page.getByRole('button', { name: 'Update table' }).click()
+    await page.screenshot({ path: testInfo.outputPath('table.png') })
     await page.getByRole('button', { name: 'Preview', exact: true }).click()
     await expect(page.locator('article td').first()).toHaveText('Kyoto')
     await expect(page.locator('article a')).toHaveAttribute(
@@ -233,6 +239,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(body.locator('.live-strong')).toHaveText('published')
   await expect(body.locator('.live-code')).toHaveText('pnpm dev')
   await expect(body.locator('.live-link')).toHaveText('the journal')
+  await expect(body.locator('.live-block')).toContainText(['code'])
   await body.locator('.live-strong').click()
   await expect(body).toContainText('**published**')
   await page.keyboard.press('Control+End')

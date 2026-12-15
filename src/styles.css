@@ -1625,6 +1625,16 @@ label.row:has(> input:disabled) {
   font-weight: 610;
   letter-spacing: -0.02em;
 }
+.live .cm-line.live-block {
+  padding-inline: 16px;
+  font: 14px/1.65 var(--mono);
+  background: var(--surface);
+}
+.live .cm-line.live-quote {
+  border-left: 3px solid var(--control);
+  color: var(--muted);
+  padding-left: 16px;
+}
 .live .live-h1 {
   font-size: 1.56em;
 }

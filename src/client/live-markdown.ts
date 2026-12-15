@@ -131,7 +131,43 @@ function decorate(view: EditorView) {
           }
           return false
         }
-        if (name === 'FencedCode' || name === 'CodeBlock') return false
+        if (name === 'FencedCode') {
+          const first = state.doc.lineAt(start)
+          const last = state.doc.lineAt(end)
+          const closed =
+            node.node.lastChild?.name === 'CodeMark' &&
+            last.number !== first.number
+          for (
+            let i = Math.max(first.number, state.doc.lineAt(from).number);
+            i <= Math.min(last.number, state.doc.lineAt(to).number);
+            i++
+          ) {
+            const line = state.doc.line(i)
+            const marker = i === first.number || (closed && i === last.number)
+            if (
+              marker &&
+              !active.some(r => r.from <= line.to && r.to >= line.from)
+            ) {
+              ranges.push(Decoration.replace({}).range(line.from, line.to))
+            }
+            ranges.push(
+              Decoration.line({ class: 'live-block' }).range(line.from)
+            )
+          }
+          return false
+        }
+        if (name === 'QuoteMark') {
+          const line = state.doc.lineAt(start)
+          if (start === line.from) {
+            ranges.push(
+              Decoration.line({ class: 'live-quote' }).range(line.from)
+            )
+            if (!active.some(r => r.from <= end && r.to >= start))
+              ranges.push(Decoration.replace({}).range(start, end))
+          }
+          return false
+        }
+        if (name === 'CodeBlock') return false
         const heading = name.startsWith('ATXHeading')
         const style = inlineStyles[name]
         if (!heading && !style) return

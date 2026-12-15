@@ -65,9 +65,21 @@ type Snapshot = {
   version: number
   created_at: number
 }
-type Props = { initial: Draft; local?: Draft; lang: Locale; close: () => void }
+type Props = {
+  initial: Draft
+  local?: Draft
+  lang: Locale
+  close: () => void
+  commentsEnabled: boolean
+}
 type Mode = 'write' | 'live' | 'split' | 'preview'
-export default function Editor({ initial, local, lang, close }: Props) {
+export default function Editor({
+  initial,
+  local,
+  lang,
+  close,
+  commentsEnabled,
+}: Props) {
   const t = words(lang)
   const [data, update] = useState(() => draft.parse(initial))
   const [meta, setMeta] = useState(initial as Partial<Entry>)
@@ -153,11 +165,32 @@ export default function Editor({ initial, local, lang, close }: Props) {
       setInsert(left)
       return true
     }
-    const { from, to } = view.state.selection.main
+    const range = view.state.selection.main
+    if (!right) {
+      const line = view.state.doc.lineAt(range.from)
+      const remove = line.text.startsWith(left)
+      view.dispatch({
+        changes: {
+          from: line.from,
+          to: line.from + (remove ? left.length : 0),
+          insert: remove ? '' : left,
+        },
+        userEvent: 'input.format',
+      })
+      view.focus()
+      return true
+    }
+    const { from, to } = range
     const text = view.state.sliceDoc(from, to)
-    const anchor = from + left.length
+    const remove =
+      from >= left.length &&
+      view.state.sliceDoc(from - left.length, from) === left &&
+      view.state.sliceDoc(to, to + right.length) === right
+    const anchor = remove ? from - left.length : from + left.length
     view.dispatch({
-      changes: { from, to, insert: left + text + right },
+      changes: remove
+        ? { from: anchor, to: to + right.length, insert: text }
+        : { from, to, insert: left + text + right },
       selection: { anchor, head: anchor + text.length },
       scrollIntoView: true,
       userEvent: 'input.format',
@@ -169,11 +202,13 @@ export default function Editor({ initial, local, lang, close }: Props) {
     [Bold, t('加粗', 'Bold'), 'Mod-b', '**', '**'],
     [Italic, t('斜体', 'Italic'), 'Mod-i', '*', '*'],
     [Link, t('链接', 'Link'), 'Mod-k', 'link', ''],
-    [Code, t('代码', 'Code'), 'Mod-e', '`', '`'],
     [Heading2, t('标题 2', 'Heading 2'), 'Mod-Alt-2', '## ', ''],
     [Quote, t('引用', 'Quote'), 'Mod-Shift-.', '> ', ''],
-    [Sigma, t('公式', 'Math'), 'Mod-Shift-m', '$', '$'],
     [Table, t('表格', 'Table'), 'Mod-Alt-t', 'table', ''],
+  ] as const
+  const advancedFormats = [
+    [Code, t('代码', 'Code'), 'Mod-e', '`', '`'],
+    [Sigma, t('公式', 'Math'), 'Mod-Shift-m', '$', '$'],
   ] as const
   const path = 'posts/' + data.id
   function change(patch: Partial<Draft>, fromView = false) {
@@ -292,7 +327,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
         keymap.of([
           { key: 'Ctrl-End', run: cursorDocEnd },
           { key: 'Ctrl-Home', run: cursorDocStart },
-          ...formats.map(([, , key, left, right]) => ({
+          ...[...formats, ...advancedFormats].map(([, , key, left, right]) => ({
             key,
             run: (view: EditorView) => wrap(view, left, right),
           })),
@@ -407,16 +442,19 @@ export default function Editor({ initial, local, lang, close }: Props) {
       visibility === 'password' &&
       ((password && password.length < 8) ||
         (!password && meta.visibility !== 'password'))
-    )
+    ) {
+      browse(false)
+      showPanel(true)
       throw new Error('reader_required')
+    }
     await save()
     const saved = current.current
     if (saved !== lastStored.current) throw new Error('conflict')
     await api(path + '/publish', 'POST', {
       version: saved.version,
-      visibility,
+      visibility: saved.draft_visibility,
       reader_key:
-        visibility === 'password' && password
+        saved.draft_visibility === 'password' && password
           ? await deriveReaderKey(password, crypto.randomUUID())
           : undefined,
       published_at: saved.draft_publish_at ?? undefined,
@@ -454,7 +492,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
           >
             <ArrowLeft size={18} />
           </button>
-          <small>
+          <small role='status'>
             {saving
               ? t('同步中', 'Syncing')
               : changed
@@ -465,7 +503,10 @@ export default function Editor({ initial, local, lang, close }: Props) {
                     : t('已发布', 'Published')
                   : data.version
                     ? meta.path
-                      ? t('已保存，尚未发布修改', 'Unpublished changes')
+                      ? t(
+                          '修改已保存，尚未发布',
+                          'Changes saved, not published'
+                        )
                       : t('草稿已保存', 'Draft saved')
                     : t('草稿', 'Draft')}
           </small>
@@ -513,8 +554,8 @@ export default function Editor({ initial, local, lang, close }: Props) {
           >
             {(
               [
-                ['write', PenLine, t('源码', 'Source')],
                 ['live', NotebookPen, t('即时渲染', 'Live preview')],
+                ['write', PenLine, t('源码', 'Source')],
                 ['split', Columns2, t('分栏', 'Split')],
               ] as const
             ).map(([id, Icon, label]) => (
@@ -537,6 +578,21 @@ export default function Editor({ initial, local, lang, close }: Props) {
                 {label}
               </button>
             ))}
+            {mode !== 'preview' &&
+              advancedFormats.map(([Icon, name, key, left, right]) => (
+                <button
+                  key={key}
+                  className='icon'
+                  onClick={() => {
+                    more.current?.hidePopover()
+                    dismiss()
+                    wrap(cm.current!, left, right)
+                  }}
+                >
+                  <Icon size={16} />
+                  {name}
+                </button>
+              ))}
             <button
               className='icon'
               onClick={() => {
@@ -891,26 +947,28 @@ export default function Editor({ initial, local, lang, close }: Props) {
               ))}
             </Select>
           </label>
-          <label className='row'>
-            <input
-              type='checkbox'
-              disabled={busy}
-              checked={meta.comments_open !== 0}
-              onChange={e => {
-                const enabled = e.target.checked
-                act(async () => {
-                  await save()
-                  await api('moderation', 'POST', {
-                    action: 'configure',
-                    enabled,
-                    translation_id: data.id,
+          {commentsEnabled && (
+            <label className='row'>
+              <input
+                type='checkbox'
+                disabled={busy}
+                checked={meta.comments_open !== 0}
+                onChange={e => {
+                  const enabled = e.target.checked
+                  act(async () => {
+                    await save()
+                    await api('moderation', 'POST', {
+                      action: 'configure',
+                      enabled,
+                      translation_id: data.id,
+                    })
+                    setMeta(await api<Entry>(path))
                   })
-                  setMeta(await api<Entry>(path))
-                })
-              }}
-            />
-            {t('全站开启时允许评论', 'Allow comments when enabled site-wide')}
-          </label>
+                }}
+              />
+              {t('允许评论', 'Allow comments')}
+            </label>
+          )}
           {visibility === 'password' && (
             <label>
               {t('阅读密码', 'Reading password')}
