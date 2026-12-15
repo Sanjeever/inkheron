@@ -363,15 +363,17 @@ p[role='alert'] {
   color: var(--accent);
 }
 .siteTools {
-  display: grid;
-  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
 }
 .siteTools a {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  border-top: 1px solid var(--line);
-  padding-block: 14px;
+  gap: 4px;
+  padding-block: 8px;
 }
 #post-options {
   min-width: 160px;
