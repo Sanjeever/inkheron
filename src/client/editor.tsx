@@ -86,6 +86,10 @@ export default function Editor({
 }: Props) {
   const t = words(lang)
   const [data, update] = useState(() => draft.parse(initial))
+  const settingsLabel =
+    data.kind === 'page'
+      ? t('页面设置', 'Page settings')
+      : t('文章设置', 'Post settings')
   const [meta, setMeta] = useState(initial as Partial<Entry>)
   const visibility = data.draft_visibility
   const [password, setPassword] = useState('')
@@ -135,7 +139,9 @@ export default function Editor({
   const [error, setError] = useState('')
   const [saving, mark] = useState(false)
   const [busy, lock] = useState(false)
-  const [changed, dirty] = useState(!!local && initial.version === 0)
+  const [changed, dirty] = useState(
+    initial.version === 0 && !!(local || initial.markdown)
+  )
   const [onDevice, markOnDevice] = useState(!!local)
   async function storeLocal(value: Draft) {
     await set(key, value)
@@ -634,9 +640,9 @@ export default function Editor({
           </div>
           <button
             className='icon'
-            aria-label={t('文章设置', 'Post settings')}
+            aria-label={settingsLabel}
             ref={panelButton}
-            title={t('文章设置', 'Post settings')}
+            title={settingsLabel}
             aria-expanded={panel}
             onClick={() => {
               showPanel(!panel)
@@ -909,7 +915,7 @@ export default function Editor({
       {panel && (
         <aside className='panel stack'>
           <div className='row between'>
-            <h2>{t('文章设置', 'Post settings')}</h2>
+            <h2>{settingsLabel}</h2>
             <button
               className='icon'
               aria-label={t('关闭', 'Close')}
@@ -921,7 +927,9 @@ export default function Editor({
           </div>
           {error && <p role='alert'>{error}</p>}
           <label>
-            {t('文章地址', 'URL slug')}
+            {data.kind === 'page'
+              ? t('页面地址', 'Page address')
+              : t('文章地址', 'Post address')}
             <input
               value={data.slug}
               placeholder={slugify(data.title)}

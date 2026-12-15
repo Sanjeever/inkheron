@@ -43,10 +43,10 @@ test('prepare missing Worker secrets locally and recheck configuration', async (
   await expect(page.getByLabel('Setup key')).toHaveValue('')
 })
 
-test('offer one editable draft without publishing sample content', async ({
+test('start writing on a single-language site and opt in to translations', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   const password = randomUUID()
   await page.goto('/admin')
   const choice = page.getByLabel('Add a sample draft')
@@ -62,13 +62,40 @@ test('offer one editable draft without publishing sample content', async ({
   await expect(page.locator('.dashboard')).toBeVisible({ timeout: 20000 })
   const post = page.getByRole('button', { name: 'Rain at the window' })
   await expect(post).toBeVisible()
+  const translate = page.getByRole('button', { name: 'Translate', exact: true })
+  await expect(translate).toHaveCount(0)
   await expect(page.locator('.entryState')).toHaveText(['Draft'])
   expect(await (await request.get('/')).text()).not.toContain(
     'Rain at the window'
   )
+  await page.getByRole('link', { name: 'Pages', exact: true }).click()
+  await page.getByRole('button', { name: 'Start with an About page' }).click()
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
+    'About me'
+  )
+  await expect(page.locator('.cm-content')).toContainText('Writer')
+  await page.getByLabel('Page settings').click()
+  await expect(page.getByLabel('Page address')).toHaveValue('about')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'About me' })).toBeVisible()
+  expect((await request.get('/about')).status()).toBe(404)
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('link', { name: 'Advanced' }).click()
+  await page.getByLabel('Show translation tools on this device').check()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Saved', exact: true })
+  ).toBeVisible()
+  await page.reload()
+  await page.getByRole('link', { name: 'Posts', exact: true }).click()
+  await expect(translate).toBeVisible()
   await page.setViewportSize({ width: 320, height: 640 })
   await post.click()
   await expect(page.getByLabel('Title', { exact: true })).toBeEditable()
+  await expect(page.locator('.editActions > span')).toHaveText('EN')
+  await expect(page.getByLabel('Insert image')).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: testInfo.outputPath('narrow-editor.png') })
   await expect(page.getByRole('button', { name: 'Publish' })).toBeInViewport({
     ratio: 1,
   })

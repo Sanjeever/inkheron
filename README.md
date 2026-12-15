@@ -83,6 +83,7 @@ Markdown, linked images and ZIP files by drop or file picker. Review the
 preview before importing. New entries start as drafts by default.
 Files flagged for embedded HTML or components stay in drafts for layout review, even when publishing the batch.
 Use **Pages** for an About page, a project portfolio or a collection. Public pages appear in the navigation for their language.
+When the page list is empty, **Start with an About page** opens a draft with your author name.
 
 For a VitePress blog, zip the post folders and referenced images together.
 For example, `docs/posts/2025/03/04-lake.md` and `docs/en/posts/2025/03/04-lake.md`

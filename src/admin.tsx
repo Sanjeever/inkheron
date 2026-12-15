@@ -685,7 +685,7 @@ export function Admin() {
                   <optgroup label={t('访问权限', 'Visibility')}>
                     {Object.entries(access).map(([key, title]) => (
                       <option value={key} key={key}>
-                        {key === 'password' ? t('密码保护', 'Password') : title}
+                        {title}
                       </option>
                     ))}
                   </optgroup>
@@ -749,9 +749,32 @@ export function Admin() {
             ))}
             {visible.length === 0 && !localItems.length && !error && (
               <div className='empty' role='status'>
-                {loading
-                  ? t('加载中…', 'Loading…')
-                  : label(query || filter !== 'all' ? 'noResults' : 'empty')}
+                {loading ? (
+                  t('加载中…', 'Loading…')
+                ) : tab === 'page' && !query && filter === 'all' && !offset ? (
+                  <button
+                    className='secondary'
+                    onClick={() =>
+                      openDraft({
+                        ...makeDraft(site.locale, 'page'),
+                        title: words(site.locale)('关于我', 'About me'),
+                        slug: 'about',
+                        markdown: words(site.locale)(
+                          '你好，我是' +
+                            site.author +
+                            '。\n\n## 关于这个博客\n\n',
+                          'Hi, I’m ' +
+                            site.author +
+                            '.\n\n## About this blog\n\n'
+                        ),
+                      })
+                    }
+                  >
+                    {t('用「关于我」模板新建页面', 'Start with an About page')}
+                  </button>
+                ) : (
+                  label(query || filter !== 'all' ? 'noResults' : 'empty')
+                )}
               </div>
             )}
             {visible.map(d => {

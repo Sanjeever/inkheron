@@ -8,7 +8,7 @@ export function visibilityLabels(lang: Locale): Record<string, string> {
   const t = words(lang)
   return {
     public: t('公开', 'Public'),
-    unlisted: t('持链接可见', 'Anyone with link'),
+    unlisted: t('持链接可见', 'Anyone with the link'),
     password: t('凭密码访问', 'Password protected'),
     private: t('仅自己可见', 'Only me'),
   }
