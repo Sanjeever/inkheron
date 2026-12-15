@@ -44,7 +44,7 @@ export function RevisionPreview({
   const dialog = useRef<HTMLDialogElement>(null)
   const t = words(lang)
   const body = useMemo(
-    () => changes(draft.markdown, revision.markdown),
+    () => changes(revision.markdown, draft.markdown),
     [draft.markdown, revision.markdown]
   )
   const fields = {
@@ -92,7 +92,7 @@ export function RevisionPreview({
       <div className='revisionHead'>
         <h2 id='compare-title'>{t('版本对比', 'Compare revision')}</h2>
         <small>
-          {t('当前草稿', 'Current draft')} → v{version}
+          v{version} → {t('当前草稿', 'Current draft')}
         </small>
       </div>
       <div className='revisionBody' tabIndex={0}>
@@ -102,7 +102,7 @@ export function RevisionPreview({
         {keys.map(k => (
           <section key={k}>
             <h3>{fields[k]}</h3>
-            {pair(draft[k], revision[k])}
+            {pair(revision[k], draft[k])}
           </section>
         ))}
         {body.map(({ line, removed, added }) => (
@@ -117,7 +117,7 @@ export function RevisionPreview({
           {t('取消', 'Cancel')}
         </button>
         <button onClick={apply} className='primary' disabled={same}>
-          {t('载入草稿', 'Load into draft')}
+          {t(`将 v${version} 载入草稿`, `Load v${version} into draft`)}
         </button>
       </div>
     </dialog>

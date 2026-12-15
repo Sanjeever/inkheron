@@ -99,17 +99,20 @@ test('install a bilingual journal and clean up without losing edits or reused im
   const first = page.locator('.panel details button').last()
   await first.click()
   const diff = page.getByRole('dialog')
-  await expect(diff.locator('del').first()).toHaveText(/What an Egret/)
-  await expect(diff.locator('ins').first()).toContainText(
+  await expect(diff.getByText('v1 → Current draft')).toBeVisible()
+  await expect(diff.locator('del').first()).toContainText(
     'The Flats in December'
   )
+  await expect(diff.locator('ins').first()).toContainText('What an Egret')
+  await expect(diff.locator('del')).toContainText(['Fog. One egret'])
+  await expect(diff.locator('ins')).toContainText(['Postscript. Two of them'])
   await page.keyboard.press('Escape')
   await expect(first).toBeVisible()
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
     'What an Egret Wrote in Water'
   )
   await first.click()
-  await diff.getByText('Load into draft').click()
+  await diff.getByRole('button', { name: 'Load v1 into draft' }).click()
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
     'The Flats in December'
   )
