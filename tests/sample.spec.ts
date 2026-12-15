@@ -274,6 +274,8 @@ test('install a bilingual journal and clean up without losing edits or reused im
   expect((await covers.nth(1).boundingBox())?.y).toBe(firstCover?.y)
   await page.goto('/archive')
   const menu = page.getByRole('button', { name: 'Navigation menu' })
+  // 主题控件在页头完成客户端挂载后启用，此时菜单可以接收按键。
+  await expect(page.locator('.mast .themePicker select')).toBeEnabled()
   await expect(nav.first()).toBeHidden()
   await menu.press('Enter')
   await page.keyboard.press('Tab')
