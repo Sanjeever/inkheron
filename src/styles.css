@@ -1724,7 +1724,8 @@ label.row:has(> input:disabled) {
   align-items: center;
 }
 .revision {
-  width: min(760px, 94vw);
+  width: min(960px, 94vw);
+  --inset: clamp(10px, 3vw, 20px);
   max-height: 86dvh;
 }
 dialog {
@@ -1747,14 +1748,25 @@ dialog::backdrop {
 }
 .revisionHead,
 .revisionActions {
-  padding: 16px 20px;
+  padding: 16px var(--inset);
+  flex-wrap: wrap;
+}
+.revisionHead small {
+  color: var(--muted);
+}
+.revisionStats {
+  font: 500 13px var(--mono);
+  color: var(--success);
+}
+.revisionStats span:last-child {
+  color: var(--alert);
 }
 .revisionActions {
   justify-content: flex-end;
   border-top: 1px solid var(--line);
 }
 .revisionBody {
-  padding: 0 20px 20px;
+  padding: 0 var(--inset) var(--inset);
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -1774,11 +1786,13 @@ dialog::backdrop {
 }
 .revisionBody del,
 .revisionBody ins {
+  background: color-mix(in srgb, var(--change) 10%, transparent);
+  text-decoration: none;
+}
+.revisionBody section > :is(del, ins) {
   display: flex;
   gap: 12px;
   padding: 9px 12px;
-  background: color-mix(in srgb, var(--change) 10%, transparent);
-  text-decoration: none;
 }
 .revisionBody del {
   --change: var(--alert);
@@ -1787,7 +1801,7 @@ dialog::backdrop {
   --change: var(--success);
 }
 .revisionBody span {
-  color: var(--change);
+  color: var(--change, var(--muted));
   user-select: none;
 }
 .revisionBody pre {
@@ -1795,6 +1809,45 @@ dialog::backdrop {
   overflow-wrap: anywhere;
   min-width: 0;
   font: 13px/1.7 var(--mono);
+}
+.revisionLines {
+  display: grid;
+  grid-template-columns: max-content max-content 2.5ch minmax(0, 1fr);
+  font: 12px/22px var(--mono);
+}
+.revisionLine {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding-right: var(--inset);
+}
+.revisionLine span {
+  text-align: center;
+}
+.revisionLine span[aria-hidden] {
+  text-align: right;
+  min-width: 3ch;
+  padding-inline: clamp(4px, 1vw, 10px);
+  color: var(--muted);
+  border-right: 1px solid var(--line);
+}
+.revisionGap,
+.revisionMarker {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font:
+    12px/1.6 'Geist Variable',
+    sans-serif;
+  padding: 4px 12px;
+}
+.revisionGap {
+  text-align: center;
+  background: var(--surface);
+  border-block: 1px solid var(--line);
+}
+.revisionMarker {
+  grid-column-start: 4;
+  padding: 0 0 4px;
 }
 @media (max-height: 680px) {
   .panel > .row:first-child {

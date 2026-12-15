@@ -1,30 +1,18 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { diffLines } from 'diff'
+import { Fragment, useEffect, useMemo, useRef } from 'react'
 import type { Draft, Locale } from '../shared/content'
 import { words } from '../shared/ui'
+import { revisionDiff, type DiffLine } from './revision-diff'
+
+const rows = {
+  added: { Row: 'ins', sign: '+' },
+  removed: { Row: 'del', sign: '−' },
+  context: { Row: 'div', sign: '' },
+} as const
 
 export type Revision = Pick<
   Draft,
   'title' | 'description' | 'tags' | 'markdown'
 >
-
-function changes(from: string, to: string) {
-  // 超大范围重写时以整段替换展示，限制逐行比较的时间和内存。
-  const lines = diffLines(from, to, { timeout: 80, maxEditLength: 2000 })
-  if (!lines) return [{ line: 1, removed: from, added: to }]
-  const blocks: { line: number; removed: string; added: string }[] = []
-  let line = 1
-  for (const [i, part] of lines.entries()) {
-    if (part.removed) {
-      blocks.push({ line, removed: part.value, added: '' })
-    } else if (part.added) {
-      if (lines[i - 1]?.removed) blocks[blocks.length - 1].added = part.value
-      else blocks.push({ line, removed: '', added: part.value })
-    }
-    if (!part.added) line += part.count
-  }
-  return blocks
-}
 
 export function RevisionPreview({
   lang,
@@ -44,7 +32,7 @@ export function RevisionPreview({
   const dialog = useRef<HTMLDialogElement>(null)
   const t = words(lang)
   const body = useMemo(
-    () => changes(revision.markdown, draft.markdown),
+    () => revisionDiff(revision.markdown, draft.markdown),
     [draft.markdown, revision.markdown]
   )
   const fields = {
@@ -55,12 +43,33 @@ export function RevisionPreview({
   const keys = (Object.keys(fields) as Array<keyof typeof fields>).filter(
     k => draft[k] !== revision[k]
   )
-  const same = !keys.length && !body.length
+  const bodyChanged = revision.markdown !== draft.markdown
+  const same = !keys.length && !bodyChanged
   useEffect(() => {
     const element = dialog.current!
     element.showModal()
     return () => element.close()
   }, [])
+  function renderLine(
+    { kind, oldLine, newLine, text }: DiffLine,
+    index: number
+  ) {
+    if (kind === 'marker')
+      return (
+        <div key={index} className='revisionMarker'>
+          {t('文件末尾无换行', 'No newline at end of file')}
+        </div>
+      )
+    const { Row, sign } = rows[kind]
+    return (
+      <Row key={index} className='revisionLine'>
+        <span aria-hidden>{oldLine}</span>
+        <span aria-hidden>{newLine}</span>
+        <span>{sign}</span>
+        <pre>{text}</pre>
+      </Row>
+    )
+  }
   function pair(removed: string, added: string) {
     return (
       <>
@@ -84,16 +93,28 @@ export function RevisionPreview({
       className='revision'
       ref={dialog}
       aria-labelledby='compare-title'
+      aria-describedby='compare-direction'
       onCancel={cancel}
       onKeyDown={e => {
         if (e.key === 'Escape') e.stopPropagation()
       }}
     >
-      <div className='revisionHead'>
-        <h2 id='compare-title'>{t('版本对比', 'Compare revision')}</h2>
-        <small>
-          v{version} → {t('当前草稿', 'Current draft')}
-        </small>
+      <div className='revisionHead row between'>
+        <div>
+          <h2 id='compare-title'>{t('版本对比', 'Compare revision')}</h2>
+          <small id='compare-direction'>
+            v{version} → {t('当前草稿', 'Current draft')}
+          </small>
+        </div>
+        {body && body.hunks.length > 0 && (
+          <div className='revisionStats row'>
+            <span className='sr-only'>
+              {t('正文增删行数', 'Body line changes')}
+            </span>
+            <span>+{body.added}</span>
+            <span>−{body.removed}</span>
+          </div>
+        )}
       </div>
       <div className='revisionBody' tabIndex={0}>
         {same && (
@@ -105,12 +126,40 @@ export function RevisionPreview({
             {pair(revision[k], draft[k])}
           </section>
         ))}
-        {body.map(({ line, removed, added }) => (
-          <section key={line}>
-            <h3>{t('正文 · 第 ' + line + ' 行', 'Body · Line ' + line)}</h3>
-            {pair(removed, added)}
+        {bodyChanged && (
+          <section>
+            <h3>{t('正文', 'Body')}</h3>
+            {body ? (
+              <div className='revisionLines'>
+                {body.hunks.map(({ omittedBefore, lines }, i) => (
+                  <Fragment key={i}>
+                    {omittedBefore > 0 && (
+                      <div className='revisionGap'>
+                        {t(
+                          `省略 ${omittedBefore} 行`,
+                          omittedBefore === 1
+                            ? '1 line omitted'
+                            : `${omittedBefore} lines omitted`
+                        )}
+                      </div>
+                    )}
+                    {lines.map(renderLine)}
+                  </Fragment>
+                ))}
+              </div>
+            ) : (
+              <>
+                <p className='revisionGap'>
+                  {t(
+                    '改动范围较大，已按全文替换展示。',
+                    'Large change shown as a full replacement.'
+                  )}
+                </p>
+                {pair(revision.markdown, draft.markdown)}
+              </>
+            )}
           </section>
-        ))}
+        )}
       </div>
       <div className='revisionActions row'>
         <button onClick={cancel} className='secondary'>
