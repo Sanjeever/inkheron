@@ -968,6 +968,18 @@ export default function Editor({
               ))}
             </Select>
           </label>
+          {visibility === 'password' && (
+            <label className='row'>
+              <input
+                type='checkbox'
+                checked={data.draft_password_listed === 1}
+                onChange={e =>
+                  change({ draft_password_listed: e.target.checked ? 1 : 0 })
+                }
+              />
+              {t('公开列出', 'List publicly')}
+            </label>
+          )}
           {commentsEnabled && (
             <label className='row'>
               <input

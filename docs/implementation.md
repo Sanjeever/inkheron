@@ -33,7 +33,7 @@ revision history and publication time. A draft update requires the current
 version. A conflicting write returns HTTP 409. The editor stores local changes
 in IndexedDB after 300 ms and attempts a sync after five seconds of inactivity
 or 30 seconds of continuous input. An open editor can keep working offline.
-Each draft stores its own `draft_visibility` and nullable `draft_publish_at`
+Each draft stores `draft_visibility`, `draft_password_listed` and nullable `draft_publish_at`
 (epoch milliseconds). Saving these leaves reader access unchanged. The editor
 keeps a new reading password in memory until publication.
 
@@ -77,6 +77,12 @@ prompts. Replaced images stay in Media and follow their remaining references.
 
 ## Protected posts and URLs
 
+When publishing with a password, the Worker copies the saved draft's
+`draft_password_listed` flag to `password_listed`. A value of `1` lists posts
+on the home page and in the archive, and pages in the navigation for their language.
+Lists show a lock, title, URL and publication date for posts. The query omits
+protected descriptions, tags and attachments. Tag indexes include public content only.
+
 The browser derives a reading key with PBKDF2-SHA-256, 600,000 iterations and
 a fresh salt per password. D1 stores a digest. The derived proof is sensitive.
 Use HTTPS and keep request bodies out of logs. After a rate-limited unlock,
@@ -103,11 +109,8 @@ code and Worker secrets stay outside the archive.
 
 The manifest requires feature flags, record counts and both site image fields
 (`logo_id`, `favicon_id`). Each holds a media ID or `null` for the default.
-After applying the site icons migration, export a new backup before restoring
-to another site. Archives missing either field are rejected. Each translation
-includes its discussion setting and import key. Drafts include
-visibility and publication time. Earlier databases and archives with notes,
-series or showcase records are incompatible with this baseline.
+Each translation requires its discussion setting, import key and `password_listed`.
+Drafts require visibility, publication time and `draft_password_listed`.
 Encrypted pages store 20 comments each, including read state. Restore rebuilds
 tags and image references from revisions. Pause edits and moderation during export.
 The final transaction checks counts, parent links and the empty destination,
@@ -141,7 +144,7 @@ pair `story.en.md` and `story.zh-CN.md`. Relative inline Markdown image links
 resolve within the package. Remote URLs are left alone. The preview checks
 language, slug, current and historical paths. Re-import never updates a draft.
 The importer flags HTML blocks and inline tags outside code and saves these files as drafts for review.
-Markdown exports contain the current working copy with `draft: true` and `visibility`. Batch publication skips drafts and any entry whose visibility is restricted. Reading passwords stay out of Markdown.
+Markdown exports contain the current working copy with `draft: true`, `visibility` and `password_listed` (0 or 1). Batch publication skips drafts and any entry whose visibility is restricted. Reading passwords stay out of Markdown.
 Retry failed rows in the same tab. A failed publication keeps the saved draft.
 Review unused uploads if an import is abandoned.
 

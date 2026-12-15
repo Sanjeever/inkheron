@@ -10,7 +10,7 @@
 - Preview, replace or reset the public site logo and favicon independently in Settings.
 - Write posts and pages with live Markdown preview, image insertion, lists, formatted paste, link fields and editable tables. Switch to source or split view for diagrams, equations and code. Recover local drafts after working offline.
 - Save visibility and publication time with each translation's draft. Read published revisions, compare changes and restore earlier text.
-- Choose public, unlisted, private or password-protected access. Reading passwords grant temporary access to the article and its images.
+- Choose public, unlisted, private or password-protected access. Show or hide links to protected posts and pages. Reading passwords grant temporary access to the article and its images.
 - Organize posts with tags. Filter entries by publication status or visibility and manage them in batches.
 - Upload and reuse images, check their format and dimensions, and review unused files before deleting them.
 - Preview and import Markdown files or ZIP archives with translations and local images. Pair VitePress posts by path and preserve their old links. Export a single draft or download all Markdown files and images together. Batch publishing skips drafts, restricted entries and files with embedded HTML.

@@ -556,6 +556,8 @@ test('install, sign in, publish a revision and restrict its image', async ({
       version: 0,
       slug: 'locked',
       title: 'Sealed letter',
+      description: 'Confidential summary',
+      tags: 'SecretTag',
       markdown: 'Hidden passage ![Photo](' + image + ')',
     }
     expect(
@@ -574,8 +576,37 @@ test('install, sign in, publish a revision and restrict its image', async ({
       locale: 'en-US',
       viewport: { width: 390, height: 844 },
     })
-    const locked = await reader.goto(origin + '/posts/locked')
-    const html = await locked!.text()
+    for (const url of ['/', '/archive']) {
+      const response = await reader.goto(origin + url)
+      const source = await response!.text()
+      for (const value of [
+        post.description,
+        post.tags,
+        'Hidden passage',
+        image,
+        key.salt,
+        key.proof,
+      ])
+        expect(source).not.toContain(value)
+      await expect(
+        reader.getByRole('link', { name: /Sealed letter.*Password protected/ })
+      ).toHaveAttribute('href', '/posts/locked')
+    }
+    for (const url of ['/feed.xml', '/atom.xml', '/tags', '/sitemap.xml']) {
+      const response = await request.get(url)
+      expect(response.ok()).toBe(true)
+      const source = await response.text()
+      for (const value of [post.title, post.tags, '/posts/locked'])
+        expect(source).not.toContain(value)
+    }
+    expect(
+      await (await request.get('/api/v1/search?locale=en&q=Sealed')).json()
+    ).toEqual([])
+    const [locked] = await Promise.all([
+      reader.waitForResponse(origin + '/posts/locked'),
+      reader.getByRole('link', { name: /Sealed letter/ }).click(),
+    ])
+    const html = await locked.text()
     for (const value of [post.title, 'Hidden passage', image, key.proof])
       expect(html).not.toContain(value)
     await expect(reader.locator('meta[name=robots]')).toHaveAttribute(
@@ -630,6 +661,73 @@ test('install, sign in, publish a revision and restrict its image', async ({
         })
       ).status()
     ).toBe(409)
+  })
+  await test.step('publish page navigation separately from draft listing changes', async () => {
+    const id = randomUUID()
+    const entry = {
+      ...draft,
+      id,
+      content_id: randomUUID(),
+      version: 0,
+      kind: 'page',
+      title: 'Family letters',
+      slug: 'letters',
+      markdown: 'Private correspondence',
+      description: 'Family summary',
+      tags: 'FamilyTag',
+    }
+    expect(
+      (await page.request.put('/api/v1/posts', { headers, data: entry })).ok()
+    ).toBe(true)
+    const editor = await page.context().newPage()
+    await editor.goto('/admin?tab=page&edit=' + id)
+    await editor.getByLabel('Page settings').click()
+    const listed = editor.getByLabel('List publicly')
+    await expect(listed).toHaveCount(0)
+    await editor.getByLabel('Visibility').selectOption('password')
+    await expect(listed).toBeChecked()
+    await editor.getByLabel('Reading password').fill(randomUUID())
+    await editor.getByLabel('Close', { exact: true }).click()
+    await editor
+      .getByRole('button', { name: 'Publish · Password protected' })
+      .click()
+    await expect(editor.locator('.editStatus small')).toHaveText('Published')
+    await editor.getByLabel('Page settings').click()
+    await listed.uncheck()
+    await editor.getByRole('button', { name: 'Save draft' }).click()
+    await expect(editor.locator('.editStatus small')).toHaveText(
+      'Changes saved, not published'
+    )
+    await editor.reload()
+    await editor.getByLabel('Page settings').click()
+    await expect(listed).not.toBeChecked()
+    const reader = await browser.newPage()
+    const response = await reader.goto(origin)
+    const source = await response!.text()
+    for (const value of [entry.description, entry.markdown, entry.tags])
+      expect(source).not.toContain(value)
+    const link = reader.getByRole('link', {
+      name: /Family letters.*Password protected/,
+    })
+    await expect(link).toHaveAttribute('href', '/letters')
+    await expect(reader.locator('a.post')).toHaveCount(1)
+    await reader.screenshot({ path: testInfo.outputPath('listed.png') })
+    await link.click()
+    await expect(reader.getByLabel('Reading password')).toBeVisible()
+    await editor.getByLabel('Close', { exact: true }).click()
+    await editor
+      .getByRole('button', { name: 'Publish changes · Password protected' })
+      .click()
+    await expect(editor.locator('.editStatus small')).toHaveText('Published')
+    await reader.goto(origin)
+    await expect(link).toHaveCount(0)
+    expect(await (await request.get('/archive')).text()).not.toContain(
+      '/letters'
+    )
+    await reader.goto(origin + '/letters')
+    await expect(reader.getByLabel('Reading password')).toBeVisible()
+    await reader.close()
+    await editor.close()
   })
   const postId = randomUUID()
   const sample = process.env.INKHERON_SAMPLE
@@ -930,9 +1028,11 @@ test('install, sign in, publish a revision and restrict its image', async ({
     const links = reader.locator('a.post')
     await expect(links).toHaveCount(15)
     const titles = await links.locator('h3').allTextContents()
+    expect(titles[0]).toBe('Sealed letter')
     await reader.getByText('Next page').click()
-    await expect(links).toHaveCount(1)
-    expect(titles).not.toContain(await links.locator('h3').innerText())
+    await expect(links).toHaveCount(2)
+    for (const title of await links.locator('h3').allTextContents())
+      expect(titles).not.toContain(title)
     await reader.getByText('Previous page').click()
     await expect(links.locator('h3')).toHaveText(titles)
     await reader.goto('/tags')

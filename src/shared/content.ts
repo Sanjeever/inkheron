@@ -156,9 +156,14 @@ export const publish = z.object({
 })
 export type PublicItem = Pick<
   Entry,
-  'id' | 'kind' | 'locale' | 'title' | 'description' | 'tags' | 'content_id'
+  'id' | 'kind' | 'locale' | 'title' | 'content_id' | 'visibility'
 > & {
-  cover?: string | null
+  tags: string | null
   path: string
   published_at: number
+}
+export type Article = PublicItem & {
+  tags: string
+  description: string
+  cover: string | null
 }

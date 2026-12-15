@@ -9,12 +9,13 @@ import {
   CornerDownLeft,
   Languages,
   LoaderCircle,
+  LockKeyhole,
   Menu,
   Rss,
   Search,
   X,
 } from 'lucide-react'
-import type { PublicItem, ReaderSite, Locale } from './shared/content'
+import type { Article, PublicItem, ReaderSite, Locale } from './shared/content'
 import { prefix, splitTags, groupKey, siteIcon } from './shared/paths'
 import { Theme, words, Logo, useNavigationMenu } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
@@ -35,7 +36,7 @@ export type SiteData = {
     posts?: PublicItem[]
   }
   article:
-    | (PublicItem & {
+    | (Article & {
         html: string
         comments?: CommentRow[]
         turnstile?: string
@@ -183,6 +184,19 @@ function Paper({
         ? 'location'
         : undefined
   const list = group?.posts ?? items.filter(x => x.kind === 'post')
+  const linkedTitle = (item: PublicItem) => (
+    <>
+      {item.title}
+      {item.visibility === 'password' && (
+        <LockKeyhole
+          className='titleLock'
+          size={14}
+          role='img'
+          aria-label={t('密码保护', 'Password protected')}
+        />
+      )}
+    </>
+  )
   const date = (v: number, withYear = true) =>
     new Intl.DateTimeFormat(lang, {
       timeZone: site.timezone,
@@ -300,7 +314,7 @@ function Paper({
                     href={d.path}
                     aria-current={d.path === base + path ? 'page' : undefined}
                   >
-                    {d.title}
+                    {linkedTitle(d)}
                   </a>
                 ))}
             </div>
@@ -408,10 +422,10 @@ function Paper({
                   )}
                   <a href={item.path} className='post index'>
                     {archive ? (
-                      <h3>{item.title}</h3>
+                      <h3>{linkedTitle(item)}</h3>
                     ) : (
                       <div>
-                        <h3>{item.title}</h3>
+                        <h3>{linkedTitle(item)}</h3>
                         {home && item.tags && (
                           <small className='postTags'>
                             {splitTags(item.tags)

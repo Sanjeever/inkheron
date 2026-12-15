@@ -35,9 +35,8 @@ deletes the database and uploads in `.wrangler/blog`, keeps `.dev.vars` and
 restarts the server with a fresh database. If `INKHERON_STATE_DIR` is set,
 the command stops before deleting any data.
 
-The initial migrations require an empty database. The new local site uses
-`.wrangler/blog`. Earlier data stays in `.wrangler/state`. Development databases
-and backups from before the removal of notes and series are incompatible.
+The initial migrations require an empty database. Development databases and
+backups without the password listing settings are incompatible.
 For another location, run `pnpm exec wrangler d1 migrations apply DB --local --persist-to <directory>`
 and set `INKHERON_STATE_DIR` to the same directory before running `pnpm dev`.
 
@@ -68,6 +67,11 @@ For password protection, enter at least eight characters when publishing.
 Drafts do not store the reading password.
 Leaving it blank on a protected post keeps the current
 one. An unlocked browser can read the post and its images for 24 hours.
+
+**List publicly** is on by default for password-protected posts and pages.
+Posts appear on the home page and in the archive. Pages appear in the
+navigation. A lock marks each protected title. Clear the checkbox to hide the link.
+The change takes effect when you publish.
 
 The default article URL is `/posts/{slug}`. Change **Post permalink pattern**
 in **Settings → Advanced** to use a path such as `/journal/{year}/{month}/{slug}`. The next

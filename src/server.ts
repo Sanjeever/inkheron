@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { auth, checkOrigin, HttpError, json, signedIn } from './server/auth'
 import {
   manage,
-  listPublic,
+  feedPosts,
   readSite,
   searchPublic,
   sitemapPaths,
@@ -71,7 +71,7 @@ async function feed(url: URL) {
       }
     )
   }
-  const items = await listPublic(lang, 5)
+  const items = await feedPosts(lang)
   if (url.pathname.endsWith('/atom.xml')) {
     const body = items
       .map(item => {

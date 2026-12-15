@@ -13,6 +13,7 @@ import {
   type ReaderSite,
   type Locale,
   type PublicItem,
+  type Article,
 } from '../shared/content'
 import { render, excerptText } from '../shared/markdown'
 import { HttpError, json } from './auth'
@@ -416,23 +417,30 @@ export async function manage(request: Request, parts: string[]) {
   throw new HttpError(405, 'method')
 }
 
-export const listing = `select t.id,t.content_id,t.locale,t.path,t.published_at,c.kind,r.title,r.tags,r.description`
+const item = `select t.id,t.content_id,t.locale,t.path,t.published_at,t.visibility,c.kind,r.title`
+export const listing = `${item},case when t.visibility='public' then r.tags end as tags`
 export const published = `from content_translations t join contents c on c.id=t.content_id
   join content_revisions r on r.id=t.current_revision`
 const visible = 't.trashed_at is null and t.published_at<=?'
 export const discoverable =
   visible + " and t.visibility='public' and t.locale=?"
-export async function listPublic(lang: Locale, limit: number, before?: string) {
+const listed =
+  "(t.visibility='public' or (t.visibility='password' and t.password_listed=1))"
+const listedPosts = `${visible} and ${listed} and t.locale=? and c.kind='post'`
+export async function feedPosts(lang: Locale) {
+  return (
+    await env.DB.prepare(`select t.path,t.published_at,r.title,r.description ${published}
+      where ${discoverable} and c.kind='post' order by t.published_at desc,t.id desc limit 5`)
+      .bind(Date.now(), lang)
+      .all<Pick<Article, 'path' | 'published_at' | 'title' | 'description'>>()
+  ).results
+}
+export async function listPosts(lang: Locale, limit: number, before?: string) {
   const cursor = before?.split('.')
   const params = cursor ? [Number(cursor[0]), cursor[1]] : []
   return (
     await env.DB.prepare(
-      listing +
-        ' ' +
-        published +
-        ' where ' +
-        discoverable +
-        " and c.kind='post' " +
+      `${listing} ${published} where ${listedPosts} ` +
         (cursor ? 'and (t.published_at,t.id)<(?,?) ' : '') +
         'order by t.published_at desc,t.id desc limit ?'
     )
@@ -444,7 +452,7 @@ export async function listPublic(lang: Locale, limit: number, before?: string) {
 export async function previousCursor(lang: Locale, before: string) {
   const [time, id] = before.split('.')
   const row = await env.DB.prepare(`select t.published_at,t.id ${published}
-    where ${discoverable} and c.kind='post' and (t.published_at,t.id)>=(?,?)
+    where ${listedPosts} and (t.published_at,t.id)>=(?,?)
     order by t.published_at,t.id limit 1 offset 15`)
     .bind(Date.now(), lang, Number(time), id)
     .first<{ published_at: number; id: string }>()
@@ -509,18 +517,18 @@ export async function searchPublic(lang: Locale, raw: string) {
 const pageLinks = (
   language: string
 ) => `select t.id ${published} where ${visible}
-  and t.visibility='public' and t.locale=${language} and c.kind='page' order by t.id limit 24`
+  and ${listed} and t.locale=${language} and c.kind='page' order by t.id limit 24`
 
 function readerSite(now: number, lang: Locale | null, path: string | null) {
   return env.DB.prepare(`with settings as (
     select *,coalesce(?1,(select locale from content_translations where path=?2),locale) as lang
     from (${publicSite})
   ), live as not materialized (
-    select id,content_id,current_revision,locale from content_translations
-    where current_revision is not null and trashed_at is null and visibility='public' and published_at<=?3
+    select current_revision,locale,visibility from content_translations t
+    where current_revision is not null and trashed_at is null and ${listed} and published_at<=?3
   )
   select name,author,locale,timezone,post_pattern,logo_id,favicon_id,
-    exists(select 1 from live l join revision_tags g on g.revision_id=l.current_revision where l.locale=s.lang) as has_tags,
+    exists(select 1 from live l join revision_tags g on g.revision_id=l.current_revision where l.locale=s.lang and l.visibility='public') as has_tags,
     exists(select 1 from live l where l.locale=case s.lang when 'en' then 'zh-CN' else 'en' end) as has_translation
   from settings s`).bind(lang, path, now)
 }
@@ -536,7 +544,7 @@ export async function readPublic(path: string, origin: string) {
   const [settings, current, links, comments] = await db.batch([
     readerSite(now, null, path),
     db
-      .prepare(`${listing},r.id as revision_id,r.created_at as modified_at,t.visibility,t.reader_salt,
+      .prepare(`${item},r.tags,r.description,r.id as revision_id,r.created_at as modified_at,t.reader_salt,
         (select media_id from media_references where revision_id=r.id limit 1) as cover,
         t.comments_open and t.visibility='public' and (select comments_enabled from site) as discussion,
         ${grantSql} as allowed ${published}
@@ -545,17 +553,16 @@ export async function readPublic(path: string, origin: string) {
     db
       .prepare(`with target as (select content_id,locale from content_translations where path=?),
         pages as (${pageLinks('(select locale from target)')})
-      ${listing} ${published} where ${visible} and t.visibility='public'
-      and (t.id in (select id from pages) or t.content_id=(select content_id from target))
+      ${listing} ${published} where t.id in (select id from pages)
+      or (${visible} and t.visibility='public' and t.content_id=(select content_id from target))
       order by t.id`)
       .bind(path, now, now),
     approvedComments('path', path, now),
   ])
   const site = settings.results[0] as ReaderSite | undefined
   const meta = current.results[0] as
-    | (PublicItem & {
+    | (Article & {
         revision_id: string
-        visibility: string
         modified_at: number
         reader_salt: string | null
         allowed: number

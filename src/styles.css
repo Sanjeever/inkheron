@@ -1942,6 +1942,13 @@ html:has(.reader) {
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
+.titleLock {
+  display: inline-block;
+  flex-shrink: 0;
+  margin-inline-start: 6px;
+  vertical-align: baseline;
+  color: var(--muted);
+}
 .post:is(:hover, :focus-visible) {
   color: var(--accent);
 }

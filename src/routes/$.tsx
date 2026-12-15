@@ -25,7 +25,7 @@ const loadSite = createServerFn({ method: 'GET' })
     const {
       readReaderSite,
       readPublic,
-      listPublic,
+      listPosts,
       articleLinks,
       previousCursor,
     } = await import('../server/content')
@@ -93,7 +93,7 @@ const loadSite = createServerFn({ method: 'GET' })
     }
     if (path === '/' || path === '/archive') {
       const [items, pages, previous] = await Promise.all([
-        listPublic(lang, 16, before),
+        listPosts(lang, 16, before),
         articleLinks(lang),
         before ? previousCursor(lang, before) : undefined,
       ])
