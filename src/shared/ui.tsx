@@ -53,7 +53,8 @@ export function Select(props: ComponentProps<'select'>) {
   )
 }
 export function Theme({ lang }: { lang: Locale }) {
-  const [value, set] = useState('system')
+  const [theme, set] = useState<string>()
+  const value = theme ?? 'system'
   const t = words(lang)
   const modes: Record<string, string> = {
     system: t('跟随系统', 'System'),
@@ -70,6 +71,7 @@ export function Theme({ lang }: { lang: Locale }) {
       <Icon size={17} aria-hidden />
       <select
         aria-label={label}
+        disabled={theme === undefined}
         value={value}
         onChange={event => {
           const next = event.target.value
