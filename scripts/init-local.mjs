@@ -1,7 +1,24 @@
-import { writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
+import { parseEnv } from 'node:util'
 import { randomBytes } from 'node:crypto'
 import { ready, server } from '@serenity-kit/opaque'
 
+if (process.argv.includes('--if-missing')) {
+  if (process.env.INKHERON_STATE_DIR)
+    throw new Error(
+      'For custom storage, run pnpm db:migrate --persist-to <directory> and pnpm dev.'
+    )
+  if (existsSync('.dev.vars')) {
+    const env = parseEnv(await readFile('.dev.vars', 'utf8'))
+    if (!env.OPAQUE_SERVER_SETUP)
+      throw new Error(
+        'Restore the original OPAQUE_SERVER_SETUP in .dev.vars before starting.'
+      )
+    console.log('Using existing .dev.vars. Open /admin to set up or sign in.')
+    process.exit(0)
+  }
+}
 await ready
 await writeFile(
   '.dev.vars',

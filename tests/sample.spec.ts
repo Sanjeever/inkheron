@@ -20,9 +20,9 @@ test('install a bilingual journal and clean up without losing edits or reused im
     401
   )
   await page.goto('/admin')
-  const choice = page.getByLabel('Initial content')
-  await expect(choice).toHaveValue('empty')
-  await choice.selectOption('sample')
+  const choice = page.getByLabel('Publish the bilingual sample blog')
+  await expect(choice).not.toBeChecked()
+  await choice.check()
   await expect(page.getByLabel('Site name')).toHaveValue(
     'Letters from Migratory Birds'
   )

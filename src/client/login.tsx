@@ -62,6 +62,9 @@ export function Login({
   const [reset, setReset] = useState(false)
   const [sample, setSample] = useState(false)
   const [locale, setLocale] = useState(lang)
+  const [zone, setZone] = useState(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone
+  )
   const [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -134,26 +137,6 @@ export function Login({
                 required
               />
             </label>
-            <label>
-              {t('初始内容', 'Initial content')}
-              <Select
-                value={sample ? 'sample' : 'empty'}
-                onChange={e => setSample(e.target.value === 'sample')}
-              >
-                <option value='empty'>{t('空白站点', 'Empty site')}</option>
-                <option value='sample'>
-                  {t('双语示例博客', 'Bilingual sample blog')}
-                </option>
-              </Select>
-              {sample && (
-                <small>
-                  {t(
-                    '创建后示例文章将公开发布。',
-                    'Sample posts will be public when you create the site.'
-                  )}
-                </small>
-              )}
-            </label>
             <div className='pair'>
               <label>
                 {t('站点名称', 'Site name')}
@@ -182,32 +165,47 @@ export function Login({
                 />
               </label>
             </div>
-            <div className='pair'>
-              <label>
-                {t('默认语言', 'Default language')}
-                <Select
-                  name='locale'
-                  defaultValue={lang}
-                  onChange={e => setLocale(e.target.value as Locale)}
-                >
-                  <option value='zh-CN'>简体中文</option>
-                  <option value='en'>English</option>
-                </Select>
-              </label>
-              <label>
-                {t('时区', 'Time zone')}
-                <Select
-                  name='timezone'
-                  defaultValue={
-                    Intl.DateTimeFormat().resolvedOptions().timeZone
-                  }
-                >
-                  {['UTC', ...Intl.supportedValuesOf('timeZone')].map(v => (
-                    <option key={v}>{v}</option>
-                  ))}
-                </Select>
-              </label>
-            </div>
+            <details className='setupOptions'>
+              <summary>
+                {locale === 'zh-CN' ? '简体中文' : 'English'} · {zone}
+              </summary>
+              <div className='pair'>
+                <label>
+                  {t('默认语言', 'Default language')}
+                  <Select
+                    name='locale'
+                    value={locale}
+                    onChange={e => setLocale(e.target.value as Locale)}
+                  >
+                    <option value='zh-CN'>简体中文</option>
+                    <option value='en'>English</option>
+                  </Select>
+                </label>
+                <label>
+                  {t('时区', 'Time zone')}
+                  <Select
+                    name='timezone'
+                    value={zone}
+                    onChange={e => setZone(e.target.value)}
+                  >
+                    {['UTC', ...Intl.supportedValuesOf('timeZone')].map(v => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </Select>
+                </label>
+              </div>
+            </details>
+            <label className='row'>
+              <input
+                type='checkbox'
+                checked={sample}
+                onChange={e => setSample(e.target.checked)}
+              />
+              {t(
+                '同时公开发布双语示例博客',
+                'Publish the bilingual sample blog'
+              )}
+            </label>
           </>
         )}
         <label>

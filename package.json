@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "init:local": "node scripts/init-local.mjs",
+    "setup:local": "node scripts/init-local.mjs --if-missing && pnpm db:migrate",
+    "start:local": "pnpm setup:local && pnpm dev --open /admin",
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",

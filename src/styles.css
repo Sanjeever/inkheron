@@ -289,8 +289,12 @@ p[role='alert'] {
   width: min(100%, 520px);
   gap: 14px;
 }
-.setup small {
-  font-weight: 400;
+.setupOptions summary {
+  font-size: 14px;
+  color: var(--muted);
+}
+.setupOptions .pair {
+  margin-top: 12px;
 }
 @media (min-width: 568px) {
   .login .setup {
