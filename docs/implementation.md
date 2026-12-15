@@ -54,7 +54,7 @@ images by object ID for up to a day. Republishing selects a different revision
 and withdrawal closes access immediately. Responses to browsers use
 `no-store`. The Server-Timing header reports render and media cache hits.
 
-The home page, archive and notes use a 15-item cursor ordered by publication
+The home page and archive use a 15-item cursor ordered by publication
 time and translation ID. Feeds select five posts. Search uses D1 FTS5 with
 trigrams and a quoted literal query. One or two characters use substring
 matching. The search API takes `locale` and `q` and returns up to 20 titles,
@@ -95,15 +95,13 @@ archive private. The administrator, session records, reader grants, recovery
 code and Worker secrets stay outside the archive.
 
 The manifest requires feature flags and record counts. Each translation
-includes its series order, discussion setting and import key. Drafts include
+includes its discussion setting and import key. Drafts include
 visibility and publication time. Earlier development databases and backups
 without these fields are incompatible with the current baseline.
-Encrypted pages of 20 records hold comments including read state, daily
-aggregates and showcase entries. Tags and media references are rebuilt from
-revisions. Pause edits, moderation
-and analytics during export.
+Encrypted pages store 20 comments each, including read state. Restore rebuilds
+tags and image references from revisions. Pause edits and moderation during export.
 The final transaction checks counts, parent links and the empty destination,
-including independent uploads and extension records.
+including independent uploads.
 
 Use a newly initialized destination with its own D1 database and R2 bucket.
 The Worker checks each record, validates images, regenerates HTML from
@@ -114,7 +112,7 @@ pointers and search indexes. After interruption retry the same file or use
 R2 cleanup fails. Allow space for both staged and final data, plus the ZIP
 in browser memory. Test with representative data before a large restore.
 
-## Interaction and traffic
+## Comments
 
 Only public, live translations accept comments. Guests submit plain text for
 approval. The COMMENT_LIMIT binding allows six submissions per minute per IP
@@ -123,17 +121,7 @@ set TURNSTILE_SITE_KEY and the TURNSTILE_SECRET Worker secret together.
 Siteverify checks the challenge, hostname and action. Guest rows double as
 notifications, with a read timestamp independent of approval.
 
-Analytics counts a random 25% of public GET article requests, honoring DNT
-and GPC. D1 stores counts by UTC day, translation and one of four source
-categories. No visitor IDs or referrer strings are stored. Reports show raw
-sample counts for 30 days and exclude content no longer public. Low traffic
-can yield zero samples. [Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/pricing/)
-includes 100,000 points and 10,000 queries per day on Free. Direct sampling
-avoids the [additional account token](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/)
-and rollup job. At 10,000 views expect about 2,500 upserts daily plus index
-writes. Check actual rows written with all other workloads.
-
-## Imports and extensions
+## Imports
 
 Import up to 100 Markdown files and their local images in one batch. ZIP and
 loose inputs share a 64 MiB expanded budget and 300 files. YAML fields include
@@ -153,19 +141,12 @@ characters with letters, digits and hyphens in each segment can be reserved
 in `path_history` without the Markdown extension. A redirect requires a
 published destination that passes the usual access checks.
 
-Projects, albums and profiles use `/~projects`, `/~albums` and `/~profile`
-under the usual language prefix to avoid collisions with existing permalinks.
-Each section has a site switch. Items have a language, display order, public
-switch, local library image and HTTP(S) links. Image access requires at least
-one visible reference. Hidden entries still protect their images from deletion.
-
 ## Writing and reading
 
 Markdown preview runs in a browser worker. Mermaid fences start a separate
 worker on demand. Supported beautiful-mermaid diagrams render as isolated SVG
 images. Unsupported input and blocks over 12,000 characters retain source.
-Revision tags are indexed at publication. Series membership is per translation
-and changes immediately. Public directories and adjacent links require a
+Revision tags are indexed at publication. Public tag directories require a
 current, public, due revision outside Trash. Deleting a translation detaches
 its uploads. Unreferenced files can then be deleted in Media.
 

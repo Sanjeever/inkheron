@@ -10,14 +10,11 @@ import {
   sitemapPaths,
 } from './server/content'
 import { locale } from './shared/content'
-import { prefix, sections } from './shared/paths'
+import { prefix } from './shared/paths'
 import { unlock } from './server/reader'
 import { backup } from './server/backup'
-import { traffic } from './server/traffic'
 import { importDrafts } from './server/imports'
-import { manageShowcase } from './server/showcase'
 import { discussion, moderate } from './server/comments'
-import { manageGroups } from './server/groups'
 
 const xml = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -42,14 +39,7 @@ async function feed(url: URL) {
     const index = !part && parts > 1
     const element = index ? 'sitemap' : 'url'
     const wrapper = index ? 'sitemapindex' : 'urlset'
-    const directory = [
-      '/',
-      '/tags',
-      '/series',
-      ...Object.entries(sections)
-        .filter(([, flag]) => flag & (site.extensions ?? 0))
-        .map(([key]) => '/~' + key),
-    ]
+    const directory = ['/', '/archive', '/tags']
     const links = index
       ? Array.from({ length: parts }, (_, i) => '/sitemap.xml?part=' + (i + 1))
       : [
@@ -81,7 +71,7 @@ async function feed(url: URL) {
       }
     )
   }
-  const items = await listPublic(lang, 'post', 5)
+  const items = await listPublic(lang, 5)
   if (url.pathname.endsWith('/atom.xml')) {
     const body = items
       .map(item => {
@@ -136,13 +126,9 @@ export default {
           )
         if (parts[0] === 'auth') return await auth(request, parts[1])
         if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
-        if (parts[0] === 'showcase')
-          return await manageShowcase(request, url, parts[1])
         if (parts[0] === 'imports') return await importDrafts(request)
-        if (parts[0] === 'traffic') return await traffic(request)
         if (parts[0] === 'moderation') return await moderate(request, url)
         if (parts[0] === 'backup') return await backup(request, url, parts)
-        if (parts[0] === 'groups') return await manageGroups(request, url)
         if (parts[0] === 'media')
           return await manageMedia(request, url, parts[1])
         return await manage(request, parts)

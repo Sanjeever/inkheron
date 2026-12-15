@@ -1,68 +1,39 @@
 import { z } from 'zod'
 import { draft, siteInfo, visibility } from './content'
-import { showcase } from './showcase'
 import { moderation, commentBody } from './comments'
 
 const stamp = z.number().int().min(0).max(253402300799999)
 const flag = z.union([z.literal(0), z.literal(1)])
 const count = z.number().int().min(0).max(5000000)
 const archiveSite = siteInfo.extend({
-  layout: siteInfo.shape.layout.unwrap(),
   post_pattern: siteInfo.shape.post_pattern.unwrap(),
 })
-const features = z.object({
+const features = z.strictObject({
   comments_enabled: flag,
-  analytics: flag,
-  extensions: z.number().int().min(0).max(7),
   comments: count,
-  showcases: count,
-  daily_views: count,
 })
-export const sections = ['comments', 'showcases', 'daily_views'] as const
+export const sections = ['comments'] as const
 export const chunkSize = 20
-const part = { offset: count }
-export const chunk = z.discriminatedUnion('kind', [
-  z.object({
-    ...part,
-    kind: z.literal('comments'),
-    rows: z
-      .array(
-        z.object({
-          id: z.uuid(),
-          translation_id: z.uuid(),
-          parent_id: z.uuid().nullable(),
-          name: z.string().min(1).max(80),
-          body: commentBody,
-          state: moderation,
-          author: flag,
-          created_at: stamp,
-          read_at: stamp.nullable(),
-        })
-      )
-      .min(1)
-      .max(chunkSize),
-  }),
-  z.object({
-    ...part,
-    kind: z.literal('daily_views'),
-    rows: z
-      .array(
-        z.object({
-          day: z.iso.date(),
-          translation_id: z.uuid(),
-          source: z.enum(['direct', 'internal', 'external', 'search']),
-          views: z.number().int().positive(),
-        })
-      )
-      .min(1)
-      .max(chunkSize),
-  }),
-  z.object({
-    ...part,
-    kind: z.literal('showcases'),
-    rows: showcase.array().min(1).max(chunkSize),
-  }),
-])
+export const chunk = z.object({
+  offset: count,
+  kind: z.literal('comments'),
+  rows: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        translation_id: z.uuid(),
+        parent_id: z.uuid().nullable(),
+        name: z.string().min(1).max(80),
+        body: commentBody,
+        state: moderation,
+        author: flag,
+        created_at: stamp,
+        read_at: stamp.nullable(),
+      })
+    )
+    .min(1)
+    .max(chunkSize),
+})
 const path = z
   .string()
   .max(512)
@@ -80,8 +51,6 @@ const translation = z
     trashed_at: stamp.nullable(),
     comments_open: flag,
     import_key: z.string().max(240).nullable(),
-    series_name: z.string().min(1).max(100).nullable(),
-    position: z.number().int().min(0).max(999999).nullable(),
     reader_salt: z.uuid().nullable(),
     reader_digest: z
       .string()
@@ -92,7 +61,6 @@ const translation = z
     t =>
       !!t.current_revision === !!t.path &&
       !!t.path === (t.published_at !== null) &&
-      (t.series_name === null) === (t.position === null) &&
       (t.visibility === 'password') === (!!t.reader_salt && !!t.reader_digest)
   )
 const revision = z.object({

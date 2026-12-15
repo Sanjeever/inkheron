@@ -11,7 +11,6 @@ void adminI18n.use(initReactI18next).init({
     en: {
       translation: {
         post: 'Posts',
-        note: 'Notes',
         page: 'Pages',
         trash: 'Trash',
         settings: 'Settings',
@@ -34,7 +33,6 @@ void adminI18n.use(initReactI18next).init({
     'zh-CN': {
       translation: {
         post: '文章',
-        note: '动态',
         page: '页面',
         trash: '回收站',
         settings: '设置',

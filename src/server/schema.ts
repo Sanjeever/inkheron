@@ -20,11 +20,8 @@ export const site = sqliteTable(
     credential: text().notNull(),
     credential_version: integer().notNull().default(1),
     recovery_digest: text(),
-    layout: text().notNull().default('index'),
     post_pattern: text().notNull().default('/posts/{slug}'),
     comments_enabled: integer().notNull().default(0),
-    analytics: integer().notNull().default(0),
-    extensions: integer().notNull().default(0),
   },
   t => [check('single_site', sql`${t.id}=1`)]
 )
@@ -43,20 +40,6 @@ export const sessions = sqliteTable('sessions', {
 })
 export const pendingDeletes = sqliteTable('pending_media_deletes', {
   id: text().primaryKey(),
-})
-export const sampleItems = sqliteTable('sample_items', {
-  id: text().primaryKey(),
-  kind: text().notNull(),
-  original: text(),
-})
-export const tokens = sqliteTable('api_tokens', {
-  id: text().primaryKey(),
-  name: text().notNull(),
-  digest: text().notNull().unique(),
-  scopes: text().notNull(),
-  expires_at: integer().notNull(),
-  last_used_at: integer(),
-  created_at: integer().notNull(),
 })
 export const restoreStage = sqliteTable(
   'restore_stage',
@@ -143,18 +126,6 @@ export const drafts = sqliteTable('content_drafts', {
   draft_publish_at: integer(),
   updated_at: integer().notNull(),
 })
-export const dailyViews = sqliteTable(
-  'daily_views',
-  {
-    day: text().notNull(),
-    translation_id: text()
-      .notNull()
-      .references(() => translations.id, { onDelete: 'cascade' }),
-    source: text().notNull(),
-    views: integer().notNull(),
-  },
-  t => [uniqueIndex('daily_source').on(t.day, t.translation_id, t.source)]
-)
 export const comments = sqliteTable(
   'comments',
   {
@@ -198,17 +169,6 @@ export const renders = sqliteTable('content_renders', {
     .references(() => revisions.id, { onDelete: 'cascade' }),
   html: text().notNull(),
 })
-export const series = sqliteTable(
-  'series',
-  {
-    translation_id: text()
-      .primaryKey()
-      .references(() => translations.id, { onDelete: 'cascade' }),
-    name: text().notNull(),
-    position: integer().notNull(),
-  },
-  t => [index('series_order').on(t.name, t.position, t.translation_id)]
-)
 export const revisionTags = sqliteTable(
   'revision_tags',
   {
@@ -247,23 +207,5 @@ export const references = sqliteTable(
   t => [
     uniqueIndex('media_usage').on(t.media_id, t.revision_id),
     index('revision_images').on(t.revision_id),
-  ]
-)
-export const showcases = sqliteTable(
-  'showcases',
-  {
-    id: text().primaryKey(),
-    kind: text().notNull(),
-    locale: text().notNull(),
-    title: text().notNull(),
-    description: text().notNull(),
-    links: text().notNull(),
-    image_id: text().references(() => media.id),
-    position: integer().notNull(),
-    visible: integer().notNull(),
-  },
-  t => [
-    index('showcase_page').on(t.kind, t.locale, t.position, t.id),
-    index('showcase_media').on(t.image_id),
   ]
 )

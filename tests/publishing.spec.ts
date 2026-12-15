@@ -826,21 +826,6 @@ test('install, sign in, publish a revision and restrict its image', async ({
       expect(
         (await page.request.put('/api/v1/posts', { headers, data: item })).ok()
       ).toBeTruthy()
-      if (n < 3)
-        expect(
-          (
-            await page.request.put('/api/v1/groups', {
-              headers,
-              data: {
-                id: item.id,
-                version: 1,
-                tags: item.tags,
-                name: 'Routes',
-                position: n,
-              },
-            })
-          ).ok()
-        ).toBeTruthy()
       expect(
         (
           await page.request.post('/api/v1/posts/' + item.id + '/publish', {
@@ -867,18 +852,10 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(links).toHaveCount(1)
     await reader.getByText('Previous page').click()
     await expect(links).toHaveCount(15)
-    await reader.goto('/series')
-    await reader.getByText('Routes').click()
     const map = await (await request.get('/sitemap.xml?part=1')).text()
     expect(map).toContain(new URL(reader.url()).pathname)
     expect(map).toContain('/tags/' + Buffer.from('风景').toString('hex'))
     expect(map).not.toContain('/locked')
-    await expect(links.locator('h3')).toHaveText(['Page 0', 'Page 1', 'Page 2'])
-    await links.nth(1).click()
-    await expect(reader.locator('.seriesNav')).toContainText(
-      'Previous · Page 0'
-    )
-    await expect(reader.locator('.seriesNav')).toContainText('Next · Page 2')
     await reader.close()
     const url = '/posts/page-0'
     expect(await (await request.get(url)).text()).toContain('Initial sample')
@@ -1004,7 +981,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await (await request.get('/api/v1/search?locale=en&q=Replacement')).json()
     ).toEqual([])
   })
-  await test.step('opt in to sampled analytics and exclude hidden pages', async () => {
+  await test.step('paginate posts and hide comments on private posts', async () => {
     await section(page, '文章')
     await expect(page.getByRole('button', { name: '下一页' })).toBeEnabled()
     await fitsScreen(page)
@@ -1024,40 +1001,6 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.getByRole('button', { name: '上一页' }).click()
     await expect(titles).toHaveText(first)
     await section(page, '设置')
-    await page.locator('.siteTools').getByText('统计').click()
-    const enabled = page.getByLabel('开启访问统计')
-    await expect(enabled).not.toBeChecked()
-    await enabled.click()
-    await expect(enabled).toBeChecked()
-    await expect(page.locator('.report .empty')).toHaveText('暂无样本')
-    const report = async () =>
-      (await page.request.get('/api/v1/traffic')).json()
-    await request.get('/posts/page-0')
-    await request.get('/posts/page-1', { headers: { DNT: '1' } })
-    expect((await report()).days).toEqual([])
-    await expect
-      .poll(
-        async () => {
-          await request.get('/posts/page-1', {
-            headers: { Referer: origin + '/archive' },
-          })
-          return (await report()).pages
-        },
-        { timeout: 15000, intervals: [30, 60, 100] }
-      )
-      .toEqual([{ label: 'Page 1', total: 1 }])
-    await enabled.click()
-    await expect(enabled).not.toBeChecked()
-    const daily = page.locator('.plot button')
-    await expect(daily).toHaveCount(30)
-    await expect(daily.last()).toHaveAttribute('aria-label', / · 1$/)
-    await daily.last().press('ArrowLeft')
-    await expect(daily.nth(28)).toBeFocused()
-    await expect(page.locator('.daily figcaption strong')).toHaveText('0')
-    await expect(page.locator('.reportRow')).toContainText('Page 1')
-    await page.getByRole('button', { name: '来源', exact: true }).click()
-    await expect(page.getByText('站内')).toBeVisible()
-    await fitsScreen(page)
     const [record] = await (
       await page.request.get('/api/v1/posts?q=page-1&sort=title')
     ).json()
@@ -1073,7 +1016,6 @@ test('install, sign in, publish a revision and restrict its image', async ({
         ).ok()
       ).toBeTruthy()
       const visible = visibility === 'public'
-      expect((await report()).pages).toHaveLength(visible ? 1 : 0)
       expect(
         await (await request.get('/api/v1/comments/' + record.id)).json()
       ).toHaveLength(visible ? 2 : 0)
@@ -1159,140 +1101,12 @@ test('install, sign in, publish a revision and restrict its image', async ({
     expect((await request.get('/posts/harbor')).status()).toBe(200)
     await section(page, '设置')
   })
-  await test.step('gate extension routes and cover access independently', async () => {
-    const upload = await page.request.post('/api/v1/media?name=record.png', {
-      headers: uploadHeaders,
-      data: await (await page.request.get(image)).body(),
-    })
-    const cover = (await upload.json()).url
-    const image_id = cover.split('/').pop()
-    const endpoint = '/api/v1/showcase'
-    for (const kind of ['projects', 'albums', 'profile']) {
-      const title = 'Public ' + kind
-      const row = {
-        kind,
-        locale: 'en',
-        id: randomUUID(),
-        title,
-        description: 'Local showcase',
-        image_id: kind === 'albums' ? image_id : null,
-        position: 0,
-        visible: 1,
-        links: [{ name: 'Home', url: 'https://example.org/' }],
-      }
-      expect(
-        (await page.request.put(endpoint, { headers, data: row })).ok()
-      ).toBeTruthy()
-      const path = '/~' + kind
-      expect((await request.get(path)).status()).toBe(404)
-      if (kind === 'albums')
-        expect((await request.get(cover)).status()).toBe(404)
-      expect(
-        (
-          await page.request.post(endpoint, {
-            headers,
-            data: { kind, enabled: true },
-          })
-        ).ok()
-      ).toBeTruthy()
-      expect(await (await request.get(path)).text()).toContain(title)
-      expect(await (await request.get('/zh-CN' + path)).text()).not.toContain(
-        title
-      )
-      if (kind === 'albums') {
-        expect((await request.get(cover)).status()).toBe(200)
-        await page.request.post(endpoint, {
-          headers,
-          data: { kind, enabled: false },
-        })
-        expect((await request.get(cover)).status()).toBe(404)
-        expect(
-          (
-            await page.request.delete('/api/v1/media/' + image_id, { headers })
-          ).status()
-        ).toBe(409)
-      }
-    }
-    await section(page, '页面')
-    await page.getByRole('link', { name: '项目、唱片与简介' }).click()
-    for (const width of [1920, 768, 320, 390]) {
-      await page.setViewportSize({ width, height: 872 })
-      const toggle = page.getByRole('switch', { name: '启用', exact: true })
-      await expect(toggle).toBeChecked()
-      const geometry = await toggle.evaluate(input => {
-        const text = document.createRange()
-        text.selectNodeContents(input.parentElement!.lastChild!)
-        return {
-          lines: text.getClientRects().length,
-          gap:
-            text.getBoundingClientRect().left -
-            input.getBoundingClientRect().right,
-          width: document.documentElement.scrollWidth,
-        }
-      })
-      expect(geometry.lines).toBe(1)
-      expect(geometry.gap).toBeGreaterThan(0)
-      expect(geometry.gap).toBeLessThanOrEqual(12)
-      expect(geometry.width).toBe(width)
-    }
-    await page.getByRole('button', { name: '添加', exact: true }).click()
-    await page.getByLabel('标题', { exact: true }).fill('墨鹭项目')
-    await page.getByRole('button', { name: '切换语言' }).click()
-    await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
-      '墨鹭项目'
-    )
-    await page.getByRole('button', { name: 'Choose image' }).click()
-    await expect(page.getByLabel('Title', { exact: true })).toBeHidden()
-    await expect(page.locator('.gallery img').first()).toBeVisible()
-    await fitsScreen(page)
-    await expect(
-      page.getByRole('button', { name: 'Close', exact: true })
-    ).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(
-      page.getByRole('button', { name: 'Choose image' })
-    ).toBeFocused()
-    await page.getByRole('button', { name: 'Switch language' }).click()
-    await page.getByLabel('公开展示').check()
-    await page.getByRole('button', { name: '保存', exact: true }).click()
-    await expect(page.getByText('墨鹭项目')).toBeVisible()
-    const reader = await page.context().newPage()
-    await reader.goto('/zh-CN/~projects')
-    await expect(
-      reader.getByRole('heading', { name: '墨鹭项目' })
-    ).toBeVisible()
-    await reader.screenshot({ path: testInfo.outputPath('projects.png') })
-    await reader.close()
-    await section(page, '设置')
-  })
-  await test.step('rename draft tags without mutating published revisions', async () => {
-    await section(page, '文章')
-    await page.getByRole('button', { name: '管理文章' }).click()
-    await page.getByRole('link', { name: '标签与合集' }).click()
-    await page.getByRole('button', { name: '草稿标签' }).click()
-    await page.locator('summary').filter({ hasText: 'Travel' }).click()
-    await page
-      .getByLabel('新名称（留空移除）')
-      .filter({ visible: true })
-      .fill('Journal')
-    page.once('dialog', d => d.accept())
-    await page.getByRole('button', { name: '批量应用' }).click()
-    await expect(
-      page.locator('summary').filter({ hasText: 'Journal' })
-    ).toContainText('(16)')
-    expect(await (await request.get('/posts/page-1')).text()).toContain(
-      'Travel'
-    )
-    await section(page, '设置')
-  })
   await test.step('export an encrypted ZIP and restore to an independent empty Worker', async () => {
     const archivePassword = randomUUID()
     const before = await (await page.request.get('/api/v1/backup')).json()
     expect(before.format).toBe('inkheron-1')
     expect(before.features).toMatchObject({
       comments: 2,
-      daily_views: 1,
-      showcases: 4,
     })
     expect((await request.get('/api/v1/backup')).status()).toBe(401)
     expect(
@@ -1392,18 +1206,15 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await destination.request.get(target + '/api/v1/backup')
     ).json()
     expect(after).toEqual(before)
-    for (const kind of ['comments', 'daily_views', 'showcases']) {
-      const path = '/api/v1/backup/records?offset=0&kind=' + kind
+    {
+      const path = '/api/v1/backup/records?offset=0&kind=comments'
       expect(
         await (await destination.request.get(target + path)).json()
       ).toEqual(await (await page.request.get(path)).json())
     }
     expect(
-      await (await destination.request.get(target + '/~projects')).text()
-    ).toContain('Public projects')
-    expect(
       await (await destination.request.get(target + '/posts/page-1')).text()
-    ).toContain('Page 2')
+    ).toContain('Page 1')
     await destination.getByRole('link', { name: 'Site', exact: true }).click()
     await expect(destination.getByLabel('Site name')).toHaveValue('Journal')
     const draftCopy = await (

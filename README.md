@@ -58,30 +58,18 @@ publication of each post applies the pattern and preserves previous URLs.
 
 ## Manage the blog
 
-Open **Manage posts** (…) in **Posts** for notes, tags, series and Trash.
-Use **Post settings → Add to series** to pick or create a series. In
-**Tags & series**, choose **Add post** next to a series or **New series**
-to start one with its first post. Each translation can belong to one series.
-Posts go last by default. Expand a series and select a post to change its
-order or remove it. Changes take effect immediately. Readers see published
-public posts only.
-
-Use **Tags & series → Content** to edit draft tags. **Media** lists saved
+Edit tags in **Post settings**. **Media** lists saved
 references. Select rows in Trash to restore or permanently delete translations.
 In the editor, use Ctrl or ⌘ with B, I, K or E for bold, italic, links or code.
 Use a `mermaid` fence for diagrams.
 
-Comments and analytics start disabled. Open **Settings → Site** to enable
-either. Once enabled, **Comments** appears in the sidebar. Select **Unread**
-there to review new submissions.
-Approved comments appear below articles with comments enabled. Analytics
-shows a 25% random sample of eligible visits over the last 30 days, grouped by UTC date.
+Enable comments in **Settings → Site**. Use **Comments → Unread** to review
+submissions. Approved comments appear below articles that allow comments.
 
 Drop images into **Media** or select **Upload images**. **Settings → Site → Import** accepts
 Markdown, linked images and ZIP files by drop or file picker. Review the
 preview before importing. New entries start as drafts by default.
-Manage **Projects, albums & profile** under **Pages**. Reader navigation
-shows optional sections with public content in the current language.
+Use **Pages** for an About page, a project portfolio or a collection. Public pages appear in the navigation for their language.
 
 For a VitePress blog, zip the post folders and referenced images together.
 For example, `docs/posts/2025/03/04-lake.md` and `docs/en/posts/2025/03/04-lake.md`
@@ -90,7 +78,7 @@ flags files under `posts/drafts/`. After publication, supported old paths
 such as `/posts/2025/03/04-lake` redirect if the URL changed.
 
 **Settings → Backup** exports an encrypted ZIP with saved content, revisions,
-redirects, settings, images, series, comments, extensions and traffic samples.
+redirects, settings, images and comments.
 Keep the backup password separately.
 Initialize an empty destination, sign in and select **Restore backup** there.
 The destination keeps its administrator. Unsynced local edits and deployment

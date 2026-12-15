@@ -18,12 +18,10 @@ async function index() {
   const db = env.DB
   const [settings, translations, history, paths, images, features] =
     await db.batch([
-      db.prepare(
-        'select name,author,layout,locale,timezone,post_pattern from site'
-      ),
+      db.prepare('select name,author,locale,timezone,post_pattern from site'),
       db.prepare(`select t.id,t.path,t.published_at,t.current_revision,t.trashed_at,t.visibility,t.reader_salt,t.reader_digest,
-      t.comments_open,t.import_key,g.name as series_name,g.position,
-      c.created_at,d.updated_at,d.version from content_translations t left join series g on g.translation_id=t.id join contents c on c.id=t.content_id
+      t.comments_open,t.import_key,
+      c.created_at,d.updated_at,d.version from content_translations t join contents c on c.id=t.content_id
       join content_drafts d on d.id=t.id order by t.id`),
       db.prepare(
         'select id,translation_id,version,created_at from content_revisions order by id'
@@ -32,8 +30,9 @@ async function index() {
       db.prepare(
         'select id,owner,name,mime,size,created_at from media order by id'
       ),
-      db.prepare(`select extensions,analytics,comments_enabled,(select count(*) from comments) as comments,
-    (select count(*) from daily_views) as daily_views,(select count(*) from showcases) as showcases from site`),
+      db.prepare(
+        'select comments_enabled,(select count(*) from comments) as comments from site'
+      ),
     ])
   return json(
     catalog.parse({
@@ -63,18 +62,15 @@ export function restoreStatements(batch: string, input: unknown) {
     marker('commit'),
     db
       .prepare(
-        'update site set name=?,author=?,layout=?,timezone=?,locale=?,post_pattern=?,comments_enabled=?,analytics=?,extensions=? where id=1'
+        'update site set name=?,author=?,timezone=?,locale=?,post_pattern=?,comments_enabled=? where id=1'
       )
       .bind(
         s.name,
         s.author,
-        s.layout,
         s.timezone,
         s.locale,
         s.post_pattern,
-        f.comments_enabled,
-        f.analytics,
-        f.extensions
+        f.comments_enabled
       ),
     apply(`insert into contents(id,kind,created_at)
         select distinct payload->>'$.entry.content_id',payload->>'$.entry.kind',payload->>'$.meta.created_at'
@@ -84,8 +80,6 @@ export function restoreStatements(batch: string, input: unknown) {
           payload->>'$.meta.path',payload->>'$.meta.published_at',payload->>'$.meta.trashed_at',payload->>'$.meta.reader_salt',payload->>'$.meta.reader_digest',
           payload->>'$.meta.comments_open',payload->>'$.meta.import_key'
         from restore_stage where batch=? and kind='draft'`),
-    apply(`insert into series(translation_id,name,position) select id,payload->>'$.meta.series_name',payload->>'$.meta.position'
-        from restore_stage where batch=? and kind='draft' and payload->>'$.meta.series_name' is not null`),
     apply(`insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_publish_at,updated_at)
         select id,payload->>'$.entry.version',payload->>'$.entry.title',payload->>'$.entry.slug',payload->>'$.entry.description',
           payload->>'$.entry.tags',payload->>'$.entry.markdown',payload->>'$.entry.draft_visibility',payload->>'$.entry.draft_publish_at',payload->>'$.meta.updated_at'
@@ -109,12 +103,6 @@ export function restoreStatements(batch: string, input: unknown) {
     apply(`insert into comments(id,translation_id,parent_id,name,body,author,state,created_at,read_at)
         select j.value->>'$.id',j.value->>'$.translation_id',j.value->>'$.parent_id',j.value->>'$.name',j.value->>'$.body',j.value->>'$.author',j.value->>'$.state',j.value->>'$.created_at',j.value->>'$.read_at'
         from restore_stage s,json_each(s.payload) j where s.batch=? and s.kind='comments'`),
-    apply(`insert into daily_views(day,translation_id,source,views)
-        select j.value->>'$.day',j.value->>'$.translation_id',j.value->>'$.source',j.value->>'$.views'
-        from restore_stage s,json_each(s.payload) j where s.batch=? and s.kind='daily_views'`),
-    apply(`insert into showcases(id,kind,locale,title,description,links,image_id,position,visible)
-        select j.value->>'$.id',j.value->>'$.kind',j.value->>'$.locale',j.value->>'$.title',j.value->>'$.description',j.value->>'$.links',j.value->>'$.image_id',j.value->>'$.position',j.value->>'$.visible'
-        from restore_stage s,json_each(s.payload) j where s.batch=? and s.kind='showcases'`),
     marker('verify'),
     apply('delete from restore_stage where batch=?'),
   ]
@@ -145,22 +133,12 @@ export async function backup(request: Request, url: URL, parts: string[]) {
       .min(0)
       .max(5000000)
       .parse(url.searchParams.get('offset'))
-    const source = {
-      showcases:
-        'select id,kind,locale,title,description,image_id,links,position,visible from showcases order by id',
-      comments:
-        'select id,translation_id,parent_id,name,body,state,author,created_at,read_at from comments order by id',
-      daily_views:
-        'select day,translation_id,source,views from daily_views order by day,translation_id,source',
-    }
-    const { results } = await db
-      .prepare(source[kind] + ' limit ? offset ?')
+    const { results: rows } = await db
+      .prepare(
+        'select id,translation_id,parent_id,name,body,state,author,created_at,read_at from comments order by id limit ? offset ?'
+      )
       .bind(chunkSize, offset)
       .all()
-    const rows =
-      kind === 'showcases'
-        ? results.map(r => ({ ...r, links: JSON.parse(String(r.links)) }))
-        : results
     return json(chunk.parse({ kind, offset, rows }))
   }
   if (request.method === 'GET' && parts[1] === 'pending') {
@@ -197,7 +175,7 @@ export async function backup(request: Request, url: URL, parts: string[]) {
   if (
     await db
       .prepare(
-        'select 1 where exists(select 1 from contents) or exists(select 1 from media) or exists(select 1 from showcases)'
+        'select 1 where exists(select 1 from contents) or exists(select 1 from media)'
       )
       .first()
   )

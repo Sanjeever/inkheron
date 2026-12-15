@@ -8,7 +8,7 @@ type ImageFile = { id: string; name: string; size: number }
 type Ref = {
   title: string
   version: number
-  state: 'draft' | 'current' | 'history' | 'extension'
+  state: 'draft' | 'current' | 'history'
 }
 export default function Library({
   lang,
@@ -214,7 +214,6 @@ export default function Library({
                   draft: t('草稿', 'Draft'),
                   current: t('发布版本', 'Current'),
                   history: t('历史', 'History'),
-                  extension: t('扩展', 'Extension'),
                 }[r.state]
               }{' '}
               · {r.title} {r.version ? 'v' + r.version : ''}

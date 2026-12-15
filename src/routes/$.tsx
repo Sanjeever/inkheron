@@ -2,7 +2,7 @@ import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestUrl } from '@tanstack/react-start/server'
 import type { Locale } from '../shared/content'
-import { prefix, labels, sections } from '../shared/paths'
+import { prefix } from '../shared/paths'
 import { PublicSite } from '../site'
 const loadSite = createServerFn({ method: 'GET' })
   .validator((value: { path: string; before?: string }) => {
@@ -13,9 +13,8 @@ const loadSite = createServerFn({ method: 'GET' })
       (typeof value.before !== 'string' ||
         (!/^\d{1,15}\.[a-f0-9-]{36}$/.test(value.before) &&
           !(
-            /^\/(?:en\/|zh-CN\/)?(?:tags|series|~projects|~albums|~profile)(?:\/|$)/.test(
-              value.path
-            ) && /^p\d{1,5}$/.test(value.before)
+            /^\/(?:en\/|zh-CN\/)?tags(?:\/|$)/.test(value.path) &&
+            /^p\d{1,5}$/.test(value.before)
           )))
     )
       throw notFound()
@@ -30,17 +29,8 @@ const loadSite = createServerFn({ method: 'GET' })
       articleLinks,
       previousCursor,
     } = await import('../server/content')
-    const group = /^\/(?:en\/|zh-CN\/)?(tags|series)(?:\/([a-f0-9]+))?$/.exec(
-      data
-    )
-    const extension = /^\/(?:en\/|zh-CN\/)?~(projects|albums|profile)$/.exec(
-      data
-    )
-    if (
-      !group &&
-      !extension &&
-      !/^(?:\/(?:en|zh-CN))?(?:\/(?:archive|notes)?)?$/.test(data)
-    ) {
+    const group = /^\/(?:en\/|zh-CN\/)?tags(?:\/([a-f0-9]+))?$/.exec(data)
+    if (!group && !/^(?:\/(?:en|zh-CN))?(?:\/(?:archive)?)?$/.test(data)) {
       const result = await readPublic(data, origin)
       if (!result) return null
       if (result.redirect)
@@ -65,11 +55,6 @@ const loadSite = createServerFn({ method: 'GET' })
         origin,
         site,
         article,
-        adjacent: article.series_name
-          ? await (
-              await import('../server/groups')
-            ).adjacent(article.locale, article.id, article.series_name)
-          : undefined,
         items,
         lang: article.locale,
         path: data.slice(prefix(article.locale, site.locale).length),
@@ -85,44 +70,15 @@ const loadSite = createServerFn({ method: 'GET' })
     if (!site) return null
     const lang = requested ?? site.locale
     const path = data.slice(prefix(lang, site.locale).length) || '/'
-    if ((group || extension) && before && !before.startsWith('p'))
-      throw notFound()
-    if (extension) {
-      const kind = extension[1] as keyof typeof sections
-      if (!((site.extensions ?? 0) & sections[kind])) throw notFound()
-      const n = before ? Number(before.slice(1)) : 0
-      const rows = await (
-        await import('../server/showcase')
-      ).showcases(kind, lang, n * 20)
-      return {
-        origin,
-        site,
-        lang,
-        path,
-        article: null,
-        items: await articleLinks(lang),
-        group: { title: labels(lang)[kind] },
-        showcase: rows.slice(0, 20),
-        before,
-        next: rows.length > 20 ? 'p' + (n + 1) : undefined,
-      }
-    }
+    if (group && before && !before.startsWith('p')) throw notFound()
     if (group) {
       const n = before ? Number(before.slice(1)) : 0
       if (!Number.isInteger(n)) throw notFound()
       const result = await (
         await import('../server/groups')
-      ).groups(lang, group[1], group[2], n)
+      ).tags(lang, group[1], n)
       if (result.posts && !result.posts.length) throw notFound()
-      const title =
-        result.name ??
-        (group[1] === 'tags'
-          ? lang === 'en'
-            ? 'Tags'
-            : '标签'
-          : lang === 'en'
-            ? 'Series'
-            : '合集')
+      const title = result.name ?? (lang === 'en' ? 'Tags' : '标签')
       return {
         origin,
         site,
@@ -135,12 +91,11 @@ const loadSite = createServerFn({ method: 'GET' })
         next: result.more ? 'p' + (n + 1) : undefined,
       }
     }
-    if (['/', '/archive', '/notes'].includes(path)) {
-      const kind = path === '/notes' ? 'note' : 'post'
+    if (path === '/' || path === '/archive') {
       const [items, pages, previous] = await Promise.all([
-        listPublic(lang, kind, 16, before),
+        listPublic(lang, 16, before),
         articleLinks(lang),
-        before ? previousCursor(lang, kind, before) : undefined,
+        before ? previousCursor(lang, before) : undefined,
       ])
       const last = items[14]
       return {

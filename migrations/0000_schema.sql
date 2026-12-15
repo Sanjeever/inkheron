@@ -34,15 +34,6 @@ CREATE TABLE `contents` (
 );
 --> statement-breakpoint
 CREATE INDEX `content_kind` ON `contents` (`kind`,`id`);--> statement-breakpoint
-CREATE TABLE `daily_views` (
-	`day` text NOT NULL,
-	`translation_id` text NOT NULL,
-	`source` text NOT NULL,
-	`views` integer NOT NULL,
-	FOREIGN KEY (`translation_id`) REFERENCES `content_translations`(`id`) ON UPDATE no action ON DELETE cascade
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `daily_source` ON `daily_views` (`day`,`translation_id`,`source`);--> statement-breakpoint
 CREATE TABLE `content_drafts` (
 	`id` text PRIMARY KEY NOT NULL,
 	`version` integer NOT NULL,
@@ -125,20 +116,6 @@ CREATE TABLE `content_revisions` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `snapshot` ON `content_revisions` (`translation_id`,`version`);--> statement-breakpoint
-CREATE TABLE `sample_items` (
-	`id` text PRIMARY KEY NOT NULL,
-	`kind` text NOT NULL,
-	`original` text
-);
---> statement-breakpoint
-CREATE TABLE `series` (
-	`translation_id` text PRIMARY KEY NOT NULL,
-	`name` text NOT NULL,
-	`position` integer NOT NULL,
-	FOREIGN KEY (`translation_id`) REFERENCES `content_translations`(`id`) ON UPDATE no action ON DELETE cascade
-);
---> statement-breakpoint
-CREATE INDEX `series_order` ON `series` (`name`,`position`,`translation_id`);--> statement-breakpoint
 CREATE TABLE `sessions` (
 	`digest` text PRIMARY KEY NOT NULL,
 	`device_id` text NOT NULL,
@@ -146,21 +123,6 @@ CREATE TABLE `sessions` (
 	`expires` integer NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE `showcases` (
-	`id` text PRIMARY KEY NOT NULL,
-	`kind` text NOT NULL,
-	`locale` text NOT NULL,
-	`title` text NOT NULL,
-	`description` text NOT NULL,
-	`links` text NOT NULL,
-	`image_id` text,
-	`position` integer NOT NULL,
-	`visible` integer NOT NULL,
-	FOREIGN KEY (`image_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE no action
-);
---> statement-breakpoint
-CREATE INDEX `showcase_page` ON `showcases` (`kind`,`locale`,`position`,`id`);--> statement-breakpoint
-CREATE INDEX `showcase_media` ON `showcases` (`image_id`);--> statement-breakpoint
 CREATE TABLE `site` (
 	`id` integer PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
@@ -171,25 +133,11 @@ CREATE TABLE `site` (
 	`credential` text NOT NULL,
 	`credential_version` integer DEFAULT 1 NOT NULL,
 	`recovery_digest` text,
-	`layout` text DEFAULT 'index' NOT NULL,
 	`post_pattern` text DEFAULT '/posts/{slug}' NOT NULL,
 	`comments_enabled` integer DEFAULT 0 NOT NULL,
-	`analytics` integer DEFAULT 0 NOT NULL,
-	`extensions` integer DEFAULT 0 NOT NULL,
 	CONSTRAINT "single_site" CHECK("site"."id"=1)
 );
 --> statement-breakpoint
-CREATE TABLE `api_tokens` (
-	`id` text PRIMARY KEY NOT NULL,
-	`name` text NOT NULL,
-	`digest` text NOT NULL,
-	`scopes` text NOT NULL,
-	`expires_at` integer NOT NULL,
-	`last_used_at` integer,
-	`created_at` integer NOT NULL
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `api_tokens_digest_unique` ON `api_tokens` (`digest`);--> statement-breakpoint
 CREATE TABLE `content_translations` (
 	`id` text PRIMARY KEY NOT NULL,
 	`content_id` text NOT NULL,

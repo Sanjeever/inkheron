@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  ArrowUpRight,
   CornerDownLeft,
   Languages,
   LoaderCircle,
@@ -16,8 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import type { PublicItem, ReaderSite, Locale } from './shared/content'
-import { prefix, splitTags, groupKey, labels, sections } from './shared/paths'
-import type { Showcase } from './shared/showcase'
+import { prefix, splitTags, groupKey } from './shared/paths'
 import { Theme, words, Logo, useNavigationMenu } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
 import 'katex/dist/katex.min.css'
@@ -30,18 +28,15 @@ export type SiteData = {
   site: ReaderSite
   lang: Locale
   path: string
-  showcase?: Showcase[]
   items: PublicItem[]
   group?: {
     title: string
     entries?: { name: string; total: number }[]
     posts?: PublicItem[]
   }
-  adjacent?: ({ title: string; path: string } | undefined | null)[]
   article:
     | (PublicItem & {
         html: string
-        series_name?: string | null
         comments?: CommentRow[]
         turnstile?: string
       })
@@ -149,8 +144,6 @@ function Paper({
   before,
   previous,
   group,
-  adjacent,
-  showcase,
 }: SiteData) {
   const t = words(lang)
   const base = prefix(lang, site.locale)
@@ -181,7 +174,6 @@ function Paper({
   const [zoom, show] = useState<HTMLImageElement>()
   const [top, back] = useState(false)
   const [reading, setReading] = useState(defaultReading)
-  const notes = path === '/notes'
   const archive = path === '/archive'
   const home = path === '/'
   const page = before?.startsWith('p') ? Number(before.slice(1)) : 0
@@ -189,14 +181,10 @@ function Paper({
   const current = (href: string) =>
     path === href
       ? 'page'
-      : (href === '/tags' || href === '/series' || href === '/notes') &&
-          path.startsWith(href + '/')
+      : href === '/tags' && path.startsWith(href + '/')
         ? 'location'
         : undefined
-  const list =
-    group?.posts ?? items.filter(x => x.kind === (notes ? 'note' : 'post'))
-  const layout = archive ? 'index' : site.layout
-  const featured = home && !before ? list[0] : undefined
+  const list = group?.posts ?? items.filter(x => x.kind === 'post')
   const date = (v: number, withYear = true) =>
     new Intl.DateTimeFormat(lang, {
       timeZone: site.timezone,
@@ -300,34 +288,11 @@ function Paper({
               <a href={base + '/archive'} aria-current={current('/archive')}>
                 {t('归档', 'Archive')}
               </a>
-              {!!site.has_notes && (
-                <a href={base + '/notes'} aria-current={current('/notes')}>
-                  {t('动态', 'Notes')}
-                </a>
-              )}
               {!!site.has_tags && (
                 <a href={base + '/tags'} aria-current={current('/tags')}>
                   {t('标签', 'Tags')}
                 </a>
               )}
-              {!!site.has_series && (
-                <a href={base + '/series'} aria-current={current('/series')}>
-                  {t('合集', 'Series')}
-                </a>
-              )}
-              {!!site.visible_extensions &&
-                Object.entries(sections).map(
-                  ([key, bit]) =>
-                    (site.visible_extensions & bit) !== 0 && (
-                      <a
-                        key={key}
-                        href={base + '/~' + key}
-                        aria-current={current('/~' + key)}
-                      >
-                        {labels(lang)[key as keyof typeof sections]}
-                      </a>
-                    )
-                )}
               {items
                 .filter(d => d.kind === 'page' && d.locale === lang)
                 .slice(0, 24)
@@ -401,22 +366,6 @@ function Paper({
               dangerouslySetInnerHTML={markup}
             />
             <ResumeReading key={article.id} id={article.id} lang={lang} />
-            {article.series_name && (
-              <nav className='row between seriesNav'>
-                <a href={base + '/series/' + groupKey(article.series_name)}>
-                  {article.series_name}
-                </a>
-                {adjacent?.map(
-                  (item, i) =>
-                    item && (
-                      <a key={item.path} href={item.path}>
-                        {i ? t('下一篇', 'Next') : t('上一篇', 'Previous')} ·{' '}
-                        {item.title}
-                      </a>
-                    )
-                )}
-              </nav>
-            )}
             {article.comments && (
               <Comments
                 key={article.id}
@@ -431,13 +380,7 @@ function Paper({
         ) : (
           <>
             <h1 className={home && list.length ? 'sr-only' : undefined}>
-              {group
-                ? group.title
-                : notes
-                  ? t('动态', 'Notes')
-                  : archive
-                    ? t('归档', 'Archive')
-                    : site.name}
+              {group?.title ?? (archive ? t('归档', 'Archive') : site.name)}
             </h1>
             {group?.entries?.map(item => (
               <a
@@ -449,84 +392,41 @@ function Paper({
                 <small>{item.total}</small>
               </a>
             ))}
-            {!!showcase?.length && (
-              <section
-                className={path === '/~albums' ? 'showcase albums' : 'showcase'}
-              >
-                {showcase.map(item => (
-                  <section className='stack' key={item.id}>
-                    {item.image_id && (
-                      <img
-                        loading='lazy'
-                        src={'/media/' + item.image_id}
-                        alt=''
-                      />
-                    )}
-                    <h2>{item.title}</h2>
-                    {item.description && (
-                      <p className='whitespace-pre-wrap'>{item.description}</p>
-                    )}
-                    {!!item.links.length && (
-                      <div className='row wrap'>
-                        {item.links.map((link, i) => (
-                          <a key={i} href={link.url} rel='noreferrer'>
-                            {link.name} <ArrowUpRight size={14} aria-hidden />
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </section>
-                ))}
-              </section>
-            )}
-            {!showcase?.length && !list.length && !group?.entries?.length && (
+            {!list.length && !group?.entries?.length && (
               <p className='empty'>
                 {t('尚未发布内容', 'Nothing published yet')}
               </p>
             )}
             {list.map((item, i) => {
-              const lead = item === featured
               const previousItem = list[i - 1]
               const showYear =
                 !group &&
-                !lead &&
                 (!previousItem ||
-                  previousItem === featured ||
                   year(previousItem.published_at) !== year(item.published_at))
-              const cover = layout === 'journal' || (lead && layout === 'index')
-              const title = item.title || item.description
               return (
                 <div key={item.id}>
                   {showYear && (
                     <h2 className='year'>{year(item.published_at)}</h2>
                   )}
-                  <a
-                    href={item.path}
-                    className={'post ' + layout + (lead ? ' lead' : '')}
-                  >
-                    {cover && item.cover && (
-                      <img
-                        loading={lead ? 'eager' : 'lazy'}
-                        src={'/media/' + item.cover}
-                        alt=''
-                      />
-                    )}
-                    <div>
-                      <h3>{title || date(item.published_at)}</h3>
-                      {(lead || layout !== 'index') &&
-                        item.description &&
-                        item.description !== title && <p>{item.description}</p>}
-                    </div>
-                    {title && (
-                      <time
-                        dateTime={new Date(item.published_at).toISOString()}
-                      >
-                        {date(
-                          item.published_at,
-                          lead || !!group || layout === 'journal'
+                  <a href={item.path} className='post index'>
+                    {archive ? (
+                      <h3>{item.title}</h3>
+                    ) : (
+                      <div>
+                        <h3>{item.title}</h3>
+                        {home && item.tags && (
+                          <small className='postTags'>
+                            {splitTags(item.tags)
+                              .slice(0, 2)
+                              .map(tag => '#' + tag)
+                              .join('  ')}
+                          </small>
                         )}
-                      </time>
+                      </div>
                     )}
+                    <time dateTime={new Date(item.published_at).toISOString()}>
+                      {date(item.published_at, !!group)}
+                    </time>
                   </a>
                 </div>
               )

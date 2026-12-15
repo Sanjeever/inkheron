@@ -6,7 +6,6 @@ import { cachedObject } from './cache'
 import { readerDigest, grantSql } from './reader'
 
 export const unused = `not exists(select 1 from media_references ref where ref.media_id=media.id)
-  and not exists(select 1 from showcases where image_id=media.id)
   and not exists(select 1 from content_drafts d where instr(d.markdown,media.id)>0)
   and not exists(select 1 from content_revisions r where instr(r.markdown,media.id)>0)`
 export async function manageMedia(request: Request, url: URL, id?: string) {
@@ -27,7 +26,6 @@ export async function manageMedia(request: Request, url: URL, id?: string) {
        union all select r.title,r.version,case when t.current_revision=r.id then 'current' else 'history' end
        from content_revisions r join content_translations t on t.id=r.translation_id
        where instr(r.markdown,?1) or exists(select 1 from media_references where media_id=?1 and revision_id=r.id)
-       union all select title,0,'extension' from showcases where image_id=?1
        limit 21 offset ?2`)
             .bind(id, offset)
             .all()
@@ -125,7 +123,7 @@ export async function readImage(request: Request) {
 }
 export async function download(request: Request, id: string) {
   const file =
-    await env.DB.prepare(`select m.mime,exists(select 1 from showcases x,site s where x.image_id=m.id and x.visible=1 and (s.extensions & case x.kind when 'projects' then 1 when 'albums' then 2 when 'profile' then 4 else 0 end)<>0) or exists(select 1 from media_references ref join content_translations t on ref.revision_id=t.current_revision
+    await env.DB.prepare(`select m.mime,exists(select 1 from media_references ref join content_translations t on ref.revision_id=t.current_revision
     where ref.media_id=m.id and (t.visibility in ('public','unlisted') or (t.visibility='password' and ${grantSql})) and t.trashed_at is null and t.published_at<=?) as visible from media m where m.id=?`)
       .bind(readerDigest(request), Date.now(), Date.now(), id)
       .first<{ mime: string; visible: number }>()

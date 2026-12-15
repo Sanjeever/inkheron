@@ -61,6 +61,6 @@ it('distinguishes missing restore counts from zero on an empty site', () => {
   expect(() => marker.run('verify', JSON.stringify(counts))).toThrow(
     'incomplete archive'
   )
-  const features = { comments: 0, daily_views: 0, showcases: 0 }
+  const features = { comments: 0 }
   marker.run('verify', JSON.stringify({ ...counts, features }))
 })

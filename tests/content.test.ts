@@ -65,25 +65,19 @@ it('groups translations and rewrites image links outside code', () => {
   ).toThrow('missing_image')
 })
 import { guest } from '../src/shared/comments'
-import { showcase } from '../src/shared/showcase'
 import { catalog, restorePlan } from '../src/shared/archive'
 it('requires complete backup settings and counts and strips credentials', () => {
   const data = {
     format: 'inkheron-1',
     features: {
       comments_enabled: 0,
-      analytics: 0,
-      extensions: 0,
       comments: 0,
-      daily_views: 0,
-      showcases: 0,
     },
     site: {
       name: 'Site',
       author: 'Writer',
       timezone: 'UTC',
       locale: 'en',
-      layout: 'index',
       post_pattern: '/posts/{slug}',
       credential: 'sensitive',
     },
@@ -97,8 +91,10 @@ it('requires complete backup settings and counts and strips credentials', () => 
     false
   )
   expect(
-    catalog.safeParse({ ...data, site: { ...data.site, layout: undefined } })
-      .success
+    catalog.safeParse({
+      ...data,
+      site: { ...data.site, post_pattern: undefined },
+    }).success
   ).toBe(false)
   const plan = { site: data.site, drafts: 0, revisions: 0, media: 0 }
   expect(restorePlan.safeParse(plan).success).toBe(false)
@@ -124,8 +120,6 @@ it('distinguishes missing draft metadata from explicit nulls in backups', () => 
     reader_digest: null,
     comments_open: 0,
     import_key: null,
-    series_name: null,
-    position: null,
   }
   const drafts = catalog.shape.drafts
   expect(drafts.parse([meta])).toEqual([meta])
@@ -133,42 +127,6 @@ it('distinguishes missing draft metadata from explicit nulls in backups', () => 
     expect(drafts.safeParse([{ ...meta, [key]: undefined }]).success, key).toBe(
       false
     )
-  expect(drafts.safeParse([{ ...meta, position: 1 }]).success).toBe(false)
-})
-it('restricts social links to web URLs and covers to local media IDs', () => {
-  const item = {
-    id: crypto.randomUUID(),
-    kind: 'albums',
-    locale: 'en',
-    title: 'Sky',
-    description: '',
-    visible: 1,
-    position: 1,
-    image_id: null,
-    links: [],
-  }
-  expect(showcase.safeParse(item).success).toBe(true)
-  expect(
-    showcase.safeParse({ ...item, image_id: 'https://outside.test' }).success
-  ).toBe(false)
-  expect(
-    showcase.safeParse({
-      ...item,
-      links: [{ name: 'Link', url: 'javascript:alert(1)' }],
-    }).success
-  ).toBe(false)
-})
-import { sourceFor } from '../src/shared/traffic'
-it('honors privacy signals and never stores referrer URLs', () => {
-  const ref = (headers: Record<string, string>) =>
-    sourceFor(new Request('https://blog.test/posts/x', { headers }))
-  expect(ref({ DNT: '1' })).toBeNull()
-  expect(ref({ 'Sec-GPC': '1' })).toBeNull()
-  expect(ref({ Referer: 'https://www.google.com/search?q=private' })).toBe(
-    'search'
-  )
-  expect(ref({ Referer: 'https://visitor.test/?id=123' })).toBe('external')
-  expect(ref({ Referer: 'https://blog.test/private' })).toBe('internal')
 })
 it('rejects forged moderation fields and empty or oversized guest comments', () => {
   const ok = { name: 'Reader', body: 'Question', parent_id: null }

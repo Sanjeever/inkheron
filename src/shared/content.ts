@@ -9,12 +9,10 @@ const reserved = new Set([
   'en',
   'zh-cn',
   'archive',
-  'notes',
   'posts',
   'tags',
   'media',
   'assets',
-  'series',
 ])
 export const pattern = z
   .string()
@@ -43,22 +41,18 @@ export const siteInfo = z.object({
     .string()
     .max(80)
     .refine(v => v === 'UTC' || Intl.supportedValuesOf('timeZone').includes(v)),
-  layout: z.enum(['index', 'list', 'journal']).default('index'),
   post_pattern: pattern.default('/posts/{slug}'),
 })
-export type SiteInfo = z.infer<typeof siteInfo> & { extensions?: number }
+export type SiteInfo = z.infer<typeof siteInfo>
 export type ReaderSite = SiteInfo & {
-  has_notes: number
   has_tags: number
-  has_series: number
   has_translation: number
-  visible_extensions: number
 }
 export const visibility = z.enum(['public', 'unlisted', 'private', 'password'])
 export const draft = z.object({
   id: z.uuid(),
   content_id: z.uuid(),
-  kind: z.enum(['post', 'note', 'page']),
+  kind: z.enum(['post', 'page']),
   locale,
   title: z.string().max(220),
   slug: z.string().max(180),
@@ -73,8 +67,6 @@ export const draft = z.object({
 })
 export type Draft = z.infer<typeof draft>
 export type Entry = Draft & {
-  series_name: string | null
-  position: number | null
   comments_open: number
   updated_at: number
   path: string | null
@@ -83,10 +75,7 @@ export type Entry = Draft & {
   trashed_at: number | null
   published_version: number | null
 }
-export type EntrySummary = Omit<
-  Entry,
-  'markdown' | 'series_name' | 'position'
-> & {
+export type EntrySummary = Omit<Entry, 'markdown'> & {
   translated: number
 }
 export function makeDraft(
@@ -119,13 +108,13 @@ export function slugify(value: string) {
     .replace(/^-+|-+$/g, '')
 }
 export function pathFor(
-  d: Pick<Draft, 'slug' | 'title' | 'kind' | 'id' | 'locale'>,
+  d: Pick<Draft, 'slug' | 'title' | 'kind' | 'locale'>,
   base: Locale,
   template = '/posts/{slug}',
   time = 0,
   timezone = 'UTC'
 ) {
-  const slug = slugify(d.slug || d.title) || (d.kind === 'note' ? d.id : '')
+  const slug = slugify(d.slug || d.title)
   if (
     !slug ||
     ((d.kind === 'page' || (d.kind === 'post' && template === '/{slug}')) &&
@@ -133,8 +122,7 @@ export function pathFor(
   )
     return null
   const root = prefix(d.locale, base)
-  if (d.kind !== 'post')
-    return root + (d.kind === 'page' ? '/' : '/notes/') + slug
+  if (d.kind === 'page') return root + '/' + slug
   let path = template.replace('{slug}', slug)
   if (path.includes('{')) {
     const parts = new Intl.DateTimeFormat('en', {

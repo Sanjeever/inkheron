@@ -4,19 +4,7 @@ import { Admin } from '../admin'
 
 const search = z.object({
   tab: z
-    .enum([
-      'post',
-      'note',
-      'page',
-      'media',
-      'groups',
-      'comments',
-      'traffic',
-      'imports',
-      'showcase',
-      'trash',
-      'settings',
-    ])
+    .enum(['post', 'page', 'media', 'comments', 'imports', 'trash', 'settings'])
     .optional()
     .catch(undefined),
   edit: z.uuid().optional().catch(undefined),

@@ -20,12 +20,10 @@ import { site } from './schema'
 import { cachedObject } from './cache'
 import { approvedComments } from './comments'
 import type { CommentRow } from '../shared/comments'
-import { sample } from './traffic'
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { grantSql, passwordDigest, readerDigest } from './reader'
 
-const publicSite =
-  'select name,author,locale,timezone,layout,post_pattern,extensions from site'
+const publicSite = 'select name,author,locale,timezone,post_pattern from site'
 export function readSite() {
   return env.DB.prepare(publicSite).first<SiteInfo>()
 }
@@ -36,10 +34,7 @@ const joins = `from content_translations t join contents c on t.content_id=c.id
   join content_drafts d on d.id=t.id left join content_revisions r on t.current_revision=r.id`
 async function readDraft(id: string) {
   const item = await env.DB.prepare(
-    metadata +
-      ',d.markdown,s.name as series_name,s.position ' +
-      joins +
-      ' left join series s on s.translation_id=t.id where t.id=?'
+    metadata + ',d.markdown ' + joins + ' where t.id=?'
   )
     .bind(id)
     .first<Entry>()
@@ -120,7 +115,7 @@ async function publishDraft(id: string, input: unknown) {
   const path =
     info &&
     pathFor(d, info.locale, info.post_pattern, publishedAt, info.timezone)
-  if (!path || (!d.title.trim() && d.kind !== 'note') || !d.markdown.trim())
+  if (!path || !d.title.trim() || !d.markdown.trim())
     throw new HttpError(422, 'incomplete')
   const rid = crypto.randomUUID()
   const protectedPost = options.visibility === 'password'
@@ -262,7 +257,7 @@ export async function manage(request: Request, parts: string[]) {
         .max(220)
         .parse(params.get('q') ?? '')
       const category = z
-        .enum(['post', 'note', 'page', 'trash'])
+        .enum(['post', 'page', 'trash'])
         .nullable()
         .parse(params.get('kind'))
       const filter = z
@@ -412,40 +407,31 @@ export const published = `from content_translations t join contents c on c.id=t.
 const visible = 't.trashed_at is null and t.published_at<=?'
 export const discoverable =
   visible + " and t.visibility='public' and t.locale=?"
-export async function listPublic(
-  lang: Locale,
-  kind: 'post' | 'note',
-  limit: number,
-  before?: string
-) {
+export async function listPublic(lang: Locale, limit: number, before?: string) {
   const cursor = before?.split('.')
   const params = cursor ? [Number(cursor[0]), cursor[1]] : []
   return (
     await env.DB.prepare(
       listing +
-        `,(select ref.media_id from media_references ref where ref.revision_id=r.id limit 1) as cover ` +
+        ' ' +
         published +
         ' where ' +
-        visible +
-        " and t.visibility='public' and t.locale=? and c.kind=? " +
+        discoverable +
+        " and c.kind='post' " +
         (cursor ? 'and (t.published_at,t.id)<(?,?) ' : '') +
         'order by t.published_at desc,t.id desc limit ?'
     )
-      .bind(Date.now(), lang, kind, ...params, limit)
+      .bind(Date.now(), lang, ...params, limit)
       .all<PublicItem>()
   ).results
 }
 // 按相反方向查找上一页之前的游标。相同时间发布的文章仍按 ID 排序。
-export async function previousCursor(
-  lang: Locale,
-  kind: 'post' | 'note',
-  before: string
-) {
+export async function previousCursor(lang: Locale, before: string) {
   const [time, id] = before.split('.')
   const row = await env.DB.prepare(`select t.published_at,t.id ${published}
-    where ${discoverable} and c.kind=? and (t.published_at,t.id)>=(?,?)
+    where ${discoverable} and c.kind='post' and (t.published_at,t.id)>=(?,?)
     order by t.published_at,t.id limit 1 offset 15`)
-    .bind(Date.now(), lang, kind, Number(time), id)
+    .bind(Date.now(), lang, Number(time), id)
     .first<{ published_at: number; id: string }>()
   return row ? row.published_at + '.' + row.id : undefined
 }
@@ -456,7 +442,6 @@ export async function sitemapPaths(part: number, base: Locale) {
   ), urls as (
     select path from live
     union all select distinct l.root||'/tags/'||lower(hex(g.name)) from live l join revision_tags g on g.revision_id=l.current_revision
-    union all select distinct l.root||'/series/'||lower(hex(s.name)) from live l join series s on s.translation_id=l.id
   )`
   const size = 5000
   const rows = await env.DB.prepare(
@@ -519,13 +504,9 @@ function readerSite(now: number, lang: Locale | null, path: string | null) {
     select id,content_id,current_revision,locale from content_translations
     where current_revision is not null and trashed_at is null and visibility='public' and published_at<=?3
   )
-  select name,author,locale,timezone,layout,post_pattern,extensions,
-    exists(select 1 from live l join contents c on l.content_id=c.id where l.locale=s.lang and c.kind='note') as has_notes,
+  select name,author,locale,timezone,post_pattern,
     exists(select 1 from live l join revision_tags g on g.revision_id=l.current_revision where l.locale=s.lang) as has_tags,
-    exists(select 1 from live l join series g on g.translation_id=l.id where l.locale=s.lang) as has_series,
-    exists(select 1 from live l where l.locale=case s.lang when 'en' then 'zh-CN' else 'en' end) as has_translation,
-    extensions & (select coalesce(sum(distinct case kind when 'projects' then 1 when 'albums' then 2 when 'profile' then 4 end),0)
-      from showcases where locale=s.lang and visible=1) as visible_extensions
+    exists(select 1 from live l where l.locale=case s.lang when 'en' then 'zh-CN' else 'en' end) as has_translation
   from settings s`).bind(lang, path, now)
 }
 
@@ -540,10 +521,9 @@ export async function readPublic(path: string, origin: string) {
   const [settings, current, links, comments] = await db.batch([
     readerSite(now, null, path),
     db
-      .prepare(`${listing},(select name from series where translation_id=t.id and t.visibility='public') as series_name,r.id as revision_id,r.created_at as modified_at,t.visibility,t.reader_salt,
+      .prepare(`${listing},r.id as revision_id,r.created_at as modified_at,t.visibility,t.reader_salt,
         (select media_id from media_references where revision_id=r.id limit 1) as cover,
         t.comments_open and t.visibility='public' and (select comments_enabled from site) as discussion,
-        (select analytics from site) as analytics,
         ${grantSql} as allowed ${published}
       where ${visible} and t.visibility in ('public','unlisted','password') and t.path=?`)
       .bind(readerDigest(getRequest()), now, now, path),
@@ -560,13 +540,11 @@ export async function readPublic(path: string, origin: string) {
   const meta = current.results[0] as
     | (PublicItem & {
         revision_id: string
-        series_name: string | null
         visibility: string
         modified_at: number
         reader_salt: string | null
         allowed: number
         discussion: number
-        analytics: number
       })
     | undefined
   if (!site) return null
@@ -578,7 +556,7 @@ export async function readPublic(path: string, origin: string) {
       .first<{ path: string }>()
     return { site, article: null, items: [], redirect: alias?.path }
   }
-  const { revision_id, reader_salt, allowed, analytics, ...article } = meta
+  const { revision_id, reader_salt, allowed, ...article } = meta
   if (article.visibility === 'password' && !allowed)
     return {
       site,
@@ -596,13 +574,6 @@ export async function readPublic(path: string, origin: string) {
     return new Response(row.html)
   })
   setResponseHeader('Server-Timing', result.hit ? 'render_hit' : 'render_miss')
-  if (analytics && article.visibility === 'public') {
-    const request = getRequest()
-    if (decodeURI(new URL(request.url).pathname) === article.path)
-      await sample(request, article.id).catch(() =>
-        console.error('Daily view aggregation failed')
-      )
-  }
   return {
     site,
     items: links.results as PublicItem[],

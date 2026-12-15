@@ -77,7 +77,7 @@ export async function auth(request: Request, action: string) {
   if (action === 'status' && request.method === 'GET') {
     const site = await db
       .prepare(
-        'select name,author,locale,timezone,layout,post_pattern,comments_enabled from site'
+        'select name,author,locale,timezone,post_pattern,comments_enabled from site'
       )
       .first()
     const authenticated = !!site && (await signedIn(request))
@@ -182,7 +182,7 @@ export async function auth(request: Request, action: string) {
       .parse(input)
     const create = db
       .prepare(
-        'insert into site(id,name,author,locale,timezone,username,credential,layout) values (1,?,?,?,?,?,?,?)'
+        'insert into site(id,name,author,locale,timezone,username,credential) values (1,?,?,?,?,?,?)'
       )
       .bind(
         info.name,
@@ -190,8 +190,7 @@ export async function auth(request: Request, action: string) {
         info.locale,
         info.timezone,
         username,
-        message,
-        info.layout
+        message
       )
     if (info.sample) {
       const id = crypto.randomUUID()

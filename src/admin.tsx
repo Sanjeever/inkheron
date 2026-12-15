@@ -2,9 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { entries, get } from 'idb-keyval'
 import { Account, UnusedImages } from './client/account'
-import { Groups } from './client/groups'
 import { Moderation } from './client/moderation'
-import { Traffic } from './client/traffic'
 import Library from './client/library'
 import { Pager, usePager } from './client/pager'
 import { BackupPanel } from './client/backup-panel'
@@ -47,7 +45,6 @@ import {
 
 const Editor = lazy(() => import('./client/editor'))
 const Imports = lazy(() => import('./client/imports'))
-const Showcase = lazy(() => import('./client/showcase'))
 type Status = {
   site: (SiteInfo & { comments_enabled: number }) | null
   authenticated: boolean
@@ -83,7 +80,7 @@ export function Admin() {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(
     'idle'
   )
-  const kind = tab === 'post' || tab === 'note' || tab === 'page'
+  const kind = tab === 'post' || tab === 'page'
   const editorId = kind ? edit : undefined
   const [active, setActive] = useState<{ initial: Draft; local?: Draft }>()
   const [error, setError] = useState('')
@@ -323,14 +320,9 @@ export function Admin() {
     ['comments', t('评论', 'Comments'), MessagesSquare],
     ['settings', label('settings'), Settings2],
   ] as const
-  const showcaseTitle = t('项目、唱片与简介', 'Projects, albums & profile')
   const secondary = [
-    ['note', label('note'), 'post'],
-    ['groups', t('标签与合集', 'Tags & series'), 'post'],
     ['trash', label('trash'), 'post'],
-    ['showcase', showcaseTitle, 'page'],
     ['imports', t('批量导入', 'Import'), 'settings'],
-    ['traffic', t('统计', 'Analytics'), 'settings'],
   ] as const
   const child = secondary.find(([key]) => key === tab)
   const parent =
@@ -476,28 +468,13 @@ export function Admin() {
             )}
           </div>
         </div>
-        {tab === 'page' && (
-          <div className='sectionTabs settingsNav'>
-            <Link to='/admin' search={{ tab: 'showcase' }}>
-              {showcaseTitle}
-            </Link>
-          </div>
-        )}
         {error && <p role='alert'>{error}</p>}
-        {tab === 'showcase' ? (
-          <Suspense fallback='…'>
-            <Showcase lang={lang} />
-          </Suspense>
-        ) : tab === 'imports' ? (
+        {tab === 'imports' ? (
           <Suspense fallback='…'>
             <Imports lang={lang} site={site} />
           </Suspense>
-        ) : tab === 'traffic' ? (
-          <Traffic lang={lang} />
         ) : tab === 'comments' ? (
           <Moderation lang={lang} configured={refresh} />
-        ) : tab === 'groups' ? (
-          <Groups lang={lang} defaultLocale={site.locale} />
         ) : tab === 'media' ? (
           <Library lang={lang} />
         ) : tab === 'settings' ? (
@@ -592,14 +569,6 @@ export function Admin() {
                           'Applied on publication. End with {slug}. Optional segments include {year}, {month} and {day}.'
                         )}
                       </small>
-                    </label>
-                    <label>
-                      {t('首页布局', 'Homepage')}
-                      <Select name='layout' defaultValue={site.layout}>
-                        <option value='index'>{t('目次', 'Index')}</option>
-                        <option value='list'>{t('摘要', 'List')}</option>
-                        <option value='journal'>{t('图文', 'Journal')}</option>
-                      </Select>
                     </label>
                     <div className='row'>
                       <button
