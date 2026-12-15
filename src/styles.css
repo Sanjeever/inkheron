@@ -362,11 +362,23 @@ p[role='alert'] {
   background: var(--selected);
   color: var(--accent);
 }
-@media (min-width: 761px) {
-  .dashboard nav a:nth-child(6),
-  .dashboard nav a:nth-child(9) {
-    margin-top: 10px;
-  }
+.siteTools {
+  display: grid;
+  margin-top: 24px;
+}
+.siteTools a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-block: 14px;
+}
+#post-options {
+  min-width: 160px;
+  inset: auto;
+  top: anchor(bottom);
+  right: anchor(right);
+  margin-top: 6px;
 }
 .bottom {
   margin-top: auto;
@@ -417,10 +429,6 @@ p[role='alert'] {
   }
   .dashboard nav a {
     padding-block: clamp(4px, calc(4vh - 17px), 7px);
-  }
-  .dashboard nav a:nth-child(6),
-  .dashboard nav a:nth-child(9) {
-    margin-top: 4px;
   }
   .bottom {
     gap: 4px;

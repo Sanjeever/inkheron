@@ -17,17 +17,12 @@ import {
   FileText,
   Languages,
   LogOut,
-  MessageSquareText,
   Plus,
   Search,
   Settings2,
   Trash2,
   Images,
-  Tags,
-  Bell,
-  ChartColumn,
-  FileInput,
-  PanelsTopLeft,
+  Ellipsis,
   MessagesSquare,
   Menu,
   X,
@@ -54,7 +49,11 @@ import {
 const Editor = lazy(() => import('./client/editor'))
 const Imports = lazy(() => import('./client/imports'))
 const Showcase = lazy(() => import('./client/showcase'))
-type Status = { site: SiteInfo | null; authenticated: boolean; sample: boolean }
+type Status = {
+  site: (SiteInfo & { comments_enabled: number }) | null
+  authenticated: boolean
+  sample: boolean
+}
 declare module '@tanstack/react-router' {
   interface HistoryState {
     fromList?: boolean
@@ -318,20 +317,26 @@ export function Admin() {
         />
       </Suspense>
     )
-  const nav = [
+  const primary = [
     ['post', label('post'), BookOpen],
-    ['note', label('note'), MessageSquareText],
     ['page', label('page'), FileText],
     ['media', t('媒体库', 'Media'), Images],
-    ['groups', t('标签与合集', 'Tags & series'), Tags],
     ['comments', t('评论', 'Comments'), MessagesSquare],
-    ['inbox', t('通知', 'Notifications'), Bell],
-    ['traffic', t('统计', 'Analytics'), ChartColumn],
-    ['imports', t('批量导入', 'Import'), FileInput],
-    ['showcase', t('扩展', 'Extensions'), PanelsTopLeft],
-    ['trash', label('trash'), Trash2],
     ['settings', label('settings'), Settings2],
   ] as const
+  const showcaseTitle = t('项目、唱片与简介', 'Projects, albums & profile')
+  const secondary = [
+    ['note', label('note'), 'post'],
+    ['groups', t('标签与合集', 'Tags & series'), 'post'],
+    ['trash', label('trash'), 'post'],
+    ['showcase', showcaseTitle, 'page'],
+    ['imports', t('批量导入', 'Import'), 'settings'],
+    ['traffic', t('统计', 'Analytics'), 'settings'],
+  ] as const
+  const child = secondary.find(([key]) => key === tab)
+  const parent =
+    child?.[2] ??
+    (tab === 'comments' && !site.comments_enabled ? 'settings' : tab)
   const visible = items.slice(0, size)
   const localItems = locals.filter(
     d =>
@@ -381,19 +386,23 @@ export function Admin() {
           id='admin-nav'
           aria-label={t('后台导航', 'Admin navigation')}
         >
-          {nav.map(([key, label, Icon]) => (
-            <Link
-              key={key}
-              to='/admin'
-              search={{ tab: key }}
-              activeOptions={{ exact: true }}
-              aria-current={tab === key ? 'page' : undefined}
-              onClick={closeMenu}
-            >
-              <Icon size={16} />
-              {label}
-            </Link>
-          ))}
+          {primary
+            .filter(([key]) => key !== 'comments' || site.comments_enabled)
+            .map(([key, label, Icon]) => (
+              <Link
+                key={key}
+                to='/admin'
+                search={{ tab: key }}
+                activeOptions={{ exact: true }}
+                aria-current={
+                  tab === key ? 'page' : parent === key ? 'location' : undefined
+                }
+                onClick={closeMenu}
+              >
+                <Icon size={16} />
+                {label}
+              </Link>
+            ))}
         </nav>
         <div className='bottom'>
           <a href='/' target='_blank' rel='noreferrer'>
@@ -429,17 +438,52 @@ export function Admin() {
       </aside>
       <main key={tab}>
         <div className='row between'>
-          <h1>{nav.find(n => n[0] === tab)?.[1]}</h1>
-          {kind && (
-            <button
-              className='primary'
-              onClick={() => openDraft(makeDraft(site.locale, tab))}
-            >
-              <Plus size={16} />
-              {label('new')}
-            </button>
-          )}
+          <h1>{child?.[1] ?? primary.find(n => n[0] === tab)?.[1]}</h1>
+          <div className='row'>
+            {tab === 'post' && (
+              <>
+                <button
+                  className='icon'
+                  popoverTarget='post-options'
+                  aria-label={t('管理文章', 'Manage posts')}
+                  title={t('管理文章', 'Manage posts')}
+                >
+                  <Ellipsis size={18} />
+                </button>
+                <div id='post-options' popover='auto' className='editorOptions'>
+                  {secondary
+                    .filter(item => item[2] === 'post')
+                    .map(([key, title]) => (
+                      <Link
+                        className='icon'
+                        key={key}
+                        to='/admin'
+                        search={{ tab: key }}
+                      >
+                        {title}
+                      </Link>
+                    ))}
+                </div>
+              </>
+            )}
+            {kind && (
+              <button
+                className='primary'
+                onClick={() => openDraft(makeDraft(site.locale, tab))}
+              >
+                <Plus size={16} />
+                {tab === 'post' ? t('写文章', 'Write post') : label('new')}
+              </button>
+            )}
+          </div>
         </div>
+        {tab === 'page' && (
+          <div className='sectionTabs settingsNav'>
+            <Link to='/admin' search={{ tab: 'showcase' }}>
+              {showcaseTitle}
+            </Link>
+          </div>
+        )}
         {error && <p role='alert'>{error}</p>}
         {tab === 'showcase' ? (
           <Suspense fallback='…'>
@@ -451,8 +495,8 @@ export function Admin() {
           </Suspense>
         ) : tab === 'traffic' ? (
           <Traffic lang={lang} />
-        ) : tab === 'comments' || tab === 'inbox' ? (
-          <Moderation key={tab} inbox={tab === 'inbox'} lang={lang} />
+        ) : tab === 'comments' ? (
+          <Moderation lang={lang} configured={refresh} />
         ) : tab === 'groups' ? (
           <Groups lang={lang} defaultLocale={site.locale} />
         ) : tab === 'media' ? (
@@ -501,7 +545,11 @@ export function Admin() {
                           ...input,
                         })
                         setStatus(
-                          current => current && { ...current, site: saved }
+                          current =>
+                            current && {
+                              ...current,
+                              site: { ...site, ...saved },
+                            }
                         )
                         setSaveState('saved')
                       } catch (e) {
@@ -598,6 +646,22 @@ export function Admin() {
                       )}
                     </div>
                   </fieldset>
+                  <div className='siteTools'>
+                    {!site.comments_enabled && (
+                      <Link to='/admin' search={{ tab: 'comments' }}>
+                        {t('评论', 'Comments')}
+                        <ArrowUpRight size={14} />
+                      </Link>
+                    )}
+                    {secondary
+                      .filter(item => item[2] === 'settings')
+                      .map(([key, title]) => (
+                        <Link key={key} to='/admin' search={{ tab: key }}>
+                          {title}
+                          <ArrowUpRight size={14} />
+                        </Link>
+                      ))}
+                  </div>
                 </form>
               ) : section === 'account' ? (
                 <Account lang={lang} signedOut={() => run(refresh)} />

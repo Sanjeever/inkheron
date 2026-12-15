@@ -11,7 +11,6 @@ const search = z.object({
       'media',
       'groups',
       'comments',
-      'inbox',
       'traffic',
       'imports',
       'showcase',

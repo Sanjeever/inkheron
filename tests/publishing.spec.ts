@@ -58,8 +58,15 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByLabel('Confirm password').fill(password)
   await page.getByRole('button', { name: 'Create blog' }).click()
-  const newPost = page.getByRole('button', { name: 'New', exact: true })
+  const newPost = page.getByRole('button', { name: 'Write post', exact: true })
   await expect(newPost).toBeVisible({ timeout: 12000 })
+  await expect(page.locator('#admin-nav a')).toHaveText([
+    'Posts',
+    'Pages',
+    'Media',
+    'Settings',
+  ])
+  await page.screenshot({ path: testInfo.outputPath('writing-home.png') })
   await page.getByRole('button', { name: 'Sign out' }).click()
   await page.getByLabel('Username').fill('writer')
   await page.getByLabel('Password').fill(randomUUID())
@@ -682,7 +689,8 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.getByRole('searchbox').fill('Discardable')
     await page.getByLabel('Select Discardable').check()
     await page.getByText('Move to trash', { exact: true }).click()
-    await section(page, 'Trash')
+    await page.getByRole('button', { name: 'Manage posts' }).click()
+    await page.getByRole('link', { name: 'Trash' }).click()
     await page.getByLabel('Select Discardable').check()
     page.once('dialog', dialog => dialog.accept())
     await page.getByText('Delete permanently').click()
@@ -900,9 +908,17 @@ test('install, sign in, publish a revision and restrict its image', async ({
       expect(
         (await request.get('/api/v1/moderation?filter=inbox')).status()
       ).toBe(401)
-      await section(page, '评论')
+      await section(page, '设置')
+      await page.locator('.siteTools').getByText('评论').click()
       await page.getByLabel('开启全站评论').click()
       await expect(page.getByLabel('开启全站评论')).toBeChecked()
+      await expect(page.locator('#admin-nav a')).toHaveText([
+        '文章',
+        '页面',
+        '媒体库',
+        '评论',
+        '设置',
+      ])
       const visitor = await browser.newPage()
       await visitor.goto(origin + '/posts/page-1')
       await visitor.getByRole('button', { name: 'Write a comment' }).click()
@@ -916,7 +932,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
         409
       )
       expect(await (await request.get(api)).json()).toEqual([])
-      await section(page, '通知')
+      await page.getByRole('button', { name: '全部', exact: true }).click()
       await page.getByText('本页全部已读').click()
       await expect(page.locator('.lineItem small')).not.toContainText('未读')
       await page.getByText('批准', { exact: true }).click()
@@ -940,7 +956,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await expect(visitor.getByRole('status')).toContainText(
         'Awaiting moderation'
       )
-      await section(page, '评论')
+      await page.getByRole('button', { name: '待审核', exact: true }).click()
       await page.getByText('标为垃圾').click()
       await page.getByRole('button', { name: '垃圾评论', exact: true }).click()
       await expect(page.locator('.lineItem')).toContainText('Follow up')
@@ -993,7 +1009,8 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(titles.first()).toBeVisible()
     await page.getByRole('button', { name: '上一页' }).click()
     await expect(titles).toHaveText(first)
-    await section(page, '统计')
+    await section(page, '设置')
+    await page.locator('.siteTools').getByText('统计').click()
     const enabled = page.getByLabel('开启访问统计')
     await expect(enabled).not.toBeChecked()
     await enabled.click()
@@ -1067,7 +1084,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       mimeType: 'application/zip',
       buffer: Buffer.from(await zip.close()),
     }
-    await section(page, '批量导入')
+    await page.locator('.siteTools').getByText('批量导入').click()
     const picker = page.locator('input[type=file]')
     const chooseFiles = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: '选择文件' }).click()
@@ -1167,7 +1184,8 @@ test('install, sign in, publish a revision and restrict its image', async ({
         ).toBe(409)
       }
     }
-    await section(page, '扩展')
+    await section(page, '页面')
+    await page.getByRole('link', { name: '项目、唱片与简介' }).click()
     for (const width of [1920, 768, 320, 390]) {
       await page.setViewportSize({ width, height: 872 })
       const toggle = page.getByRole('switch', { name: '启用', exact: true })
@@ -1219,7 +1237,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await section(page, '设置')
   })
   await test.step('rename draft tags without mutating published revisions', async () => {
-    await section(page, '标签与合集')
+    await section(page, '文章')
+    await page.getByRole('button', { name: '管理文章' }).click()
+    await page.getByRole('link', { name: '标签与合集' }).click()
     await page.getByRole('button', { name: '草稿标签' }).click()
     await page.locator('summary').filter({ hasText: 'Travel' }).click()
     await page
@@ -1384,7 +1404,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await destination.getByLabel('Confirm password').fill(newPassword)
     await destination.getByRole('button', { name: 'Create blog' }).click()
     await expect(
-      destination.getByRole('button', { name: 'New', exact: true })
+      destination.getByRole('button', { name: 'Write post', exact: true })
     ).toBeVisible()
     const staged = before.media.find((m: { id: string }) =>
       image.endsWith(m.id)
@@ -1493,7 +1513,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await other.getByLabel('Password', { exact: true }).fill(password)
     await other.getByRole('button', { name: 'Sign in' }).click()
     await expect(
-      other.getByRole('button', { name: 'New', exact: true })
+      other.getByRole('button', { name: 'Write post', exact: true })
     ).toBeVisible()
     await page.reload()
     await expect(
@@ -1528,7 +1548,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await other.getByLabel('Confirm password').fill(recovered)
     await other.getByRole('button', { name: 'Reset password' }).click()
     await expect(
-      other.getByRole('button', { name: 'New', exact: true })
+      other.getByRole('button', { name: 'Write post', exact: true })
     ).toBeVisible()
     expect((await page.request.get('/api/v1/posts')).status()).toBe(401)
     expect(

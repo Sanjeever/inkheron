@@ -5,9 +5,16 @@ import { words } from '../shared/ui'
 import { Pager, usePager } from './pager'
 import { api, explain } from './api'
 
-export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
+export function Moderation({
+  lang,
+  configured,
+}: {
+  lang: Locale
+  configured: () => Promise<void>
+}) {
   const t = words(lang)
-  const [filter, choose] = useState(inbox ? 'inbox' : 'pending')
+  const [filter, choose] = useState('pending')
+  const inbox = filter === 'inbox' || filter === 'unread'
   const { offset, page, size } = usePager(148, 310, 414)
   const [error, fail] = useState('')
   const [version, refresh] = useState(0)
@@ -42,6 +49,7 @@ export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
     fail('')
     try {
       await api('moderation', 'POST', { action, ...input })
+      if (action === 'configure') await configured()
       refresh(n => n + 1)
       respond('')
     } catch (e) {
@@ -52,7 +60,7 @@ export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
   }
   return (
     <fieldset className='stack discussion' disabled={busy}>
-      {!inbox && data && (
+      {data && (
         <label className='row'>
           <input
             type='checkbox'
@@ -64,21 +72,20 @@ export function Moderation({ lang, inbox }: { lang: Locale; inbox: boolean }) {
         </label>
       )}
       <div className='row wrap sectionTabs'>
-        {(inbox
-          ? (['inbox', 'unread'] as const)
-          : (['pending', 'approved', 'spam'] as const)
-        ).map(key => (
-          <button
-            aria-pressed={filter === key}
-            key={key}
-            onClick={() => {
-              choose(key)
-              page(0)
-            }}
-          >
-            {labels[key]}
-          </button>
-        ))}
+        {(['pending', 'unread', 'approved', 'spam', 'inbox'] as const).map(
+          key => (
+            <button
+              aria-pressed={filter === key}
+              key={key}
+              onClick={() => {
+                choose(key)
+                page(0)
+              }}
+            >
+              {labels[key]}
+            </button>
+          )
+        )}
         {inbox && !!rows.length && (
           <button
             onClick={() =>
