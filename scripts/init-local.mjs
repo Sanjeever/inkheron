@@ -7,7 +7,11 @@ import { ready, server } from '@serenity-kit/opaque'
 if (process.argv.includes('--if-missing')) {
   if (process.env.INKHERON_STATE_DIR)
     throw new Error(
-      'For custom storage, run pnpm db:migrate --persist-to <directory> and pnpm dev.'
+      'For custom storage, run pnpm exec wrangler d1 migrations apply DB --local --persist-to <directory> and pnpm dev.'
+    )
+  if (existsSync('.wrangler/state') && !existsSync('.wrangler/blog'))
+    console.log(
+      'Starting a new blog in .wrangler/blog. Earlier data stays in .wrangler/state.'
     )
   if (existsSync('.dev.vars')) {
     const env = parseEnv(await readFile('.dev.vars', 'utf8'))

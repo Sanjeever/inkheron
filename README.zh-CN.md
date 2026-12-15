@@ -29,9 +29,10 @@ pnpm start:local
 
 默认创建空白站点，也可添加一篇尚未发布的示例草稿。
 
-初始迁移需要空数据库。若已有本地开发数据，请选择新目录，执行
-`pnpm db:migrate --persist-to .wrangler/letters`，设置环境变量
-`INKHERON_STATE_DIR=.wrangler/letters` 后再运行 `pnpm dev`。
+初始迁移需要空数据库。新版在 `.wrangler/blog` 创建本地站点，原数据保留在
+`.wrangler/state`。移除短记和系列之前的开发版数据库与备份不兼容。
+如需指定其他目录，执行 `pnpm exec wrangler d1 migrations apply DB --local --persist-to <目录>`，
+将环境变量 `INKHERON_STATE_DIR` 设为同一目录后再运行 `pnpm dev`。
 
 在「设置 → 账户」生成一次性恢复码，离线保存。忘记密码时，在登录页选择
 「使用恢复码」，输入用户名和恢复码。修改或重设密码后，所有旧会话失效，
@@ -84,7 +85,7 @@ pnpm start:local
 站点设置、图片和评论。
 请单独保管备份密码。初始化空站点并登录后，在同一位置选择「恢复备份」。
 目标站点保留自己的管理员。未同步的本地修改和部署密钥不在备份中。
-编辑器仍可单独导出 Markdown 文件。本地开发数据存放在 `.wrangler/state`。
+编辑器仍可单独导出 Markdown 文件。
 
 ## 验证构建
 

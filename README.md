@@ -30,9 +30,11 @@ on later starts. Losing `OPAQUE_SERVER_SETUP` invalidates the password record.
 
 Start with an empty blog or add one unpublished sample draft.
 
-The initial migrations require an empty database. To keep existing development
-data, choose a fresh directory with `pnpm db:migrate --persist-to .wrangler/letters`
-and set `INKHERON_STATE_DIR=.wrangler/letters` before running `pnpm dev`.
+The initial migrations require an empty database. The new local site uses
+`.wrangler/blog`. Earlier data stays in `.wrangler/state`. Development databases
+and backups from before the removal of notes and series are incompatible.
+For another location, run `pnpm exec wrangler d1 migrations apply DB --local --persist-to <directory>`
+and set `INKHERON_STATE_DIR` to the same directory before running `pnpm dev`.
 
 In **Settings → Account**, generate a one-time recovery code and
 store it offline. To reset a forgotten password, choose **Use recovery code**
@@ -101,7 +103,6 @@ Keep the backup password separately.
 Initialize an empty destination, sign in and select **Restore backup** there.
 The destination keeps its administrator. Unsynced local edits and deployment
 secrets are excluded. Editor export still downloads a single Markdown file.
-Local development data lives under `.wrangler/state`.
 
 ## Check a build
 

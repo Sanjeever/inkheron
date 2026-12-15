@@ -41,9 +41,9 @@ export default defineConfig({
   plugins: [
     cloudflare({
       viteEnvironment: { name: 'ssr' },
-      persistState: process.env.INKHERON_STATE_DIR
-        ? { path: process.env.INKHERON_STATE_DIR }
-        : true,
+      persistState: {
+        path: process.env.INKHERON_STATE_DIR || '.wrangler/blog',
+      },
     }),
     tanstackStart(),
     react(),

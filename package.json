@@ -19,7 +19,7 @@
     "format:check": "oxfmt --check",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "wrangler d1 migrations apply DB --local",
+    "db:migrate": "wrangler d1 migrations apply DB --local --persist-to .wrangler/blog",
     "deploy": "pnpm build && wrangler d1 migrations apply DB --remote && wrangler deploy"
   },
   "dependencies": {
