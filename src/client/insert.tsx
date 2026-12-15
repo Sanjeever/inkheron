@@ -99,7 +99,7 @@ export function Insert({
               .replaceAll('(', '%28')
               .replaceAll(')', '%29')
             const text = String(fields.get('text')).trim() || url
-            apply('[' + text.replace(/([\[\]\\])/g, '\\$1') + '](' + url + ')')
+            apply('[' + text.replace(/([[\]\\])/g, '\\$1') + '](' + url + ')')
             return
           }
           const lines = rows.map(row =>
