@@ -1,5 +1,5 @@
 import { syntaxTree } from '@codemirror/language'
-import type { Range } from '@codemirror/state'
+import type { EditorState, Range } from '@codemirror/state'
 import {
   Decoration,
   EditorView,
@@ -28,6 +28,50 @@ class InlineImage extends WidgetType {
   }
 }
 
+export function cellsInRow(
+  state: EditorState,
+  row: ReturnType<typeof syntaxTree>['topNode']
+) {
+  const cells: string[] = []
+  let start = row.from
+  for (const pipe of row.getChildren('TableDelimiter')) {
+    if (pipe.from !== row.from)
+      cells.push(state.sliceDoc(start, pipe.from).trim())
+    start = pipe.to
+  }
+  if (start < row.to && state.sliceDoc(start, row.to).trim())
+    cells.push(state.sliceDoc(start, row.to).trim())
+  return cells
+}
+class TableLine extends WidgetType {
+  constructor(
+    readonly cells: string[],
+    readonly heading: boolean
+  ) {
+    super()
+  }
+  eq(other: TableLine) {
+    return (
+      this.heading === other.heading &&
+      this.cells.length === other.cells.length &&
+      this.cells.every((v, i) => v === other.cells[i])
+    )
+  }
+  ignoreEvent(event: Event) {
+    return event.type !== 'click'
+  }
+  toDOM() {
+    const row = document.createElement('button')
+    row.type = 'button'
+    row.className = 'live-row'
+    for (const value of this.cells) {
+      const cell = document.createElement(this.heading ? 'strong' : 'span')
+      cell.textContent = value
+      row.appendChild(cell)
+    }
+    return row
+  }
+}
 const inlineStyles: Record<string, string> = {
   StrongEmphasis: 'live-strong',
   Emphasis: 'live-em',
@@ -53,6 +97,25 @@ function decorate(view: EditorView) {
       to,
       enter(node) {
         const { name, from: start, to: end } = node
+        if (name === 'TableHeader' || name === 'TableRow') {
+          ranges.push(
+            Decoration.replace({
+              widget: new TableLine(
+                cellsInRow(state, node.node),
+                name === 'TableHeader'
+              ),
+            }).range(start, end)
+          )
+          return false
+        }
+        if (name === 'TableDelimiter' && node.node.parent?.name === 'Table') {
+          ranges.push(
+            Decoration.line({ class: 'live-divider' }).range(
+              state.doc.lineAt(start).from
+            )
+          )
+          return false
+        }
         if (name === 'Image') {
           const target = node.node.getChild('URL')
           if (!target || state.doc.lineAt(start).to < end) return false
@@ -140,12 +203,11 @@ export const liveMarkdown = ViewPlugin.fromClass(
     decorations: plugin => plugin.decorations,
     provide: plugin =>
       EditorView.atomicRanges.of(view =>
-        view
-          .plugin(plugin)!
-          .decorations.update({
-            filter: (_from, _to, value) =>
-              value.spec.widget instanceof InlineImage,
-          })
+        view.plugin(plugin)!.decorations.update({
+          filter: (_from, _to, value) =>
+            value.spec.widget instanceof InlineImage ||
+            value.spec.widget instanceof TableLine,
+        })
       ),
   }
 )

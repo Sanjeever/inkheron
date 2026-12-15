@@ -4,6 +4,7 @@ import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { Locale } from '../shared/content'
 import { words } from '../shared/ui'
+import { cellsInRow } from './live-markdown'
 
 export function tableAtCursor(state: EditorState) {
   const { head } = state.selection.main
@@ -26,16 +27,7 @@ export function tableAtCursor(state: EditorState) {
         .map(cell => cell.trim())
       continue
     }
-    const cells: string[] = []
-    let start = row.from
-    for (const pipe of row.getChildren('TableDelimiter')) {
-      if (pipe.from !== row.from)
-        cells.push(state.sliceDoc(start, pipe.from).trim())
-      start = pipe.to
-    }
-    if (start < row.to && state.sliceDoc(start, row.to).trim())
-      cells.push(state.sliceDoc(start, row.to).trim())
-    rows.push(cells)
+    rows.push(cellsInRow(state, row))
   }
   const width = rows.reduce((n, row) => Math.max(n, row.length), divider.length)
   for (const row of rows) while (row.length < width) row.push('')
@@ -46,7 +38,7 @@ export function Insert({
   view,
   kind,
   lang,
-  close,
+  close: dismiss,
 }: {
   view: EditorView
   kind: 'link' | 'table'
@@ -69,6 +61,11 @@ export function Insert({
   useEffect(() => {
     dialog.current!.showModal()
   }, [])
+  function close() {
+    dialog.current!.close()
+    dismiss()
+    view.focus()
+  }
   function apply(insert: string) {
     const start = existing?.from ?? from
     view.dispatch({

@@ -311,6 +311,13 @@ export default function Editor({ initial, local, lang, close }: Props) {
           }
         }),
         EditorView.domEventHandlers({
+          click(event, editor) {
+            const row = (event.target as HTMLElement).closest('.live-row')
+            if (!row) return false
+            editor.dispatch({ selection: { anchor: editor.posAtDOM(row) } })
+            setInsert('table')
+            return true
+          },
           paste(e) {
             if (!e.clipboardData?.files.length) return false
             e.preventDefault()
@@ -433,7 +440,6 @@ export default function Editor({ initial, local, lang, close }: Props) {
           lang={lang}
           close={() => {
             setInsert(undefined)
-            requestAnimationFrame(() => cm.current?.focus())
           }}
         />
       )}
