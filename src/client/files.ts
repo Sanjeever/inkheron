@@ -26,7 +26,7 @@ export function fromMarkdown(source: string) {
   return { title, slug, description, tags, markdown }
 }
 
-export function downloadDraft(d: Draft) {
+export function toMarkdown(d: Draft, publishedAt?: number | null) {
   const { title, description, slug, tags, content_id, kind, locale } = d
   const header = stringify({
     id: content_id,
@@ -35,19 +35,26 @@ export function downloadDraft(d: Draft) {
     slug,
     language: locale,
     description,
+    ...(publishedAt != null
+      ? { date: new Date(publishedAt).toISOString() }
+      : {}),
     tags: tags
       .split(/[,，]/)
       .map(s => s.trim())
       .filter(Boolean),
   })
+  return '---\n' + header + '---\n\n' + d.markdown
+}
+
+export function downloadDraft(d: Draft) {
   const url = URL.createObjectURL(
-    new Blob(['---\n', header, '---\n\n', d.markdown], {
+    new Blob([toMarkdown(d)], {
       type: 'text/markdown',
     })
   )
   const link = document.createElement('a')
   link.href = url
-  link.download = (slug || d.id) + '.md'
+  link.download = (d.slug || d.id) + '.md'
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

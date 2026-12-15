@@ -16,6 +16,9 @@ import {
   sections,
 } from '../shared/archive'
 import { api } from './api'
+import { markdownLanguage } from '@codemirror/lang-markdown'
+import { slugify, type Draft } from '../shared/content'
+import { toMarkdown } from './files'
 
 type Progress = (current: number, total: number) => void
 const manifest = catalog.safeExtend({ batch: z.uuid() })
@@ -74,21 +77,85 @@ export async function exportSite(password: string, progress: Progress) {
     )
     progress(++current, total)
   }
+  await finishZip(zip, snapshot, 'inkheron', () => progress(++current, total))
+}
+
+type Snapshot = z.infer<typeof catalog>
+const imagePath = (image: Snapshot['media'][number]) =>
+  'media/' + image.id + '.' + image.mime.slice(6)
+
+export async function exportMarkdown(progress: Progress) {
+  const snapshot = await load()
+  const total = snapshot.drafts.length + snapshot.media.length
+  let current = 0
+  const zip = new ZipWriter(new BlobWriter('application/zip'), {
+    useWebWorkers: false,
+  })
+  const paths = new Map(
+    snapshot.media.map(image => ['/media/' + image.id, imagePath(image)])
+  )
+  for (const meta of snapshot.drafts) {
+    const draft = await api<Draft>('posts/' + meta.id)
+    const parts: string[] = []
+    let start = 0
+    markdownLanguage.parser.parse(draft.markdown).iterate({
+      enter(node) {
+        if (node.name !== 'URL') return
+        const url = draft.markdown
+          .slice(node.from, node.to)
+          .replace(/^<|>$/g, '')
+        const path = paths.get(url)
+        if (!path) return
+        parts.push(draft.markdown.slice(start, node.from), '../' + path)
+        start = node.to
+      },
+    })
+    parts.push(draft.markdown.slice(start))
+    const folder =
+      meta.trashed_at !== null
+        ? 'trash'
+        : draft.kind === 'page'
+          ? 'pages'
+          : 'articles'
+    const name = slugify(draft.slug || draft.title).slice(0, 48)
+    const source = toMarkdown(
+      { ...draft, markdown: parts.join('') },
+      meta.published_at
+    )
+    await zip.add(
+      folder + '/' + (name ? name + '-' : '') + draft.id + '.md',
+      new TextReader(source)
+    )
+    progress(++current, total)
+  }
+  await finishZip(zip, snapshot, 'markdown', () => progress(++current, total))
+}
+
+async function finishZip(
+  zip: ZipWriter<Blob>,
+  snapshot: Snapshot,
+  format: 'inkheron' | 'markdown',
+  progress: () => void
+) {
   for (const image of snapshot.media) {
     const response = await fetch('/media/' + image.id)
     if (!response.ok) throw new Error('archive')
     const blob = await response.blob()
     if (blob.size !== image.size || blob.type !== image.mime)
       throw new Error('archive')
-    await zip.add('media/' + image.id, new BlobReader(blob), { level: 0 })
-    progress(++current, total)
+    await zip.add(
+      format === 'markdown' ? imagePath(image) : 'media/' + image.id,
+      new BlobReader(blob),
+      { level: 0 }
+    )
+    progress()
   }
   if (JSON.stringify(snapshot) !== JSON.stringify(await load()))
     throw new Error('changed')
   const file = await zip.close()
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
-  link.download = 'inkheron-' + new Date().toISOString().slice(0, 10) + '.zip'
+  link.download = format + '-' + new Date().toISOString().slice(0, 10) + '.zip'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 10000)
 }

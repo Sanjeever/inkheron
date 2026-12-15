@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import {
+  ZipReader,
+  TextWriter,
   ZipWriter,
   Uint8ArrayWriter,
   Uint8ArrayReader,
@@ -1071,96 +1073,104 @@ test('install, sign in, publish a revision and restrict its image', async ({
     }
     await section(page, '设置')
   })
-  await test.step('preview a bilingual ZIP, retry one failed draft and prevent duplicates', async () => {
-    const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false })
-    await zip.add(
-      'docs/en/posts/2020/01/02-bird.md',
-      new TextReader(
-        '---\ntitle: Birdwatching\ntags: [field]\ndate: 2020-01-02\n---\n![Bird](/bird.png)'
+  const englishId =
+    await test.step('preview a bilingual ZIP, retry one failed draft and prevent duplicates', async () => {
+      const zip = new ZipWriter(new Uint8ArrayWriter(), {
+        useWebWorkers: false,
+      })
+      await zip.add(
+        'docs/en/posts/2020/01/02-bird.md',
+        new TextReader(
+          '---\ntitle: Birdwatching\ntags: [field]\ndate: 2020-01-02\n---\n![Bird](/bird.png)'
+        )
       )
-    )
-    await zip.add(
-      'docs/posts/2020/01/02-bird.md',
-      new TextReader('# 观鸟\n\n河边')
-    )
-    await zip.add(
-      'docs/public/bird.png',
-      new Uint8ArrayReader(await (await page.request.get(image)).body())
-    )
-    const file = {
-      name: 'journal.zip',
-      mimeType: 'application/zip',
-      buffer: Buffer.from(await zip.close()),
-    }
-    await page.getByRole('link', { name: '数据', exact: true }).click()
-    await page.getByRole('link', { name: '批量导入' }).click()
-    const picker = page.locator('input[type=file]')
-    const chooseFiles = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: '选择文件' }).click()
-    await (await chooseFiles).setFiles(file)
-    await expect(page.getByText('导入草稿 · 2')).toBeVisible()
-    await page.route(
-      '**/api/v1/imports',
-      route => route.fulfill({ status: 503, json: { error: 'server' } }),
-      { times: 1 }
-    )
-    await page.getByText('导入草稿 · 2').click()
-    await page.getByText('重试失败项 · 1').click()
-    await expect(page.getByText(/草稿已保存/)).toHaveCount(2)
-    const [en] = await (
-      await page.request.get('/api/v1/posts?q=Birdwatching')
-    ).json()
-    expect(en.path).toBeNull()
-    expect(en.translated).toBe(1)
-    expect(en.draft_publish_at).toBe(Date.UTC(2020, 0, 2))
-    const oldPath = '/en/posts/2020/01/02-bird'
-    expect((await request.get(oldPath)).status()).toBe(404)
-    const published = await page.request.post(
-      '/api/v1/posts/' + en.id + '/publish',
-      { headers, data: { visibility: 'public', version: en.version } }
-    )
-    expect(published.ok()).toBeTruthy()
-    const redirect = await request.get(oldPath, { maxRedirects: 0 })
-    expect(redirect.status()).toBe(308)
-    expect(new URL(redirect.headers().location, origin).pathname).toBe(
-      '/posts/02-bird'
-    )
-    const copy = await (await page.request.get('/api/v1/posts/' + en.id)).json()
-    expect(copy.markdown).toMatch(/!\[Bird\]\(\/media\//)
-    await picker.setInputFiles(file)
-    await expect(page.getByText('内容或地址冲突')).toHaveCount(2)
-    const dataTransfer = await page.evaluateHandle(() => {
-      const data = new DataTransfer()
-      data.items.add(
-        new File(['# Harbor\n\nFields'], 'harbor.md', { type: 'text/markdown' })
+      await zip.add(
+        'docs/posts/2020/01/02-bird.md',
+        new TextReader('# 观鸟\n\n河边')
       )
-      data.items.add(
-        new File(['# Poem\n\n<figure>Line<br/>Line</figure>'], 'poem.md', {
-          type: 'text/markdown',
-        })
+      await zip.add(
+        'docs/public/bird.png',
+        new Uint8ArrayReader(await (await page.request.get(image)).body())
       )
-      return data
+      const file = {
+        name: 'journal.zip',
+        mimeType: 'application/zip',
+        buffer: Buffer.from(await zip.close()),
+      }
+      await page.getByRole('link', { name: '数据', exact: true }).click()
+      await page.getByRole('link', { name: '批量导入' }).click()
+      const picker = page.locator('input[type=file]')
+      const chooseFiles = page.waitForEvent('filechooser')
+      await page.getByRole('button', { name: '选择文件' }).click()
+      await (await chooseFiles).setFiles(file)
+      await expect(page.getByText('导入草稿 · 2')).toBeVisible()
+      await page.route(
+        '**/api/v1/imports',
+        route => route.fulfill({ status: 503, json: { error: 'server' } }),
+        { times: 1 }
+      )
+      await page.getByText('导入草稿 · 2').click()
+      await page.getByText('重试失败项 · 1').click()
+      await expect(page.getByText(/草稿已保存/)).toHaveCount(2)
+      const [en] = await (
+        await page.request.get('/api/v1/posts?q=Birdwatching')
+      ).json()
+      expect(en.path).toBeNull()
+      expect(en.translated).toBe(1)
+      expect(en.draft_publish_at).toBe(Date.UTC(2020, 0, 2))
+      const oldPath = '/en/posts/2020/01/02-bird'
+      expect((await request.get(oldPath)).status()).toBe(404)
+      const published = await page.request.post(
+        '/api/v1/posts/' + en.id + '/publish',
+        { headers, data: { visibility: 'public', version: en.version } }
+      )
+      expect(published.ok()).toBeTruthy()
+      const redirect = await request.get(oldPath, { maxRedirects: 0 })
+      expect(redirect.status()).toBe(308)
+      expect(new URL(redirect.headers().location, origin).pathname).toBe(
+        '/posts/02-bird'
+      )
+      const copy = await (
+        await page.request.get('/api/v1/posts/' + en.id)
+      ).json()
+      expect(copy.markdown).toMatch(/!\[Bird\]\(\/media\//)
+      await picker.setInputFiles(file)
+      await expect(page.getByText('内容或地址冲突')).toHaveCount(2)
+      const dataTransfer = await page.evaluateHandle(() => {
+        const data = new DataTransfer()
+        data.items.add(
+          new File(['# Harbor\n\nFields'], 'harbor.md', {
+            type: 'text/markdown',
+          })
+        )
+        data.items.add(
+          new File(['# Poem\n\n<figure>Line<br/>Line</figure>'], 'poem.md', {
+            type: 'text/markdown',
+          })
+        )
+        return data
+      })
+      await page
+        .locator('.filePicker')
+        .dispatchEvent('dragover', { dataTransfer })
+      await expect(page.locator('.filePicker')).toHaveAttribute(
+        'data-dragging',
+        'true'
+      )
+      await page.locator('.filePicker').dispatchEvent('drop', { dataTransfer })
+      await dataTransfer.dispose()
+      await page.getByLabel(/导入后公开发布/).check()
+      await expect(page.getByText(/含 HTML 或组件/)).toBeVisible()
+      await page.getByText('导入并发布 · 2').click()
+      await expect(page.getByText(/已提交发布/)).toBeVisible()
+      expect((await request.get('/posts/harbor')).status()).toBe(200)
+      await expect(
+        page.locator('summary').filter({ hasText: 'poem.md' })
+      ).toContainText('草稿已保存')
+      expect((await request.get('/posts/poem')).status()).toBe(404)
+      await section(page, '设置')
+      return en.id as string
     })
-    await page
-      .locator('.filePicker')
-      .dispatchEvent('dragover', { dataTransfer })
-    await expect(page.locator('.filePicker')).toHaveAttribute(
-      'data-dragging',
-      'true'
-    )
-    await page.locator('.filePicker').dispatchEvent('drop', { dataTransfer })
-    await dataTransfer.dispose()
-    await page.getByLabel(/导入后公开发布/).check()
-    await expect(page.getByText(/含 HTML 或组件/)).toBeVisible()
-    await page.getByText('导入并发布 · 2').click()
-    await expect(page.getByText(/已提交发布/)).toBeVisible()
-    expect((await request.get('/posts/harbor')).status()).toBe(200)
-    await expect(
-      page.locator('summary').filter({ hasText: 'poem.md' })
-    ).toContainText('草稿已保存')
-    expect((await request.get('/posts/poem')).status()).toBe(404)
-    await section(page, '设置')
-  })
   await test.step('export an encrypted ZIP and restore to an independent empty Worker', async () => {
     const archivePassword = randomUUID()
     const before = await (await page.request.get('/api/v1/backup')).json()
@@ -1178,6 +1188,30 @@ test('install, sign in, publish a revision and restrict its image', async ({
       ).status()
     ).toBe(409)
     await page.getByRole('link', { name: '数据', exact: true }).click()
+    const portable = page.getByRole('button', { name: '导出 Markdown 和图片' })
+    await portable.click()
+    await expect(page.getByText(/ZIP 未加密/)).toBeVisible()
+    const exported = page.waitForEvent('download')
+    await portable.click()
+    const archive = new ZipReader(
+      new Uint8ArrayReader(readFileSync(await (await exported).path())),
+      { useWebWorkers: false }
+    )
+    const files = await archive.getEntries()
+    const translations = files.filter(file =>
+      file.filename.startsWith('articles/02-bird-')
+    )
+    expect(translations).toHaveLength(2)
+    const bird = translations.find(
+      file => file.filename === 'articles/02-bird-' + englishId + '.md'
+    )
+    if (!bird || bird.directory) throw new Error('Missing exported post')
+    const text = await bird.getData(new TextWriter())
+    expect(text).toContain('title: Birdwatching')
+    const imageRef = /!\[Bird\]\(\.\.\/(media\/[\w-]+\.png)\)/.exec(text)
+    expect(files.some(file => file.filename === imageRef?.[1])).toBe(true)
+    expect(files.some(file => file.filename === 'manifest.json')).toBe(false)
+    await archive.close()
     await page.getByRole('button', { name: '导出备份' }).click()
     await page.getByLabel('备份密码', { exact: true }).fill(archivePassword)
     await page.getByLabel('确认备份密码').fill(archivePassword)

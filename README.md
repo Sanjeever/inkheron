@@ -82,6 +82,10 @@ form a translation pair. Put `/lake.png` in `docs/public/lake.png`. The preview
 flags files under `posts/drafts/`. After publication, supported old paths
 such as `/posts/2025/03/04-lake` redirect if the URL changed.
 
+**Settings → Data → Export Markdown and images** downloads an unencrypted ZIP.
+It includes the latest synced drafts, even private and trashed items, with
+relative links to the included images. Keep this file private.
+
 **Settings → Data** exports an encrypted ZIP with saved content, revisions,
 redirects, settings, images and comments.
 Keep the backup password separately.
