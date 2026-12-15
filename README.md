@@ -42,8 +42,18 @@ Check offline edits on other devices before permanently deleting an image.
 
 Use **New** to write a post, then **Publish**. Editing the draft leaves the
 published revision intact. Use **Post settings** for visibility, scheduling,
-history and withdrawal. The admin list shows who can read each entry. In the
-revision history, compare a revision with the current draft before loading it.
+history and withdrawal. The admin list shows who can read each entry.
+
+In **Revision history**, select a published revision to see what the current
+draft has added (+) or removed (−), including unsaved edits. The unified
+viewer shows both sets of line numbers and up to three lines of context
+on each side of a change. Switch to the side-by-side viewer to see the
+revision on the left and the draft on the right. In either view, turn off
+**Collapse unchanged sections** to see the full text.
+
+Loading a revision replaces the draft's title, description, tags and body.
+The published article stays unchanged.
+
 For password protection, set a reading password of at least eight characters.
 Leaving it blank on a protected post keeps the current
 one. An unlocked browser can read the post and its images for 24 hours.
