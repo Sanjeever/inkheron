@@ -124,9 +124,11 @@ beautiful-mermaid 支持的图表显示为隔离的 SVG 图片。无法解析或
 ## 部署
 
 先使用独立的预发布 Worker。配置 D1 数据库 `inkheron-db` 和绑定 `DB`、
-私有 R2 存储桶 `inkheron-media` 和绑定 `MEDIA`，以及限流器 `AUTH_LIMIT`。
+私有 R2 存储桶 `inkheron-media` 和绑定 `MEDIA`，以及限流器 `AUTH_LIMIT` 和 `COMMENT_LIMIT`。
 部署前核对数据库 ID 和 R2 订阅状态。`deploy` 命令会先执行远程迁移再发布 Worker，
 本地验证不要运行该命令。
+
+[Cloudflare 部署入口](https://developers.cloudflare.com/workers/platform/deploy-buttons/) 使用公开仓库。空站点的 `/admin` 会列出缺少的密钥名，可在浏览器内存中生成对应的值。站长需将密钥复制到 Cloudflare。注册时浏览器向 InkHeron 提交初始化密钥，服务端密钥不随表单发送。
 
 生产密钥应独立于开发环境生成。用 32 字节随机值生成 `INKHERON_SETUP_KEY`，
 用 `pnpm exec opaque create-server-setup` 的输出配置 `OPAQUE_SERVER_SETUP`。

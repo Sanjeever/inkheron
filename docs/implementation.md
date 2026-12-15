@@ -166,10 +166,12 @@ tracks headings and becomes a collapsible contents list on narrow screens.
 
 Use a dedicated staging Worker first. Configure a D1 database named
 `inkheron-db` and its binding `DB`, a private R2 bucket named
-`inkheron-media` bound as `MEDIA`, and the rate limiter `AUTH_LIMIT`.
+`inkheron-media` bound as `MEDIA`, and the rate limiters `AUTH_LIMIT` and `COMMENT_LIMIT`.
 Check the D1 database ID and R2 account subscription before deploying.
 The `deploy` script applies remote migrations before publishing the Worker.
 Never use it for local tests.
+
+The [Cloudflare deployment flow](https://developers.cloudflare.com/workers/platform/deploy-buttons/) uses the public repository. On an empty site, `/admin` lists missing secret names and can generate their values in memory. The generated server setup stays in the browser until the owner copies it to Cloudflare. Only the setup key is submitted to InkHeron during registration.
 
 Generate fresh production secrets independently of the development file.
 Store a random 32-byte setup key as `INKHERON_SETUP_KEY` and the output

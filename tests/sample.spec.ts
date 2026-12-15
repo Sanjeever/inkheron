@@ -1,8 +1,48 @@
 import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { ready, server } from '@serenity-kit/opaque'
 
 const origin = 'http://127.0.0.1:8799'
 test.use({ baseURL: origin })
+test('prepare missing Worker secrets locally and recheck configuration', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.route(
+    '**/api/v1/auth/status',
+    route =>
+      route.fulfill({
+        json: {
+          site: null,
+          authenticated: false,
+          missing_secrets: ['INKHERON_SETUP_KEY', 'OPAQUE_SERVER_SETUP'],
+        },
+      }),
+    { times: 2 }
+  )
+  await page.goto('/admin')
+  await page.getByRole('button', { name: 'Generate secrets' }).click()
+  const setup = await page
+    .getByLabel('INKHERON_SETUP_KEY', { exact: true })
+    .inputValue()
+  const opaque = await page
+    .getByLabel('OPAQUE_SERVER_SETUP', { exact: true })
+    .inputValue()
+  expect(/^[a-f0-9]{64}$/.test(setup)).toBe(true)
+  await ready
+  expect(server.getPublicKey(opaque)).toBeTruthy()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320
+  )
+  const check = page.getByRole('button', { name: 'Check configuration' })
+  await check.click()
+  await expect(page.getByRole('alert')).toContainText('Still waiting')
+  await check.click()
+  expect((await page.getByLabel('Setup key').inputValue()) === setup).toBe(true)
+  await page.reload()
+  await expect(page.getByLabel('Setup key')).toHaveValue('')
+})
+
 test('offer one editable draft without publishing sample content', async ({
   page,
   request,

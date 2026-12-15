@@ -5,6 +5,14 @@
 InkHeron 是面向 Cloudflare Workers、D1 和 R2 的单作者 Markdown 博客。
 当前开发版支持中英文写作、发布和阅读。Workers 免费套餐的实际负载仍待验证。
 
+## 在 Cloudflare 建站
+
+[部署到 Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Sanjeever/inkheron) 使用 GitHub 公开仓库。先启用 R2，选择新的数据库和私有存储桶。保留默认构建和部署命令，以便初始化数据库。
+
+1. 打开新站点的 `/admin`，点击「生成密钥」。离线保存密钥，保留此页面。
+2. 在 Cloudflare 控制台打开对应 Worker 的「设置 → 变量和机密」，按名称逐项添加为 Secret 并部署。
+3. 回到原页面，点击「检查配置」，创建博客。完成后移除 Worker 上的 `INKHERON_SETUP_KEY`，长期保留 `OPAQUE_SERVER_SETUP`。
+
 ## 本地开发
 
 使用 Node.js 24 或更新版本和 pnpm 12。首次克隆仓库后执行

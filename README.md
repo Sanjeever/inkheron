@@ -6,6 +6,14 @@ InkHeron is a single-author Markdown blog for Cloudflare Workers, D1 and R2.
 The current development build supports writing, publishing and reading in
 English and Simplified Chinese. It has not been qualified on Workers Free.
 
+## Start on Cloudflare
+
+[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Sanjeever/inkheron) uses the public GitHub repository. Enable R2 and choose a new database and a private bucket. Keep the build and deploy commands so the database is initialized.
+
+1. Open `/admin` on your new Worker and select **Generate secrets**. Save the values offline and keep the tab open.
+2. In the Cloudflare dashboard, open your Worker and select **Settings → Variables and Secrets**. Add each name and value as a **Secret** and deploy.
+3. Return to **Check configuration** and create your blog. Remove `INKHERON_SETUP_KEY` from the Worker afterwards. Keep `OPAQUE_SERVER_SETUP` unchanged.
+
 ## Run locally
 
 Use Node.js 24 or newer and pnpm 12. From a fresh checkout, run

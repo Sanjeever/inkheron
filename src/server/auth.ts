@@ -81,7 +81,12 @@ export async function auth(request: Request, action: string) {
       )
       .first()
     const authenticated = !!site && (await signedIn(request))
-    return json({ site, authenticated })
+    const missing_secrets = []
+    if (!site) {
+      if (!env.INKHERON_SETUP_KEY) missing_secrets.push('INKHERON_SETUP_KEY')
+      if (!env.OPAQUE_SERVER_SETUP) missing_secrets.push('OPAQUE_SERVER_SETUP')
+    }
+    return json({ site, authenticated, missing_secrets })
   }
   if (action === 'account' || action === 'revoke') {
     if (!(await signedIn(request))) throw new HttpError(401, 'credentials')

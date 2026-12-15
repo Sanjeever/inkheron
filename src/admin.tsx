@@ -24,7 +24,7 @@ import {
   X,
 } from 'lucide-react'
 import { api, explain } from './client/api'
-import { Login } from './client/login'
+import { Login, type SetupSecret } from './client/login'
 import {
   Logo,
   Select,
@@ -47,6 +47,7 @@ const Imports = lazy(() => import('./client/imports'))
 type Status = {
   site: (SiteInfo & { comments_enabled: number }) | null
   authenticated: boolean
+  missing_secrets: SetupSecret[]
 }
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -277,8 +278,9 @@ export function Admin() {
       <Login
         lang={lang}
         setup={!status.site}
+        missing={status.missing_secrets}
         toggle={toggle}
-        done={() => run(refresh)}
+        done={refresh}
       />
     )
   const site = status.site

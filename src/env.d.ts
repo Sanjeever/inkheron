@@ -9,7 +9,7 @@ declare namespace Cloudflare {
     COMMENT_LIMIT: RateLimit
     TURNSTILE_SITE_KEY?: string
     TURNSTILE_SECRET?: string
-    INKHERON_SETUP_KEY: string
-    OPAQUE_SERVER_SETUP: string
+    INKHERON_SETUP_KEY?: string
+    OPAQUE_SERVER_SETUP?: string
   }
 }
