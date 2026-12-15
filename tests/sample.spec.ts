@@ -92,11 +92,18 @@ test('start writing on a single-language site and opt in to translations', async
   await expect(translate).toBeVisible()
   await page.setViewportSize({ width: 320, height: 640 })
   await post.click()
-  await expect(page.getByLabel('Title', { exact: true })).toBeEditable()
+  const title = page.getByLabel('Title', { exact: true })
+  await expect(title).toBeEditable()
   await expect(page.locator('.editActions > span')).toHaveText('EN')
   await expect(page.getByLabel('Insert image')).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: testInfo.outputPath('narrow-editor.png') })
   await expect(page.getByRole('button', { name: 'Publish' })).toBeInViewport({
     ratio: 1,
   })
+  for (const text of ['窗边的第一场雨', '窗边的第一场雨'.repeat(4)]) {
+    await title.fill(text)
+    expect(await title.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(
+      0
+    )
+  }
 })

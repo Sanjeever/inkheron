@@ -1244,13 +1244,14 @@ label.row:has(> input:disabled) {
   field-sizing: content;
   min-height: 1.35em;
   line-height: 1.35;
+  overflow: hidden;
   resize: none;
   flex: none;
   font-size: clamp(27px, 3vw, 38px);
   letter-spacing: -0.03em;
   font-weight: 590;
   box-shadow: none;
-  padding: 0;
+  padding: 0 0 0.1em;
   border: 0;
   border-radius: 0;
 }
