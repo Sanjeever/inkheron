@@ -135,8 +135,10 @@ a:hover {
   letter-spacing: -0.04em;
   gap: 10px;
 }
-.logo img {
+.logo img,
+.iconPreview img {
   flex-shrink: 0;
+  aspect-ratio: 1;
   object-fit: contain;
 }
 :focus-visible {
@@ -479,6 +481,25 @@ p[role='alert'] {
 .settingsBody form .stack,
 .settingsBody form.stack {
   gap: 14px;
+}
+.siteIcon {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.iconPreview {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.siteIcon [role='alert'] {
+  grid-column: 2 / -1;
+  color: var(--alert);
 }
 .wrap {
   flex-wrap: wrap;
@@ -2611,6 +2632,16 @@ html:has(dialog:modal) {
   }
 }
 @media (max-width: 480px) {
+  .siteIcon {
+    grid-template-columns: 48px 1fr;
+  }
+  .iconPreview {
+    grid-row: span 2;
+  }
+  .siteIcon .row {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
   .settingsBody fieldset > .pair {
     grid-template-columns: minmax(0, 1fr);
   }

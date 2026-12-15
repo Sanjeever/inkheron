@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { imageSize } from 'image-size'
 import { z } from 'zod'
+import { imageLimit, imageTypes } from '../shared/images'
 import { HttpError, json, signedIn } from './auth'
 import { cachedObject } from './cache'
 import { readerDigest, grantSql } from './reader'
@@ -101,15 +102,17 @@ export async function manageMedia(request: Request, url: URL, id?: string) {
     await env.MEDIA.delete(key)
     throw error
   }
-  return json({ url: '/media/' + key }, 201)
+  return json({ id: key, url: '/media/' + key }, 201)
 }
 export async function readImage(request: Request) {
-  const mime = z
-    .enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'])
-    .parse(request.headers.get('Content-Type'))
-  const limit = 10 * 1024 * 1024
+  const mime = z.enum(imageTypes).parse(request.headers.get('Content-Type'))
   const size = Number(request.headers.get('Content-Length'))
-  if (!Number.isSafeInteger(size) || size <= 0 || size > limit || !request.body)
+  if (
+    !Number.isSafeInteger(size) ||
+    size <= 0 ||
+    size > imageLimit ||
+    !request.body
+  )
     throw new HttpError(413, 'large')
   const bytes = new Uint8Array(await request.arrayBuffer())
   if (bytes.length !== size) throw new HttpError(400, 'invalid')

@@ -3,6 +3,7 @@ import { FilePicker } from './file-picker'
 import { Pager, usePager } from './pager'
 import { api, explain } from './api'
 import type { Locale } from '../shared/content'
+import { imageLimit } from '../shared/images'
 import { words } from '../shared/ui'
 type ImageFile = { id: string; name: string; size: number }
 type Ref = {
@@ -89,7 +90,7 @@ export default function Library({
     for (const [i, f] of files.entries()) {
       set(t('上传中', 'Uploading') + ' ' + (i + 1) + ' / ' + files.length)
       try {
-        if (f.size > 10 * 1024 * 1024) throw new Error('large')
+        if (f.size > imageLimit) throw new Error('large')
         await api('media?name=' + encodeURIComponent(f.name), 'POST', f)
       } catch (e) {
         failures.push(f.name + ' · ' + explain(lang, e))

@@ -64,9 +64,16 @@ the current revision, date, visibility and language again.
 Uploads accept PNG, JPEG, GIF, WebP and AVIF up to 10 MiB. The server compares
 the detected format and dimensions with the declared type and checks the byte
 count. This checks image headers without decoding all pixels. Each scan in
-**Media → Cleanup** fetches up to 25 files. Deletion checks drafts and retained revisions
+**Media → Cleanup** fetches up to 25 files. Deletion checks site icons, drafts and retained revisions
 again in D1. If R2 deletion fails, scan again to retry the pending deletion.
 Local-only drafts on other devices cannot be checked.
+
+In **Settings → Site**, choose a logo and a favicon independently. Both use
+the media formats and size limit above. Square PNGs work well at small sizes.
+Preview changes locally, then select **Save** to upload the images and publish
+the settings. **Restore default** takes effect on save. The admin area keeps
+the InkHeron icons. Each active site image is public, including on password
+prompts. Replaced images stay in Media and follow their remaining references.
 
 ## Protected posts and URLs
 
@@ -94,7 +101,10 @@ reading password digests and salts. File names expose opaque IDs. Keep the
 archive private. The administrator, session records, reader grants, recovery
 code and Worker secrets stay outside the archive.
 
-The manifest requires feature flags and record counts. Each translation
+The manifest requires feature flags, record counts and both site image fields
+(`logo_id`, `favicon_id`). Each holds a media ID or `null` for the default.
+After applying the site icons migration, export a new backup before restoring
+to another site. Archives missing either field are rejected. Each translation
 includes its discussion setting and import key. Drafts include
 visibility and publication time. Earlier databases and archives with notes,
 series or showcase records are incompatible with this baseline.

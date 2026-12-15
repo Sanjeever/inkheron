@@ -1209,6 +1209,62 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await section(page, '设置')
       return en.id as string
     })
+  await test.step('preview site icons locally and publish them together', async () => {
+    const logo = page.getByRole('img', { name: '站点 Logo' })
+    const favicon = page.getByRole('img', { name: '浏览器图标' })
+    await expect(logo).toHaveAttribute('src', '/heron.svg')
+    await expect(favicon).toHaveAttribute('src', '/heron.svg')
+    const file = {
+      name: 'site.png',
+      mimeType: 'image/png',
+      buffer: await page.screenshot({
+        clip: { x: 12, y: 8, width: 36, height: 72 },
+      }),
+    }
+    await page
+      .getByRole('group', { name: '站点 Logo' })
+      .locator('input')
+      .setInputFiles({
+        ...file,
+        buffer: Buffer.from('invalid'),
+      })
+    await expect(page.getByRole('alert')).toContainText('PNG')
+    await expect(logo).toHaveAttribute('src', '/heron.svg')
+    const choose = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: '上传 站点 Logo' }).press('Enter')
+    await (await choose).setFiles(file)
+    await expect(logo).toHaveAttribute('src', /^blob:/)
+    await expect(logo).toHaveCSS('height', '32px')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await page
+      .getByRole('group', { name: '浏览器图标' })
+      .locator('input')
+      .setInputFiles({
+        ...file,
+        name: 'tab.png',
+        buffer: await page.locator('.dashboard .logo img').screenshot(),
+      })
+    await expect(favicon).toHaveAttribute('src', /^blob:/)
+    const status = async () =>
+      (await (await page.request.get('/api/v1/auth/status')).json()).site
+    expect(await status()).toMatchObject({ logo_id: null, favicon_id: null })
+    await page.getByRole('button', { name: '保存', exact: true }).click()
+    await expect(
+      page.getByRole('button', { name: '已保存', exact: true })
+    ).toBeDisabled()
+    const saved = await status()
+    expect(saved.logo_id).not.toBe(saved.favicon_id)
+    await expect(logo).toHaveAttribute('src', '/media/' + saved.logo_id)
+    await expect(favicon).toHaveAttribute('src', '/media/' + saved.favicon_id)
+    await expect(page.locator('.dashboard .logo img')).toHaveAttribute(
+      'src',
+      '/heron.svg'
+    )
+    await fitsScreen(page)
+    await page.screenshot({
+      path: testInfo.outputPath('site-icons-mobile.png'),
+    })
+  })
   await test.step('export an encrypted ZIP and restore to an independent empty Worker', async () => {
     const archivePassword = randomUUID()
     const before = await (await page.request.get('/api/v1/backup')).json()
@@ -1373,10 +1429,62 @@ test('install, sign in, publish a revision and restrict its image', async ({
     ).toBe(15)
     const visitor = await browser.newPage({ locale: 'en-US' })
     await visitor.goto(target + '/posts/locked')
+    const logoUrl = '/media/' + before.site.logo_id
+    const faviconUrl = '/media/' + before.site.favicon_id
+    await expect(visitor.locator('.logo img')).toHaveAttribute('src', logoUrl)
+    await expect(visitor.locator('.logo img')).toHaveCSS('height', '28px')
+    await expect(visitor.locator('link[rel="icon"]')).toHaveAttribute(
+      'href',
+      faviconUrl
+    )
+    expect((await visitor.request.get(target + faviconUrl)).ok()).toBe(true)
+    expect(
+      await visitor
+        .locator('.logo img')
+        .evaluate((img: HTMLImageElement) => img.naturalWidth)
+    ).toBeGreaterThan(0)
     await visitor.getByLabel('Reading password').fill(updatedKey)
     await visitor.getByRole('button', { name: 'Read article' }).click()
     await expect(visitor.locator('article')).toContainText('Hidden passage')
     expect((await visitor.request.get(target + image)).status()).toBe(200)
+    await destination.screenshot({
+      path: testInfo.outputPath('site-icons.png'),
+    })
+    await destination
+      .getByRole('button', { name: 'Restore default Site logo' })
+      .click()
+    await expect(
+      destination.getByRole('img', { name: 'Site logo' })
+    ).toHaveAttribute('src', '/heron.svg')
+    await destination.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(
+      destination.getByRole('button', { name: 'Saved', exact: true })
+    ).toBeDisabled()
+    expect((await visitor.request.get(target + logoUrl)).status()).toBe(404)
+    expect((await visitor.request.get(target + faviconUrl)).ok()).toBe(true)
+    const replace = destination.waitForEvent('filechooser')
+    await destination.getByRole('button', { name: 'Replace Favicon' }).click()
+    await (
+      await replace
+    ).setFiles({
+      name: 'new.png',
+      mimeType: 'image/png',
+      buffer: await destination.locator('.dashboard .logo img').screenshot(),
+    })
+    await destination.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(
+      destination.getByRole('button', { name: 'Saved', exact: true })
+    ).toBeDisabled()
+    expect((await visitor.request.get(target + faviconUrl)).status()).toBe(404)
+    await visitor.reload()
+    await expect(visitor.locator('.logo img')).toHaveAttribute(
+      'src',
+      '/heron.svg'
+    )
+    await expect(visitor.locator('link[rel="icon"]')).toHaveAttribute(
+      'href',
+      /^\/media\//
+    )
     await visitor.close()
     await destination.close()
   })

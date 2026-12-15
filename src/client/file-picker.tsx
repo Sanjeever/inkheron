@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { FileInput, ImagePlus, LoaderCircle } from 'lucide-react'
 import type { Locale } from '../shared/content'
+import { imageTypes } from '../shared/images'
 import { words } from '../shared/ui'
 
 export function FilePicker({
@@ -60,11 +61,7 @@ export function FilePicker({
         aria-label={action}
         type='file'
         multiple
-        accept={
-          images
-            ? 'image/png,image/jpeg,image/webp,image/gif,image/avif'
-            : '.md,.markdown,.zip,image/*'
-        }
+        accept={images ? imageTypes.join(',') : '.md,.markdown,.zip,image/*'}
         onChange={event => {
           take(event.target.files)
           event.target.value = ''

@@ -6,6 +6,12 @@ import { Moderation } from './client/moderation'
 import Library from './client/library'
 import { Pager, usePager } from './client/pager'
 import { BackupPanel } from './client/backup-panel'
+import {
+  iconFields,
+  SiteIconField,
+  uploadIcons,
+  type IconChanges,
+} from './client/site-icons'
 import { useTranslation } from 'react-i18next'
 import { adminI18n } from './client/i18n'
 import {
@@ -59,6 +65,7 @@ export function Admin() {
   const [lang, setLang] = useState<Locale>('en')
   const [status, setStatus] = useState<Status>()
   const [bilingual, setBilingual] = useState(false)
+  const [icons, setIcons] = useState<IconChanges>({})
   const [items, setItems] = useState<EntrySummary[]>([])
   const [locals, setLocals] = useState<Draft[]>([])
   const { tab = 'post', edit, section = 'site' } = useSearch({ from: '/admin' })
@@ -167,6 +174,7 @@ export function Admin() {
     setQuery('')
     setError('')
     setSaveState('idle')
+    setIcons({})
   }, [tab, section])
   useEffect(() => {
     if (!status?.authenticated || !editorId) {
@@ -530,10 +538,16 @@ export function Admin() {
                     run(async () => {
                       setSaveState('saving')
                       try {
+                        const images =
+                          section === 'site'
+                            ? await uploadIcons(icons, setIcons)
+                            : {}
                         const saved = await api<SiteInfo>('settings', 'PUT', {
                           ...site,
                           ...input,
+                          ...images,
                         })
+                        setIcons({})
                         setStatus(
                           current =>
                             current && {
@@ -558,26 +572,45 @@ export function Admin() {
                 >
                   <fieldset className='stack' disabled={saveState === 'saving'}>
                     {section === 'site' ? (
-                      <div className='pair'>
-                        <label>
-                          {t('站点名称', 'Site name')}
-                          <input
-                            name='name'
-                            defaultValue={site.name}
-                            required
-                            maxLength={80}
+                      <>
+                        <div className='pair'>
+                          <label>
+                            {t('站点名称', 'Site name')}
+                            <input
+                              name='name'
+                              defaultValue={site.name}
+                              required
+                              maxLength={80}
+                            />
+                          </label>
+                          <label>
+                            {t('作者', 'Author')}
+                            <input
+                              name='author'
+                              defaultValue={site.author}
+                              required
+                              maxLength={80}
+                            />
+                          </label>
+                        </div>
+                        {iconFields.map(field => (
+                          <SiteIconField
+                            key={field}
+                            lang={lang}
+                            field={field}
+                            saved={site[field]}
+                            value={icons[field]}
+                            change={value => {
+                              setError('')
+                              setSaveState('idle')
+                              setIcons(current => ({
+                                ...current,
+                                [field]: value,
+                              }))
+                            }}
                           />
-                        </label>
-                        <label>
-                          {t('作者', 'Author')}
-                          <input
-                            name='author'
-                            defaultValue={site.author}
-                            required
-                            maxLength={80}
-                          />
-                        </label>
-                      </div>
+                        ))}
+                      </>
                     ) : (
                       <>
                         <label className='row'>
