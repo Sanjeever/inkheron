@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronsDownUp, Columns2, Rows2 } from 'lucide-react'
 import type { Draft, Locale } from '../shared/content'
 import { words } from '../shared/ui'
+import { MarkdownPreview } from './markdown-preview'
 import { revisionDiff, splitLines, type DiffLine } from './revision-diff'
 
 const rows = {
@@ -17,6 +18,7 @@ export type Revision = Pick<
 
 export function RevisionPreview({
   lang,
+  locale,
   draft,
   revision,
   version,
@@ -24,6 +26,7 @@ export function RevisionPreview({
   apply,
 }: {
   lang: Locale
+  locale: Locale
   draft: Revision
   revision: Revision
   version: number
@@ -33,11 +36,15 @@ export function RevisionPreview({
   const dialog = useRef<HTMLDialogElement>(null)
   const [collapsed, setCollapsed] = useState(true)
   const [split, setSplit] = useState(false)
+  const [compare, setCompare] = useState(false)
   const t = words(lang)
   const collapseLabel = t('收起未更改的片段', 'Collapse unchanged sections')
   const body = useMemo(
-    () => revisionDiff(revision.markdown, draft.markdown, collapsed),
-    [draft.markdown, revision.markdown, collapsed]
+    () =>
+      compare
+        ? revisionDiff(revision.markdown, draft.markdown, collapsed)
+        : null,
+    [compare, draft.markdown, revision.markdown, collapsed]
   )
   const fields = {
     title: t('标题', 'Title'),
@@ -119,9 +126,14 @@ export function RevisionPreview({
       }}
     >
       <div className='revisionHead'>
-        <h2 id='compare-title'>{t('版本对比', 'Compare revision')}</h2>
+        <h2 id='compare-title'>
+          {compare
+            ? t('版本对比', 'Compare revision')
+            : t('历史版本', 'Revision history')}
+        </h2>
         <small id='compare-direction' className={split ? 'sr-only' : undefined}>
-          v{version} → {t('当前草稿', 'Current draft')}
+          v{version}
+          {compare && <> → {t('当前草稿', 'Current draft')}</>}
         </small>
         {body && body.hunks.length > 0 && (
           <div className='revisionStats row'>
@@ -132,7 +144,7 @@ export function RevisionPreview({
             <span>−{body.removed}</span>
           </div>
         )}
-        {!same && (
+        {compare && !same && (
           <div className='revisionTools row'>
             {bodyChanged && (body || !collapsed) && (
               <button
@@ -171,58 +183,84 @@ export function RevisionPreview({
           </div>
         )}
       </div>
-      <div className='revisionBody' tabIndex={0}>
-        {split && (
-          <div className='revisionSides'>
-            <span>v{version}</span>
-            <span>{t('当前草稿', 'Current draft')}</span>
-          </div>
-        )}
-        {same && (
-          <p>{t('与当前草稿一致。', 'This matches the current draft.')}</p>
-        )}
-        {keys.map(k => (
-          <section key={k}>
-            <h3>{fields[k]}</h3>
-            {pair(revision[k], draft[k])}
-          </section>
-        ))}
-        {bodyChanged && (
-          <section>
-            <h3>{t('正文', 'Body')}</h3>
-            {body ? (
-              <div className='revisionLines'>
-                {body.hunks.map(({ omittedBefore, lines }, i) => (
-                  <Fragment key={i}>
-                    {omittedBefore > 0 && (
-                      <div className='revisionGap'>
-                        {t(
-                          `省略 ${omittedBefore} 行`,
-                          omittedBefore === 1
-                            ? '1 line omitted'
-                            : `${omittedBefore} lines omitted`
-                        )}
-                      </div>
+      {compare ? (
+        <div className='revisionBody' tabIndex={0}>
+          {split && (
+            <div className='revisionSides'>
+              <span>v{version}</span>
+              <span>{t('当前草稿', 'Current draft')}</span>
+            </div>
+          )}
+          {keys.map(k => (
+            <section key={k}>
+              <h3>{fields[k]}</h3>
+              {pair(revision[k], draft[k])}
+            </section>
+          ))}
+          {bodyChanged && (
+            <section>
+              <h3>{t('正文', 'Body')}</h3>
+              {body ? (
+                <div className='revisionLines'>
+                  {body.hunks.map(({ omittedBefore, lines }, i) => (
+                    <Fragment key={i}>
+                      {omittedBefore > 0 && (
+                        <div className='revisionGap'>
+                          {t(
+                            `省略 ${omittedBefore} 行`,
+                            omittedBefore === 1
+                              ? '1 line omitted'
+                              : `${omittedBefore} lines omitted`
+                          )}
+                        </div>
+                      )}
+                      {renderLines(lines)}
+                    </Fragment>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <p className='revisionGap'>
+                    {t(
+                      '改动范围较大，已按全文替换展示。',
+                      'Large change shown as a full replacement.'
                     )}
-                    {renderLines(lines)}
-                  </Fragment>
-                ))}
-              </div>
-            ) : (
-              <>
-                <p className='revisionGap'>
-                  {t(
-                    '改动范围较大，已按全文替换展示。',
-                    'Large change shown as a full replacement.'
-                  )}
-                </p>
-                {pair(revision.markdown, draft.markdown)}
-              </>
-            )}
-          </section>
-        )}
-      </div>
+                  </p>
+                  {pair(revision.markdown, draft.markdown)}
+                </>
+              )}
+            </section>
+          )}
+        </div>
+      ) : (
+        <div className='revisionArticle stack' tabIndex={0}>
+          <h2>{revision.title}</h2>
+          {revision.description && <p>{revision.description}</p>}
+          {revision.tags && <small>{revision.tags}</small>}
+          <MarkdownPreview
+            lang={lang}
+            locale={locale}
+            markdown={revision.markdown}
+          />
+        </div>
+      )}
       <div className='revisionActions row'>
+        {same ? (
+          <small>
+            {t('与当前草稿一致。', 'This matches the current draft.')}
+          </small>
+        ) : (
+          <button
+            onClick={() => {
+              setCompare(!compare)
+              setSplit(false)
+            }}
+          >
+            {compare
+              ? t('阅读原文', 'Read revision')
+              : t('查看修改', 'Show changes')}
+          </button>
+        )}
         <button onClick={cancel} className='secondary'>
           {t('取消', 'Cancel')}
         </button>

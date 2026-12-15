@@ -107,6 +107,11 @@ test('install a bilingual journal and clean up without losing edits or reused im
     await page.getByLabel('Post settings').click()
     await history.click()
     await versions.first().click()
+    await expect(diff.locator('article')).toContainText(
+      'The first thing a white egret'
+    )
+    await expect(diff.locator('.revisionLines')).toHaveCount(0)
+    await diff.getByRole('button', { name: 'Show changes' }).click()
     await expect(diff.getByText('v2 → Current draft')).toBeVisible()
     await expect(diff.locator('ins').first()).toContainText('Field notes')
     const context = diff.locator('.revisionLine').nth(1)
@@ -155,6 +160,7 @@ test('install a bilingual journal and clean up without losing edits or reused im
   })
   const first = versions.last()
   await first.click()
+  await diff.getByRole('button', { name: 'Show changes' }).click()
   await expect(diff.getByText('v1 → Current draft')).toBeVisible()
   await expect(diff.locator('del').first()).toContainText(
     'The Flats in December'
@@ -173,7 +179,9 @@ test('install a bilingual journal and clean up without losing edits or reused im
     'What an Egret Wrote in Water'
   )
   await first.click()
-  await expect(unified).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    diff.getByRole('heading', { name: 'The Flats in December' })
+  ).toBeVisible()
   await diff.getByRole('button', { name: 'Load v1 into draft' }).click()
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
     'The Flats in December'

@@ -1794,6 +1794,15 @@ dialog::backdrop {
   justify-content: flex-end;
   border-top: 1px solid var(--line);
 }
+.revisionActions > :first-child {
+  margin-right: auto;
+}
+.revisionArticle {
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  padding: var(--inset) clamp(18px, 6vw, 80px);
+}
 .revisionBody {
   padding: 0 var(--inset) var(--inset);
   overflow: auto;

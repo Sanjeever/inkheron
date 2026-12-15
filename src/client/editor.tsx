@@ -48,7 +48,7 @@ import {
   type Locale,
 } from '../shared/content'
 import { Select, words, visibilityLabels } from '../shared/ui'
-import { diagrams } from './diagrams'
+import { MarkdownPreview } from './markdown-preview'
 import Library from './library'
 import { api, explain } from './api'
 import { downloadDraft, fromMarkdown } from './files'
@@ -130,9 +130,6 @@ export default function Editor({ initial, local, lang, close }: Props) {
   const lastStored = useRef(data)
   const file = useRef<HTMLInputElement>(null)
   const image = useRef<HTMLInputElement>(null)
-  const [html, preview] = useState('')
-  const output = useRef<HTMLElement>(null)
-  const worker = useRef<Worker | null>(null)
   const [outline, expand] = useState<{ line: number; text: string }[]>([])
   useBlocker({
     enableBeforeUnload: false,
@@ -341,8 +338,6 @@ export default function Editor({ initial, local, lang, close }: Props) {
     return () => {
       remember()
       window.removeEventListener('pagehide', remember)
-      worker.current?.terminate()
-      worker.current = null
       view.destroy()
       cm.current = null
     }
@@ -387,28 +382,6 @@ export default function Editor({ initial, local, lang, close }: Props) {
       window.removeEventListener('online', sync)
     }
   }, [changed, recovery, conflict])
-  useEffect(() => {
-    if (mode !== 'preview' && mode !== 'split') return
-    const renderer = (worker.current ??= new Worker(
-      new URL('./preview.worker.ts', import.meta.url),
-      { type: 'module' }
-    ))
-    const timer = setTimeout(
-      () => {
-        renderer.onmessage = e => preview(e.data)
-        renderer.onerror = () => setError(t('无法渲染预览', 'Preview failed'))
-        renderer.postMessage(data.markdown)
-      },
-      data.markdown.length > 50000 ? 400 : 140
-    )
-    return () => {
-      clearTimeout(timer)
-      renderer.onmessage = null
-    }
-  }, [data.markdown, mode])
-  useEffect(() => {
-    if (output.current) return diagrams(output.current)
-  }, [html, mode])
   function switchMode(next: Mode) {
     if (next === 'live' || next === 'write')
       localStorage.setItem('inkheron.editor', next)
@@ -778,11 +751,10 @@ export default function Editor({ initial, local, lang, close }: Props) {
         <div className='panes'>
           <div className='source' ref={host} hidden={mode === 'preview'} />
           {(mode === 'split' || mode === 'preview') && (
-            <article
-              ref={output}
-              lang={data.locale}
-              className='prose'
-              dangerouslySetInnerHTML={{ __html: html }}
+            <MarkdownPreview
+              lang={lang}
+              locale={data.locale}
+              markdown={data.markdown}
             />
           )}
         </div>
@@ -972,10 +944,8 @@ export default function Editor({ initial, local, lang, close }: Props) {
                     })
                   }
                 >
-                  <span>
-                    v{h.version} · {new Date(h.created_at).toLocaleString(lang)}
-                  </span>
-                  <small>{t('对比', 'Compare')}</small>
+                  <span>{new Date(h.created_at).toLocaleString(lang)}</span>
+                  <small>v{h.version}</small>
                 </button>
               ))}
             </details>
@@ -1005,6 +975,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
       {selected && !recovery && !conflict && (
         <RevisionPreview
           lang={lang}
+          locale={data.locale}
           draft={data}
           {...selected}
           cancel={() => setSelected(undefined)}
