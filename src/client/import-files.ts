@@ -91,7 +91,7 @@ export function prepare(
 ) {
   const { meta, ...data } = readMarkdown(source)
   const stem = path.replace(md, '')
-  const post = /^((?:.*?\/)?)(?:(en|zh-CN|zh)\/)?posts\/(.+)$/.exec(stem)
+  const post = /^((?:[^/]+\/)*?)(?:(en|zh-CN|zh)\/)?posts\/(.+)$/.exec(stem)
   if (post && /^drafts\//i.test(post[3])) throw new Error('draft_folder')
   const directoryLanguage =
     post &&

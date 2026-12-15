@@ -27,6 +27,17 @@ it('pairs localized VitePress paths and preserves old URLs without publishing dr
   expect(en.original_path).toBe('/en/posts/2025/03/04-lake')
   expect(en.entry.locale).toBe('en')
   expect(en.entry.slug).toBe('04-lake')
+  const root = prepare('posts/lake.md', '湖', 'zh-CN', groups, assets)
+  const translation = prepare(
+    'en/posts/lake.md',
+    'Lake',
+    'zh-CN',
+    groups,
+    assets
+  )
+  expect(translation.entry.content_id).toBe(root.entry.content_id)
+  expect(translation.entry.locale).toBe('en')
+  expect(translation.original_path).toBe('/en/posts/lake')
   expect(() =>
     prepare('docs/posts/drafts/private.md', 'Secret', 'en', groups, assets)
   ).toThrow('draft_folder')
