@@ -26,8 +26,9 @@ pnpm dev
 `river-2036`，改作私人文章前请更换密码。先同步各设备上的草稿，再到「设置 → 站点」
 清理示例。已编辑的内容、有新评论的文章和仍在使用的图片会保留。备份恢复后，示例按普通内容管理。
 
-若已有本地数据，可用 `pnpm db:migrate --persist-to .wrangler/letters` 和
-`INKHERON_STATE_DIR=.wrangler/letters pnpm dev` 启动独立站点。
+初始迁移需要空数据库。若已有本地开发数据，请选择新目录，执行
+`pnpm db:migrate --persist-to .wrangler/letters`，设置环境变量
+`INKHERON_STATE_DIR=.wrangler/letters` 后再运行 `pnpm dev`。
 
 在「设置 → 账户」生成一次性恢复码，离线保存。忘记密码时，在登录页选择
 「使用恢复码」，输入用户名和恢复码。修改或重设密码后，所有旧会话失效，

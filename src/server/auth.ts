@@ -104,7 +104,7 @@ export async function auth(request: Request, action: string) {
     }
     if (action === 'revoke' && request.method === 'POST') {
       const { device_id } = z
-        .object({ device_id: z.string().min(1).max(48).nullable() })
+        .object({ device_id: z.uuid().nullable() })
         .parse(await request.json())
       await db
         .prepare(

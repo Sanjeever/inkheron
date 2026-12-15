@@ -5,127 +5,15 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1797238932305,
-      "tag": "0000_initial",
+      "when": 1797297051538,
+      "tag": "0000_schema",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "6",
-      "when": 1797239867128,
-      "tag": "0001_revision_images",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1797241495135,
-      "tag": "0002_publishing",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1797241495627,
-      "tag": "0003_search_and_recovery",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "6",
-      "when": 1797241749223,
-      "tag": "0004_content_kind",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "6",
-      "when": 1797242850197,
-      "tag": "0005_reader_access",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "6",
-      "when": 1797242851416,
-      "tag": "0006_path_history",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "6",
-      "when": 1797243103437,
-      "tag": "0007_restore_stage",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "6",
-      "when": 1797243112026,
-      "tag": "0008_restore_guard",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "6",
-      "when": 1797249042145,
-      "tag": "0009_library",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "6",
-      "when": 1797249273318,
-      "tag": "0010_collections",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "6",
-      "when": 1797249458734,
-      "tag": "0011_discussion",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "6",
-      "when": 1797249651493,
-      "tag": "0012_traffic",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "6",
-      "when": 1797249758118,
-      "tag": "0013_tokens",
-      "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "6",
-      "when": 1797249931947,
-      "tag": "0014_imports",
-      "breakpoints": true
-    },
-    {
-      "idx": 15,
-      "version": "6",
-      "when": 1797250075890,
-      "tag": "0015_showcase",
-      "breakpoints": true
-    },
-    {
-      "idx": 16,
-      "version": "6",
-      "when": 1797250211387,
-      "tag": "0016_archive_integrity",
-      "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "6",
-      "when": 1797254638927,
-      "tag": "0017_sample_items",
+      "when": 1797297052165,
+      "tag": "0001_triggers",
       "breakpoints": true
     }
   ]

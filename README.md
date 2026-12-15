@@ -29,8 +29,9 @@ Change it before using the post for private writing. Sync drafts on all devices
 before removing samples in **Settings → Site**. Edited content, posts with new
 comments and images still in use are kept. Restored samples become ordinary content.
 
-To keep existing local data separate, run `pnpm db:migrate --persist-to .wrangler/letters`
-and `INKHERON_STATE_DIR=.wrangler/letters pnpm dev`.
+The initial migrations require an empty database. To keep existing development
+data, choose a fresh directory with `pnpm db:migrate --persist-to .wrangler/letters`
+and set `INKHERON_STATE_DIR=.wrangler/letters` before running `pnpm dev`.
 
 In **Settings → Account**, generate a one-time recovery code and
 store it offline. To reset a forgotten password, choose **Use recovery code**

@@ -37,7 +37,7 @@ export const challenges = sqliteTable('challenges', {
 })
 export const sessions = sqliteTable('sessions', {
   digest: text().primaryKey(),
-  device_id: text(),
+  device_id: text().notNull(),
   browser: text(),
   expires: integer().notNull(),
 })
