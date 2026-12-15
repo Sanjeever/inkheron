@@ -355,14 +355,37 @@ test('install, sign in, publish a revision and restrict its image', async ({
       409
     )
     expect((await request.get('/api/v1/media')).status()).toBe(401)
-    expect(
-      (
-        await page.request.post(orphanUrl, {
-          headers: uploadHeaders,
-          data: bytes,
-        })
-      ).status()
-    ).toBe(201)
+    const orphan = await page.request.post(orphanUrl, {
+      headers: uploadHeaders,
+      data: bytes,
+    })
+    expect(orphan.status()).toBe(201)
+    const { url } = await orphan.json()
+    const id = url.split('/').pop()
+    const { site } = await (
+      await page.request.get('/api/v1/auth/status')
+    ).json()
+    const save = (logo_id: string | null, favicon_id: string | null) =>
+      page.request.put('/api/v1/settings', {
+        headers,
+        data: { ...site, logo_id, favicon_id },
+      })
+    expect((await save(randomUUID(), null)).status()).toBe(409)
+    expect((await request.get(url)).status()).toBe(404)
+    expect((await save(id, id)).ok()).toBe(true)
+    expect((await request.get(url)).ok()).toBe(true)
+    expect(await (await page.request.get('/api/v1/media')).json()).toEqual([])
+    const asset = '/api/v1/media/' + id
+    expect((await page.request.delete(asset, { headers })).status()).toBe(409)
+    const refs = await page.request.get(asset + '?library&offset=0')
+    expect(await refs.json()).toMatchObject([
+      { state: 'logo' },
+      { state: 'favicon' },
+    ])
+    expect((await save(null, id)).ok()).toBe(true)
+    expect((await request.get(url)).ok()).toBe(true)
+    expect((await save(null, null)).ok()).toBe(true)
+    expect((await request.get(url)).status()).toBe(404)
   })
   const draft = await (
     await page.request.get('/api/v1/posts/' + entry.id)

@@ -11,14 +11,14 @@ import {
   restorePlan,
 } from '../shared/archive'
 import { HttpError, json } from './auth'
-import { renderRevision } from './content'
+import { publicSite, renderRevision } from './content'
 import { readImage } from './media'
 
 async function index() {
   const db = env.DB
   const [settings, translations, history, paths, images, features] =
     await db.batch([
-      db.prepare('select name,author,locale,timezone,post_pattern from site'),
+      db.prepare(publicSite),
       db.prepare(`select t.id,t.path,t.published_at,t.current_revision,t.trashed_at,t.visibility,t.reader_salt,t.reader_digest,
       t.comments_open,t.import_key,
       c.created_at,d.updated_at,d.version from content_translations t join contents c on c.id=t.content_id
@@ -60,18 +60,6 @@ export function restoreStatements(batch: string, input: unknown) {
   const f = plan.features
   return [
     marker('commit'),
-    db
-      .prepare(
-        'update site set name=?,author=?,timezone=?,locale=?,post_pattern=?,comments_enabled=? where id=1'
-      )
-      .bind(
-        s.name,
-        s.author,
-        s.timezone,
-        s.locale,
-        s.post_pattern,
-        f.comments_enabled
-      ),
     apply(`insert into contents(id,kind,created_at)
         select distinct payload->>'$.entry.content_id',payload->>'$.entry.kind',payload->>'$.meta.created_at'
         from restore_stage where batch=? and kind='draft'`),
@@ -89,6 +77,20 @@ export function restoreStatements(batch: string, input: unknown) {
     apply(`insert into media(id,owner,name,mime,size,created_at)
         select id,payload->>'$.owner',payload->>'$.name',payload->>'$.mime',payload->>'$.size',payload->>'$.created_at'
         from restore_stage where batch=? and kind='media'`),
+    db
+      .prepare(
+        'update site set name=?,author=?,timezone=?,locale=?,post_pattern=?,logo_id=?,favicon_id=?,comments_enabled=? where id=1'
+      )
+      .bind(
+        s.name,
+        s.author,
+        s.timezone,
+        s.locale,
+        s.post_pattern,
+        s.logo_id,
+        s.favicon_id,
+        f.comments_enabled
+      ),
     apply(`insert into content_revisions(id,translation_id,version,title,description,tags,markdown,created_at)
         select id,payload->>'$.translation_id',payload->>'$.version',payload->>'$.title',payload->>'$.description',
           payload->>'$.tags',payload->>'$.markdown',payload->>'$.created_at'

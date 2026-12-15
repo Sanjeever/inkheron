@@ -107,6 +107,8 @@ it('requires complete backup settings and counts and strips credentials', () => 
       timezone: 'UTC',
       locale: 'en',
       post_pattern: '/posts/{slug}',
+      logo_id: null,
+      favicon_id: null,
       credential: 'sensitive',
     },
     drafts: [],
@@ -118,12 +120,13 @@ it('requires complete backup settings and counts and strips credentials', () => 
   expect(catalog.safeParse({ ...data, features: undefined }).success).toBe(
     false
   )
-  expect(
-    catalog.safeParse({
-      ...data,
-      site: { ...data.site, post_pattern: undefined },
-    }).success
-  ).toBe(false)
+  for (const field of ['post_pattern', 'logo_id', 'favicon_id'])
+    expect(
+      catalog.safeParse({
+        ...data,
+        site: { ...data.site, [field]: undefined },
+      }).success
+    ).toBe(false)
   const plan = { site: data.site, drafts: 0, revisions: 0, media: 0 }
   expect(restorePlan.safeParse(plan).success).toBe(false)
   expect(

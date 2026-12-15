@@ -5,9 +5,6 @@ import { moderation, commentBody } from './comments'
 const stamp = z.number().int().min(0).max(253402300799999)
 const flag = z.union([z.literal(0), z.literal(1)])
 const count = z.number().int().min(0).max(5000000)
-const archiveSite = siteInfo.extend({
-  post_pattern: siteInfo.shape.post_pattern.unwrap(),
-})
 const features = z.strictObject({
   comments_enabled: flag,
   comments: count,
@@ -80,7 +77,7 @@ export const archiveImage = z.object({
 export const catalog = z.object({
   format: z.literal('inkheron-1'),
   features,
-  site: archiveSite,
+  site: siteInfo,
   drafts: translation.array(),
   revisions: revision.array(),
   aliases: z.object({ path, translation_id: z.uuid() }).array(),
@@ -100,7 +97,7 @@ export const revisionBackup = revision.extend({
 })
 export const restorePlan = z.object({
   features,
-  site: archiveSite,
+  site: siteInfo,
   drafts: z.number().int().nonnegative(),
   revisions: z.number().int().nonnegative(),
   media: z.number().int().nonnegative(),

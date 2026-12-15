@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { ready, server } from 'opaque-worker'
-import { siteInfo } from '../shared/content'
+import { siteProfile } from '../shared/content'
 
 export class HttpError extends Error {
   constructor(
@@ -77,7 +77,7 @@ export async function auth(request: Request, action: string) {
   if (action === 'status' && request.method === 'GET') {
     const site = await db
       .prepare(
-        'select name,author,locale,timezone,post_pattern,comments_enabled from site'
+        'select name,author,locale,timezone,post_pattern,logo_id,favicon_id,comments_enabled from site'
       )
       .first()
     const authenticated = !!site && (await signedIn(request))
@@ -182,7 +182,7 @@ export async function auth(request: Request, action: string) {
       })
       return json({ response: result.registrationResponse })
     }
-    const info = siteInfo
+    const info = siteProfile
       .extend({ sample: z.boolean().optional() })
       .parse(input)
     const create = db

@@ -21,6 +21,8 @@ export const site = sqliteTable(
     credential_version: integer().notNull().default(1),
     recovery_digest: text(),
     post_pattern: text().notNull().default('/posts/{slug}'),
+    logo_id: text().references(() => media.id),
+    favicon_id: text().references(() => media.id),
     comments_enabled: integer().notNull().default(0),
   },
   t => [check('single_site', sql`${t.id}=1`)]

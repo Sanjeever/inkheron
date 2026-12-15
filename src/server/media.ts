@@ -5,7 +5,10 @@ import { HttpError, json, signedIn } from './auth'
 import { cachedObject } from './cache'
 import { readerDigest, grantSql } from './reader'
 
-export const unused = `not exists(select 1 from media_references ref where ref.media_id=media.id)
+const siteImage =
+  'exists(select 1 from site where media.id in (logo_id,favicon_id))'
+export const unused = `not ${siteImage}
+  and not exists(select 1 from media_references ref where ref.media_id=media.id)
   and not exists(select 1 from content_drafts d where instr(d.markdown,media.id)>0)
   and not exists(select 1 from content_revisions r where instr(r.markdown,media.id)>0)`
 export async function manageMedia(request: Request, url: URL, id?: string) {
@@ -22,7 +25,9 @@ export async function manageMedia(request: Request, url: URL, id?: string) {
       return json(
         (
           await db
-            .prepare(`select d.title,d.version,'draft' as state from content_drafts d where instr(d.markdown,?1)
+            .prepare(`select name as title,null as version,'logo' as state from site where logo_id=?1
+       union all select name,null,'favicon' from site where favicon_id=?1
+       union all select d.title,d.version,'draft' from content_drafts d where instr(d.markdown,?1)
        union all select r.title,r.version,case when t.current_revision=r.id then 'current' else 'history' end
        from content_revisions r join content_translations t on t.id=r.translation_id
        where instr(r.markdown,?1) or exists(select 1 from media_references where media_id=?1 and revision_id=r.id)
@@ -123,8 +128,8 @@ export async function readImage(request: Request) {
 }
 export async function download(request: Request, id: string) {
   const file =
-    await env.DB.prepare(`select m.mime,exists(select 1 from media_references ref join content_translations t on ref.revision_id=t.current_revision
-    where ref.media_id=m.id and (t.visibility in ('public','unlisted') or (t.visibility='password' and ${grantSql})) and t.trashed_at is null and t.published_at<=?) as visible from media m where m.id=?`)
+    await env.DB.prepare(`select media.mime,${siteImage} or exists(select 1 from media_references ref join content_translations t on ref.revision_id=t.current_revision
+    where ref.media_id=media.id and (t.visibility in ('public','unlisted') or (t.visibility='password' and ${grantSql})) and t.trashed_at is null and t.published_at<=?) as visible from media where media.id=?`)
       .bind(readerDigest(request), Date.now(), Date.now(), id)
       .first<{ mime: string; visible: number }>()
   if (!file || (!file.visible && !(await signedIn(request))))

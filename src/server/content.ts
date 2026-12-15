@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { drizzle } from 'drizzle-orm/d1'
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   draft,
@@ -23,7 +23,8 @@ import type { CommentRow } from '../shared/comments'
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { grantSql, passwordDigest, readerDigest } from './reader'
 
-const publicSite = 'select name,author,locale,timezone,post_pattern from site'
+export const publicSite =
+  'select name,author,locale,timezone,post_pattern,logo_id,favicon_id from site'
 export function readSite() {
   return env.DB.prepare(publicSite).first<SiteInfo>()
 }
@@ -243,9 +244,20 @@ export async function manage(request: Request, parts: string[]) {
   const method = request.method
   if (resource === 'settings' && method === 'PUT') {
     const data = siteInfo.parse(await request.json())
-    if (data.locale !== (await readSite())?.locale)
-      throw new HttpError(409, 'conflict')
-    await drizzle(db).update(site).set(data).where(eq(site.id, 1))
+    const hasImage = (id: string | null) =>
+      id ? sql`exists(select 1 from media where id=${id})` : undefined
+    const saved = await drizzle(db)
+      .update(site)
+      .set(data)
+      .where(
+        and(
+          eq(site.locale, data.locale),
+          hasImage(data.logo_id),
+          hasImage(data.favicon_id)
+        )
+      )
+      .returning({ id: site.id })
+    if (!saved.length) throw new HttpError(409, 'conflict')
     return json(data)
   }
   if (resource !== 'posts') throw new HttpError(404, 'missing')
@@ -504,7 +516,7 @@ function readerSite(now: number, lang: Locale | null, path: string | null) {
     select id,content_id,current_revision,locale from content_translations
     where current_revision is not null and trashed_at is null and visibility='public' and published_at<=?3
   )
-  select name,author,locale,timezone,post_pattern,
+  select name,author,locale,timezone,post_pattern,logo_id,favicon_id,
     exists(select 1 from live l join revision_tags g on g.revision_id=l.current_revision where l.locale=s.lang) as has_tags,
     exists(select 1 from live l where l.locale=case s.lang when 'en' then 'zh-CN' else 'en' end) as has_translation
   from settings s`).bind(lang, path, now)

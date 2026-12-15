@@ -7,8 +7,8 @@ import { words } from '../shared/ui'
 type ImageFile = { id: string; name: string; size: number }
 type Ref = {
   title: string
-  version: number
-  state: 'draft' | 'current' | 'history'
+  version: number | null
+  state: 'draft' | 'current' | 'history' | 'logo' | 'favicon'
 }
 export default function Library({
   lang,
@@ -211,6 +211,8 @@ export default function Library({
             <small key={i}>
               {
                 {
+                  logo: t('站点 Logo', 'Site logo'),
+                  favicon: t('浏览器图标', 'Favicon'),
                   draft: t('草稿', 'Draft'),
                   current: t('发布版本', 'Current'),
                   history: t('历史', 'History'),

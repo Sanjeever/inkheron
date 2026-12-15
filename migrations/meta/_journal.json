@@ -15,6 +15,13 @@
       "when": 1797323201840,
       "tag": "0001_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797327037350,
+      "tag": "0002_site_icons",
+      "breakpoints": true
     }
   ]
 }

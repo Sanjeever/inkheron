@@ -33,7 +33,7 @@ export const pattern = z
       (parts[1] === 'posts' || !reserved.has(parts[1].toLowerCase()))
     )
   })
-export const siteInfo = z.object({
+export const siteProfile = z.object({
   name: z.string().trim().min(1).max(80),
   author: z.string().trim().min(1).max(80),
   locale,
@@ -41,7 +41,11 @@ export const siteInfo = z.object({
     .string()
     .max(80)
     .refine(v => v === 'UTC' || Intl.supportedValuesOf('timeZone').includes(v)),
-  post_pattern: pattern.default('/posts/{slug}'),
+})
+export const siteInfo = siteProfile.extend({
+  post_pattern: pattern,
+  logo_id: z.uuid().nullable(),
+  favicon_id: z.uuid().nullable(),
 })
 export type SiteInfo = z.infer<typeof siteInfo>
 export type ReaderSite = SiteInfo & {

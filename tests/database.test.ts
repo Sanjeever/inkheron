@@ -43,6 +43,21 @@ it('indexes published content and protects referenced media on a fresh site', ()
   ])
 })
 
+it('protects shared site images until both settings are cleared', () => {
+  const db = freshDatabase()
+  db.exec(`
+    insert into site(id,name,author,locale,timezone,username,credential)
+      values(1,'Site','Writer','en','UTC','writer','test');
+    insert into media values('m',null,'logo.png','image/png',100,1);
+    update site set logo_id='m',favicon_id='m';
+  `)
+  expect(() => db.exec('delete from media')).toThrow(/foreign key/i)
+  db.exec('update site set logo_id=null')
+  expect(() => db.exec('delete from media')).toThrow(/foreign key/i)
+  db.exec('update site set favicon_id=null;delete from media')
+  expect(() => db.exec("update site set logo_id='m'")).toThrow(/foreign key/i)
+})
+
 it('requires a device ID for every session', () => {
   const db = freshDatabase()
   expect(() =>
