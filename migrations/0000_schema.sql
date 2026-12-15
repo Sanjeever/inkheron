@@ -51,6 +51,8 @@ CREATE TABLE `content_drafts` (
 	`description` text NOT NULL,
 	`tags` text NOT NULL,
 	`markdown` text NOT NULL,
+	`draft_visibility` text NOT NULL,
+	`draft_publish_at` integer,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`id`) REFERENCES `content_translations`(`id`) ON UPDATE no action ON DELETE no action
 );
@@ -201,7 +203,6 @@ CREATE TABLE `content_translations` (
 	`trashed_at` integer,
 	`comments_open` integer DEFAULT 1 NOT NULL,
 	`import_key` text,
-	`suggested_at` integer,
 	FOREIGN KEY (`content_id`) REFERENCES `contents`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint

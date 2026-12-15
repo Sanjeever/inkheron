@@ -86,7 +86,6 @@ it('distinguishes missing draft metadata from explicit nulls in backups', () => 
     reader_digest: null,
     comments_open: 0,
     import_key: null,
-    suggested_at: null,
     series_name: null,
     position: null,
   }

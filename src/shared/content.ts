@@ -47,6 +47,7 @@ export const siteInfo = z.object({
   post_pattern: pattern.default('/posts/{slug}'),
 })
 export type SiteInfo = z.infer<typeof siteInfo> & { extensions?: number }
+export const visibility = z.enum(['public', 'unlisted', 'private', 'password'])
 export const draft = z.object({
   id: z.uuid(),
   content_id: z.uuid(),
@@ -56,6 +57,8 @@ export const draft = z.object({
   slug: z.string().max(180),
   description: z.string().max(800),
   tags: z.string().max(400),
+  draft_visibility: visibility,
+  draft_publish_at: z.number().int().min(0).max(253402300799999).nullable(),
   markdown: z
     .string()
     .refine(v => new TextEncoder().encode(v).length <= 1_500_000),
@@ -66,7 +69,6 @@ export type Entry = Draft & {
   series_name: string | null
   position: number | null
   comments_open: number
-  suggested_at: number | null
   updated_at: number
   path: string | null
   published_at: number | null
@@ -94,6 +96,8 @@ export function makeDraft(
     description: '',
     slug: '',
     tags: '',
+    draft_visibility: 'public',
+    draft_publish_at: null,
     markdown: '',
     version: 0,
   }
@@ -108,7 +112,7 @@ export function slugify(value: string) {
     .replace(/^-+|-+$/g, '')
 }
 export function pathFor(
-  d: Draft,
+  d: Pick<Draft, 'slug' | 'title' | 'kind' | 'id' | 'locale'>,
   base: Locale,
   template = '/posts/{slug}',
   time = 0,
@@ -137,7 +141,6 @@ export function pathFor(
   }
   return root + path
 }
-export const visibility = z.enum(['public', 'unlisted', 'private', 'password'])
 export const readerKey = z.object({
   salt: z.uuid(),
   proof: z.string().regex(/^[a-f0-9]{64}$/),

@@ -40,10 +40,13 @@ curl -X PUT "$BASE/api/v1/posts" -H "Authorization: Bearer $TOKEN" \
   "id":"19bdb091-5408-47dc-aeb9-1ba94a142975",
   "content_id":"24c2c155-c6bb-421a-90f1-16a635208280",
   "kind":"post","locale":"en","version":0,"title":"Example",
+  "draft_visibility":"public","draft_publish_at":null,
   "slug":"example","description":"","tags":"travel,books","markdown":"Hello"
 }'
 ```
 
+Include draft_visibility and draft_publish_at (Unix milliseconds or null).
+These preferences do not change a live article until publication.
 Generate fresh UUIDs. Share content_id across translations of the same kind
 (post, note or page). Use one id per language (en or zh-CN). Send version 0
 to create. To update, retain identity and send the last saved version.
@@ -53,7 +56,7 @@ tags with commas. Drafts remain independent until publication.
 
 Publish with `{"version":1,"visibility":"public"}`. Visibility must be public,
 private, unlisted or password. Optional published_at sets the time, defaulting
-to the existing publication time or now. Withdraw before moving a live post
+to the draft time, the original live date or now, in that order. Withdraw before moving a live post
 into the future. For a new or changed password, include reader_key with a
 fresh UUID salt and proof (64 lowercase hex digits). Use the reader key
 derivation in [reader-key.ts](../src/shared/reader-key.ts). Omit reader_key

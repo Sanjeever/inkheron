@@ -124,7 +124,6 @@ export async function installSample(
         updated_at: story.addendum ? now : date,
         comments_open: 1,
         import_key: null,
-        suggested_at: null,
         series_name: story.series?.[i] ?? null,
         position: story.series?.[2] ?? null,
         path: live ? pathFor(entry, site.locale) : null,
@@ -144,7 +143,20 @@ export async function installSample(
         reader_digest: key ? passwordDigest(key.proof) : null,
       }
       const aliases = story.alias ? [base + '/posts/' + story.alias] : []
-      stage('draft', entry.id, draftBackup.parse({ entry, meta, aliases }))
+      stage(
+        'draft',
+        entry.id,
+        draftBackup.parse({
+          entry: {
+            ...entry,
+            draft_visibility: meta.visibility,
+            draft_publish_at:
+              story.state === 'scheduled' ? meta.published_at : null,
+          },
+          meta,
+          aliases,
+        })
+      )
       drafts++
       if (story.comment)
         comments.push({

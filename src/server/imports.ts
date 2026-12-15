@@ -26,7 +26,7 @@ export async function importDrafts(request: Request) {
   const checks = rows.map(row => {
     const slug = slugify(row.slug || row.title)
     const path = pathFor(
-      { ...row, slug, description: '', markdown: '', tags: '', version: 0 },
+      { ...row, slug },
       site.locale,
       site.post_pattern,
       row.date ?? Date.now(),
@@ -49,5 +49,8 @@ export async function importDrafts(request: Request) {
   const entry = draft.parse(input)
   if (entry.version !== 0 || conflicts.length)
     throw new HttpError(409, 'conflict')
-  return save({ ...entry, slug: checks[0].slug }, checks[0])
+  return save(
+    { ...entry, slug: checks[0].slug, draft_publish_at: checks[0].date },
+    checks[0].key
+  )
 }

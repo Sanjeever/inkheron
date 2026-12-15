@@ -28,7 +28,7 @@ const publicSite =
 export function readSite() {
   return env.DB.prepare(publicSite).first<SiteInfo>()
 }
-const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,t.visibility,t.trashed_at,t.comments_open,t.suggested_at,
+const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,t.visibility,t.trashed_at,t.comments_open,d.draft_visibility,d.draft_publish_at,
   d.title,d.slug,d.description,d.tags,d.version,d.updated_at,r.version as published_version,
   exists(select 1 from content_translations sibling where sibling.content_id=t.content_id and sibling.id<>t.id) as translated`
 const joins = `from content_translations t join contents c on t.content_id=c.id
@@ -45,14 +45,20 @@ async function readDraft(id: string) {
   if (!item) throw new HttpError(404, 'missing')
   return item
 }
-export async function save(
-  input: unknown,
-  source?: { key: string; date: number | null }
-) {
+export async function save(input: unknown, importKey?: string) {
   const d = draft.parse(input)
   const db = env.DB
   const now = Date.now()
-  const params = [d.title, d.slug, d.description, d.tags, d.markdown, now]
+  const params = [
+    d.title,
+    d.slug,
+    d.description,
+    d.tags,
+    d.markdown,
+    d.draft_visibility,
+    d.draft_publish_at,
+    now,
+  ]
   if (!d.version) {
     try {
       await db.batch([
@@ -63,19 +69,12 @@ export async function save(
           .bind(d.content_id, d.kind, now),
         db
           .prepare(
-            'insert into content_translations(id,content_id,locale,import_key,suggested_at) select ?,id,?,?,? from contents where id=? and kind=?'
+            'insert into content_translations(id,content_id,locale,import_key) select ?,id,?,? from contents where id=? and kind=?'
           )
-          .bind(
-            d.id,
-            d.locale,
-            source?.key ?? null,
-            source?.date ?? null,
-            d.content_id,
-            d.kind
-          ),
+          .bind(d.id, d.locale, importKey ?? null, d.content_id, d.kind),
         db
           .prepare(
-            'insert into content_drafts(id,version,title,slug,description,tags,markdown,updated_at) values(?,1,?,?,?,?,?,?)'
+            'insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_publish_at,updated_at) values(?,1,?,?,?,?,?,?,?,?)'
           )
           .bind(d.id, ...params),
       ])
@@ -85,7 +84,7 @@ export async function save(
     }
   } else {
     const result = await db
-      .prepare(`update content_drafts set title=?,slug=?,description=?,tags=?,markdown=?,updated_at=?,version=version+1
+      .prepare(`update content_drafts set title=?,slug=?,description=?,tags=?,markdown=?,draft_visibility=?,draft_publish_at=?,updated_at=?,version=version+1
       where id=? and version=? and exists(select 1 from content_translations t join contents c on t.content_id=c.id
       where t.id=? and t.trashed_at is null and t.content_id=? and t.locale=? and c.kind=?)`)
       .bind(...params, d.id, d.version, d.id, d.content_id, d.locale, d.kind)
@@ -103,7 +102,9 @@ async function publishDraft(id: string, input: unknown) {
   const info = await readSite()
   const now = Date.now()
   const publishedAt =
-    options.published_at ?? d.published_at ?? d.suggested_at ?? now
+    options.published_at ??
+    d.draft_publish_at ??
+    (d.published_at && d.published_at <= now ? d.published_at : now)
   const path =
     info &&
     pathFor(d, info.locale, info.post_pattern, publishedAt, info.timezone)
@@ -143,9 +144,20 @@ async function publishDraft(id: string, input: unknown) {
       id,
       d.version
     )
+  const syncPlan = db
+    .prepare(`update content_drafts set draft_visibility=?,draft_publish_at=?
+      where id=? and version=? and exists(select 1 from content_translations where id=? and current_revision=? and trashed_at is null)`)
+    .bind(
+      options.visibility,
+      publishedAt > now ? publishedAt : null,
+      id,
+      d.version,
+      id,
+      existing?.id ?? rid
+    )
   try {
     if (existing) {
-      const result = await activate.run()
+      const [result] = await db.batch([activate, syncPlan])
       if (!result.meta.changes) throw new HttpError(409, 'conflict')
       return json({ path })
     }
@@ -164,12 +176,13 @@ async function publishDraft(id: string, input: unknown) {
         )
         .bind(rid, JSON.stringify(images)),
       activate,
+      syncPlan,
       db
         .prepare(`delete from content_revisions where translation_id=? and id not in
         (select id from content_revisions where translation_id=? order by version desc limit 20)`)
         .bind(id, id),
     ])
-    if (!batch[batch.length - 2].meta.changes)
+    if (!batch[batch.length - 3].meta.changes)
       throw new HttpError(409, 'conflict')
   } catch (e) {
     if (

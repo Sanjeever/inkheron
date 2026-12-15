@@ -33,17 +33,19 @@ curl -X PUT "$BASE/api/v1/posts" -H "Authorization: Bearer $TOKEN" \
   "id":"19bdb091-5408-47dc-aeb9-1ba94a142975",
   "content_id":"24c2c155-c6bb-421a-90f1-16a635208280",
   "kind":"post","locale":"en","version":0,"title":"Example",
+  "draft_visibility":"public","draft_publish_at":null,
   "slug":"example","description":"","tags":"travel,books","markdown":"Hello"
 }'
 ```
 
+草稿必须包含 draft_visibility 和 draft_publish_at（Unix 毫秒或 null），发布后才会改变线上文章。
 生成新 UUID。相同类型（post、note 或 page）的翻译共用 content_id，语言 en、zh-CN
 各有独立 id。创建传 version 0，更新保留标识并传上次保存返回的版本号。
 title、slug、description、tags 最长分别为 220、180、800、400 个 UTF-16 单元。
 Markdown 上限 1500000 字节，以 UTF-8 编码。标签用逗号分隔。保存草稿后需另行发布。
 
 发布传 `{"version":1,"visibility":"public"}`。权限支持 public、private、unlisted、
-password。可选 published_at，默认沿用已发布时间或取当前时间。将已上线内容改为
+password。可选 published_at，未指定时依次采用草稿时间、已上线时间或当前时间。将已上线内容改为
 将来发布须先撤回。设置或修改阅读密码时传 reader_key，内含随机 UUID 的 salt
 及 64 位小写十六进制 proof，派生方法见 [reader-key.ts](../src/shared/reader-key.ts)。
 省略 reader_key 保留已有密码。请妥善保管 proof。

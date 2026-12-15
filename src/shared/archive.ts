@@ -80,7 +80,6 @@ const translation = z
     trashed_at: stamp.nullable(),
     comments_open: flag,
     import_key: z.string().max(240).nullable(),
-    suggested_at: stamp.nullable(),
     series_name: z.string().min(1).max(100).nullable(),
     position: z.number().int().min(0).max(999999).nullable(),
     reader_salt: z.uuid().nullable(),

@@ -219,7 +219,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await page.getByRole('button', { name: 'Split', exact: true }).click()
   await expect(page.locator('article strong')).toHaveText('published')
   await page.screenshot({ path: testInfo.outputPath('editor.png') })
-  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await page.getByRole('button', { name: 'Publish · Public' }).click()
   await expect(page.getByText('View', { exact: true })).toBeVisible()
   expect((await request.get(image)).status()).toBe(200)
   const first = await page.request.get('/api/v1/posts')
@@ -490,6 +490,8 @@ test('install, sign in, publish a revision and restrict its image', async ({
           )
       )
   const longPost = {
+    draft_visibility: 'public',
+    draft_publish_at: null,
     ...content,
     slug: '中文长文',
     id: postId,
@@ -616,7 +618,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await page.keyboard.press('Control+s')
   await expect(page.getByRole('alert')).toContainText('Cannot sync')
   await page.context().setOffline(false)
-  await expect(page.locator('.editor header small')).toHaveText('Saved')
+  await expect(page.locator('.editor header small')).toHaveText('Draft saved')
   await page.getByLabel('Back', { exact: true }).click()
   await expect(page.getByText('Offline entry')).toBeVisible()
   await test.step('filter drafts and permanently delete only a trashed translation', async () => {
@@ -660,6 +662,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.reload()
     await expect(body).toHaveText('Local text')
     await body.fill('Local text revised')
+    await page.getByLabel('Post settings').click()
+    await page.getByLabel('Visibility').selectOption('private')
+    await page.getByLabel('Publish at').fill('2042-03-04T17:30')
     await page.goBack()
     await expect(
       page.getByRole('button', { name: 'Offline entry', exact: true })
@@ -667,6 +672,19 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.goForward()
     await expect(body).toBeEditable()
     await expect(body).toHaveText('Local text revised')
+    await page.reload()
+    await expect(
+      page.getByRole('button', { name: 'Schedule · Private' })
+    ).toBeVisible()
+    await page.getByLabel('Post settings').click()
+    await expect(page.getByLabel('Publish at')).toHaveValue('2042-03-04T17:30')
+    await page.getByLabel('Publish at').fill('')
+    await page.getByRole('button', { name: 'Save draft' }).click()
+    await expect(page.locator('.editor header small')).toHaveText('Draft saved')
+    await page.reload()
+    await expect(
+      page.getByRole('button', { name: 'Publish · Private' })
+    ).toBeVisible()
   })
   await test.step('resolve a concurrent draft update without losing the other device version', async () => {
     const [row] = await (
@@ -1023,7 +1041,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     ).json()
     expect(en.path).toBeNull()
     expect(en.translated).toBe(1)
-    expect(en.suggested_at).toBe(Date.UTC(2020, 0, 2))
+    expect(en.draft_publish_at).toBe(Date.UTC(2020, 0, 2))
     const copy = await (await page.request.get('/api/v1/posts/' + en.id)).json()
     expect(copy.markdown).toMatch(/!\[Bird\]\(\/media\//)
     await picker.setInputFiles(file)

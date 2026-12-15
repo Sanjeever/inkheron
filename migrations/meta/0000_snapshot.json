@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1a58281e-71bd-481d-80cb-6469ec9b1296",
+  "id": "a396c343-e325-4ea6-9aed-797a5975684b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "path_history": {
@@ -347,6 +347,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "draft_visibility": {
+          "name": "draft_visibility",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "draft_publish_at": {
+          "name": "draft_publish_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "updated_at": {
@@ -1326,13 +1340,6 @@
         "import_key": {
           "name": "import_key",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "suggested_at": {
-          "name": "suggested_at",
-          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

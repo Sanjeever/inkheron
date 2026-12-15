@@ -94,7 +94,6 @@ export const translations = sqliteTable(
     trashed_at: integer(),
     comments_open: integer().notNull().default(1),
     import_key: text().unique(),
-    suggested_at: integer(),
   },
   t => [
     uniqueIndex('translation_language').on(t.content_id, t.locale),
@@ -140,6 +139,8 @@ export const drafts = sqliteTable('content_drafts', {
   description: text().notNull(),
   tags: text().notNull(),
   markdown: text().notNull(),
+  draft_visibility: text().notNull(),
+  draft_publish_at: integer(),
   updated_at: integer().notNull(),
 })
 export const dailyViews = sqliteTable(

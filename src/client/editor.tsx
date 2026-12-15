@@ -2,6 +2,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -69,15 +70,15 @@ export default function Editor({ initial, local, lang, close }: Props) {
   const t = words(lang)
   const [data, update] = useState(() => draft.parse(initial))
   const [meta, setMeta] = useState(initial as Partial<Entry>)
-  const [visibility, setVisibility] = useState(meta.visibility ?? 'public')
+  const visibility = data.draft_visibility
   const [password, setPassword] = useState('')
-  const [date, setDate] = useState(() => {
-    if (meta.suggested_at == null || meta.path) return ''
-    const when = new Date(meta.suggested_at)
+  const date = useMemo(() => {
+    if (data.draft_publish_at === null) return ''
+    const when = new Date(data.draft_publish_at)
     return new Date(when.getTime() - when.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 16)
-  })
+  }, [data.draft_publish_at])
   const [history, setHistory] = useState<Snapshot[]>([])
   const [selected, setSelected] = useState<{
     version: number
@@ -209,8 +210,6 @@ export default function Editor({ initial, local, lang, close }: Props) {
     update(server)
     dirty(false)
     setMeta(latest)
-    setVisibility(latest.visibility)
-    setDate('')
     setPassword('')
     resolve(false)
     showPanel(false)
@@ -428,17 +427,24 @@ export default function Editor({ initial, local, lang, close }: Props) {
     )
       throw new Error('reader_required')
     await save()
-    const version = current.current.version
+    const saved = current.current
+    if (saved !== lastStored.current) throw new Error('conflict')
     await api(path + '/publish', 'POST', {
-      version,
+      version: saved.version,
       visibility,
       reader_key:
         visibility === 'password' && password
           ? await deriveReaderKey(password, crypto.randomUUID())
           : undefined,
-      published_at: date ? new Date(date).getTime() : undefined,
+      published_at: saved.draft_publish_at ?? undefined,
     })
-    setMeta(await api<Entry>(path))
+    const latest = await api<Entry>(path)
+    setMeta(latest)
+    if (saved === current.current && latest.version === saved.version) {
+      const published = draft.parse(latest)
+      current.current = lastStored.current = published
+      update(published)
+    }
     setPassword('')
     showPanel(false)
   }
@@ -465,7 +471,9 @@ export default function Editor({ initial, local, lang, close }: Props) {
                     ? t('定时', 'Scheduled')
                     : t('已发布', 'Published')
                   : data.version
-                    ? t('已保存', 'Saved')
+                    ? meta.path
+                      ? t('已保存，尚未发布修改', 'Unpublished changes')
+                      : t('草稿已保存', 'Draft saved')
                     : t('草稿', 'Draft')}
           </small>
           {meta.path &&
@@ -531,7 +539,14 @@ export default function Editor({ initial, local, lang, close }: Props) {
             disabled={busy || !!recovery}
             onClick={() => act(publish)}
           >
-            {date ? t('定时发布', 'Schedule') : t('发布', 'Publish')}
+            {data.draft_publish_at !== null &&
+            data.draft_publish_at > Date.now()
+              ? t('定时发布', 'Schedule')
+              : meta.path
+                ? t('发布修改', 'Publish changes')
+                : t('发布', 'Publish')}
+            {' · '}
+            {visibilityLabels(lang)[visibility]}
           </button>
         </div>
       </header>
@@ -854,7 +869,12 @@ export default function Editor({ initial, local, lang, close }: Props) {
             {t('访问权限', 'Visibility')}
             <Select
               value={visibility}
-              onChange={e => setVisibility(e.target.value)}
+              onChange={e => {
+                setPassword('')
+                change({
+                  draft_visibility: e.target.value as Draft['draft_visibility'],
+                })
+              }}
             >
               {Object.entries(visibilityLabels(lang)).map(([key, title]) => (
                 <option value={key} key={key}>
@@ -905,7 +925,13 @@ export default function Editor({ initial, local, lang, close }: Props) {
             <input
               type='datetime-local'
               value={date}
-              onChange={e => setDate(e.target.value)}
+              onChange={e =>
+                change({
+                  draft_publish_at: e.target.value
+                    ? new Date(e.target.value).getTime()
+                    : null,
+                })
+              }
             />
           </label>
           <div className='row'>
