@@ -12,18 +12,16 @@ Use Node.js 24 or newer and pnpm 12. From a fresh checkout, run
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm init:local
-pnpm db:migrate
-pnpm dev
+pnpm start:local
 ```
 
-Open `/admin` at the local URL. Enter `INKHERON_SETUP_KEY` from the generated
-`.dev.vars` and create the administrator. The setup form closes once the site
-exists. Keep this file private. Running `init:local` again refuses to overwrite
-it. Losing `OPAQUE_SERVER_SETUP` invalidates the password record.
+This creates `.dev.vars` if missing, applies local migrations and opens
+`/admin`. Enter `INKHERON_SETUP_KEY` from that file and create the administrator.
+The setup form closes once the site exists. Keep the file private and reuse it
+on later starts. Losing `OPAQUE_SERVER_SETUP` invalidates the password record.
 
-Setup defaults to an empty site. Choose **Letters from Migratory Birds** to publish
-a bilingual sample journal with projects, albums and a profile. Visit `/posts/rain`
+Setup defaults to an empty site. Select **Publish the bilingual sample blog**
+to include posts, projects, albums and a profile. Visit `/posts/rain`
 for Markdown examples. The public demo password for `/posts/2036` is `river-2036`.
 Change it before using the post for private writing. Sync drafts on all devices
 before removing samples in **Settings → Site**. Edited content, posts with new
@@ -40,21 +38,22 @@ password signs out all existing sessions. Generate a new code afterwards.
 **Settings → Cleanup** checks saved drafts and historical revisions.
 Check offline edits on other devices before permanently deleting an image.
 
-Use **New** to write a post, then **Publish**. Editing the draft leaves the
-published revision intact. Use **Post settings** for visibility, scheduling,
-history and withdrawal. The admin list shows who can read each entry.
+## Write and publish
 
-In **Revision history**, select a published revision to see what the current
-draft has added (+) or removed (−), including unsaved edits. The unified
-viewer shows both sets of line numbers and up to three lines of context
-on each side of a change. Switch to the side-by-side viewer to see the
-revision on the left and the draft on the right. In either view, turn off
-**Collapse unchanged sections** to see the full text.
+Choose **Write post**. The editor opens in **Live preview**. Use the toolbar
+to format text, add links, insert images or fill in a table. Click a table
+row to edit it. **More** contains **Source** and, on wider screens, **Split**.
 
+Set visibility and publication time in **Post settings**. Both are saved
+with the draft. Check the audience on the publish button before publishing.
+Editing a draft leaves the published revision intact.
+
+Open **Revision history** to read an earlier version. Select **Show changes**
+to compare it with the draft, including unsaved edits, inline or side by side.
 Loading a revision replaces the draft's title, description, tags and body.
-The published article stays unchanged.
 
-For password protection, set a reading password of at least eight characters.
+For password protection, enter at least eight characters when publishing.
+Drafts do not store the reading password.
 Leaving it blank on a protected post keeps the current
 one. An unlocked browser can read the post and its images for 24 hours.
 
@@ -62,6 +61,9 @@ The default article URL is `/posts/{slug}`. Change **Post permalink pattern**
 in Settings to use a path such as `/journal/{year}/{month}/{slug}`. The next
 publication of each post applies the pattern and preserves previous URLs.
 
+## Manage the blog
+
+Open **Manage posts** (…) in **Posts** for notes, tags, series and Trash.
 Use **Post settings → Add to series** to pick or create a series. In
 **Tags & series**, choose **Add post** next to a series or **New series**
 to start one with its first post. Each translation can belong to one series.
@@ -74,16 +76,24 @@ references. Select rows in Trash to restore or permanently delete translations.
 In the editor, use Ctrl or ⌘ with B, I, K or E for bold, italic, links or code.
 Use a `mermaid` fence for diagrams.
 
-Comments and analytics start disabled. Enable them in **Comments** and
-**Analytics**. Use **Notifications** to review guest submissions.
+Comments and analytics start disabled. Open **Settings → Site** to enable
+either. Once enabled, **Comments** appears in the sidebar. Select **Unread**
+there to review new submissions.
 Approved comments appear below articles with comments enabled. Analytics
 shows a 25% random sample of eligible visits over the last 30 days, grouped by UTC date.
 
-Drop images into **Media** or select **Upload images**. **Import** accepts
+Drop images into **Media** or select **Upload images**. **Settings → Site → Import** accepts
 Markdown, linked images and ZIP files by drop or file picker. Review the
 preview before importing. New entries start as drafts by default.
-**Extensions** manages projects, albums and profiles in each language.
+Manage **Projects, albums & profile** under **Pages**. Reader navigation
+shows optional sections with public content in the current language.
 Create scoped credentials under **Settings → API tokens**. See [API v1](docs/api.md).
+
+For a VitePress blog, zip the post folders and referenced images together.
+For example, `docs/posts/2025/03/04-lake.md` and `docs/en/posts/2025/03/04-lake.md`
+form a translation pair. Put `/lake.png` in `docs/public/lake.png`. The preview
+flags files under `posts/drafts/`. After publication, supported old paths
+such as `/posts/2025/03/04-lake` redirect if the URL changed.
 
 **Settings → Backup** exports an encrypted ZIP with saved content, revisions,
 redirects, settings, images, series, comments, extensions and traffic samples.

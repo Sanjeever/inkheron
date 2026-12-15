@@ -35,6 +35,9 @@ revision history and publication time. A draft update requires the current
 version. A conflicting write returns HTTP 409. The editor stores local changes
 in IndexedDB after 300 ms and attempts a sync after five seconds of inactivity
 or 30 seconds of continuous input. An open editor can keep working offline.
+Each draft stores its own `draft_visibility` and nullable `draft_publish_at`
+(epoch milliseconds). Saving these leaves reader access unchanged. The editor
+keeps a new reading password in memory until publication.
 
 The editor previews Markdown locally. At publication the Worker renders the
 source again with raw HTML disabled, rather than accepting client HTML.
@@ -94,7 +97,9 @@ archive private. The administrator, session records, reader grants, recovery
 code and Worker secrets stay outside the archive.
 
 The manifest requires feature flags and record counts. Each translation
-includes its series order, discussion setting, import key and date.
+includes its series order, discussion setting and import key. Drafts include
+visibility and publication time. Earlier development databases and backups
+without these fields are incompatible with the current baseline.
 Encrypted pages of 20 records hold comments including read state, daily
 aggregates and showcase entries. Tags and media references are rebuilt from
 revisions. API tokens and their digests are excluded. Pause edits, moderation
@@ -142,6 +147,14 @@ language, slug, current and historical paths. Re-import never updates a draft.
 Retry failed rows in the same tab. A failed publication keeps the saved draft.
 Review unused uploads if an import is abandoned.
 
+VitePress archives can pair `posts/` with `en/posts/` under the same root.
+Matching paths use Chinese and English unless metadata overrides the language.
+Site-relative image links also resolve under the root's `public/` directory.
+Files under `posts/drafts/` are excluded. For posts, paths of up to 512
+characters with letters, digits and hyphens in each segment can be reserved
+in `path_history` without the Markdown extension. A redirect requires a
+published destination that passes the usual access checks.
+
 Projects, albums and profiles use `/~projects`, `/~albums` and `/~profile`
 under the usual language prefix to avoid collisions with existing permalinks.
 Each section has a site switch. Items have a language, display order, public
@@ -158,10 +171,10 @@ and changes immediately. Public directories and adjacent links require a
 current, public, due revision outside Trash. Deleting a translation detaches
 its uploads. Unreferenced files can then be deleted in Media.
 
-The Live preview mode uses CodeMirror syntax nodes to style headings, emphasis,
-links and inline code within the viewport. Lines under the cursor or selection
-keep their markers. Switching modes leaves the document and undo history
-intact. Use Split or Preview for the full Markdown renderer.
+Live preview is the default. CodeMirror styles visible text and displays
+images and editable table rows. Active lines reveal text formatting markers.
+Source exposes all Markdown. Switching modes preserves the document and undo
+history. Use Split or Preview for the full Markdown renderer.
 
 Reading settings apply to article text. Font, size adjustment, line spacing and
 desktop width are saved in this browser. Leaving a long article partway through
