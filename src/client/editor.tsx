@@ -23,7 +23,7 @@ import {
   Eye,
   FileInput,
   ImagePlus,
-  Images,
+  Ellipsis,
   NotebookPen,
   PenLine,
   Settings2,
@@ -85,7 +85,7 @@ export default function Editor({ initial, local, lang, close }: Props) {
     revision: Revision
   }>()
   const [preferredMode, setMode] = useState<Mode>(() =>
-    localStorage.getItem('inkheron.editor') === 'live' ? 'live' : 'write'
+    localStorage.getItem('inkheron.editor') === 'write' ? 'write' : 'live'
   )
   const sheet = useRef<HTMLDivElement>(null)
   const [canSplit, allowSplit] = useState(false)
@@ -129,7 +129,8 @@ export default function Editor({ initial, local, lang, close }: Props) {
   const key = 'draft:' + data.id
   const lastStored = useRef(data)
   const file = useRef<HTMLInputElement>(null)
-  const image = useRef<HTMLInputElement>(null)
+  const more = useRef<HTMLDivElement>(null)
+  const previousMode = useRef<Mode>('live')
   const [outline, expand] = useState<{ line: number; text: string }[]>([])
   useBlocker({
     enableBeforeUnload: false,
@@ -383,6 +384,8 @@ export default function Editor({ initial, local, lang, close }: Props) {
     }
   }, [changed, recovery, conflict])
   function switchMode(next: Mode) {
+    more.current?.hidePopover()
+    if (next === 'preview') previousMode.current = mode
     if (next === 'live' || next === 'write')
       localStorage.setItem('inkheron.editor', next)
     cm.current?.dispatch({
@@ -458,17 +461,44 @@ export default function Editor({ initial, local, lang, close }: Props) {
             )}
         </div>
         <div className='row'>
+          <button
+            className='icon'
+            aria-label={
+              mode === 'preview'
+                ? t('继续写作', 'Resume editing')
+                : t('预览', 'Preview')
+            }
+            title={
+              mode === 'preview'
+                ? t('继续写作', 'Resume editing')
+                : t('预览', 'Preview')
+            }
+            onClick={() => {
+              dismiss()
+              switchMode(mode === 'preview' ? previousMode.current : 'preview')
+            }}
+          >
+            {mode === 'preview' ? <PenLine size={16} /> : <Eye size={16} />}
+          </button>
+          <button
+            className='icon'
+            aria-label={t('更多', 'More')}
+            title={t('更多', 'More')}
+            popoverTarget='editor-options'
+          >
+            <Ellipsis size={17} />
+          </button>
           <div
-            className='editModes'
-            role='group'
-            aria-label={t('编辑模式', 'Editing mode')}
+            className='editorOptions'
+            id='editor-options'
+            popover='auto'
+            ref={more}
           >
             {(
               [
                 ['write', PenLine, t('源码', 'Source')],
                 ['live', NotebookPen, t('即时渲染', 'Live preview')],
                 ['split', Columns2, t('分栏', 'Split')],
-                ['preview', Eye, t('预览', 'Preview')],
               ] as const
             ).map(([id, Icon, label]) => (
               <button
@@ -487,8 +517,29 @@ export default function Editor({ initial, local, lang, close }: Props) {
                 }}
               >
                 <Icon size={16} />
+                {label}
               </button>
             ))}
+            <button
+              className='icon'
+              onClick={() => {
+                more.current?.hidePopover()
+                file.current?.click()
+              }}
+            >
+              <FileInput size={16} />
+              {t('导入 Markdown', 'Import Markdown')}
+            </button>
+            <button
+              className='icon'
+              onClick={() => {
+                more.current?.hidePopover()
+                downloadDraft(data)
+              }}
+            >
+              <Download size={16} />
+              {t('导出 Markdown', 'Export Markdown')}
+            </button>
           </div>
           <button
             className='icon'
@@ -659,48 +710,23 @@ export default function Editor({ initial, local, lang, close }: Props) {
               </button>
             </>
           )}
-          <button
-            className='icon fileAction'
-            aria-label={t('图片', 'Image')}
-            title={t('图片', 'Image')}
-            disabled={busy}
-            onClick={() => image.current?.click()}
-          >
-            <ImagePlus size={16} />
-            <span>{t('图片', 'Image')}</span>
-          </button>
-          <button
-            ref={mediaButton}
-            className='icon fileAction'
-            aria-label={t('媒体库', 'Media')}
-            title={t('媒体库', 'Media')}
-            aria-expanded={media}
-            onClick={() => {
-              showPanel(false)
-              browse(!media)
-            }}
-          >
-            <Images size={16} />
-            <span>{t('媒体库', 'Media')}</span>
-          </button>
-          <button
-            className='icon fileAction'
-            aria-label={t('导入', 'Import')}
-            title={t('导入', 'Import')}
-            onClick={() => file.current?.click()}
-          >
-            <FileInput size={16} />
-            <span>{t('导入', 'Import')}</span>
-          </button>
-          <button
-            className='icon fileAction'
-            aria-label={t('导出', 'Export')}
-            title={t('导出', 'Export')}
-            onClick={() => downloadDraft(data)}
-          >
-            <Download size={16} />
-            <span>{t('导出', 'Export')}</span>
-          </button>
+          {mode !== 'preview' && (
+            <button
+              ref={mediaButton}
+              className='icon fileAction'
+              aria-label={t('插入图片', 'Insert image')}
+              title={t('插入图片', 'Insert image')}
+              disabled={busy}
+              aria-expanded={media}
+              onClick={() => {
+                showPanel(false)
+                browse(!media)
+              }}
+            >
+              <ImagePlus size={16} />
+              <span>{t('图片', 'Image')}</span>
+            </button>
+          )}
           <input
             ref={file}
             hidden
@@ -714,17 +740,6 @@ export default function Editor({ initial, local, lang, close }: Props) {
                   confirm(t('替换当前草稿？', 'Replace this draft?')))
               )
                 act(async () => change(fromMarkdown(await f.text())))
-              e.target.value = ''
-            }}
-          />
-          <input
-            ref={image}
-            multiple
-            hidden
-            type='file'
-            accept='image/png,image/jpeg,image/webp,image/gif,image/avif'
-            onChange={e => {
-              if (e.target.files) upload(Array.from(e.target.files))
               e.target.value = ''
             }}
           />
@@ -774,9 +789,13 @@ export default function Editor({ initial, local, lang, close }: Props) {
           </div>
           <Library
             lang={lang}
+            insertFiles={files => {
+              returnFocus.current = cm.current
+              browse(false)
+              upload(files)
+            }}
             choose={item => {
               browse(false)
-              if (mode === 'preview') switchMode('write')
               cm.current!.dispatch(
                 cm.current!.state.replaceSelection(
                   '![](/media/' + item.id + ')'

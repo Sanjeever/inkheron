@@ -4,8 +4,29 @@ import {
   Decoration,
   EditorView,
   ViewPlugin,
+  WidgetType,
   type ViewUpdate,
 } from '@codemirror/view'
+
+class InlineImage extends WidgetType {
+  constructor(
+    readonly url: string,
+    readonly alt: string
+  ) {
+    super()
+  }
+  eq(other: InlineImage) {
+    return this.url === other.url && this.alt === other.alt
+  }
+  toDOM(view: EditorView) {
+    const img = document.createElement('img')
+    img.className = 'live-image'
+    img.alt = this.alt
+    img.onload = () => view.requestMeasure()
+    img.src = this.url
+    return img
+  }
+}
 
 const inlineStyles: Record<string, string> = {
   StrongEmphasis: 'live-strong',
@@ -32,8 +53,22 @@ function decorate(view: EditorView) {
       to,
       enter(node) {
         const { name, from: start, to: end } = node
-        if (name === 'FencedCode' || name === 'CodeBlock' || name === 'Image')
+        if (name === 'Image') {
+          const target = node.node.getChild('URL')
+          if (!target || state.doc.lineAt(start).to < end) return false
+          const url = state.sliceDoc(target.from, target.to)
+          if (/^(?:\/media\/[a-f0-9-]+$|https?:\/\/)/i.test(url)) {
+            const alt = state.sliceDoc(start + 2, target.from - 2)
+            ranges.push(
+              Decoration.replace({ widget: new InlineImage(url, alt) }).range(
+                start,
+                end
+              )
+            )
+          }
           return false
+        }
+        if (name === 'FencedCode' || name === 'CodeBlock') return false
         const heading = name.startsWith('ATXHeading')
         const style = inlineStyles[name]
         if (!heading && !style) return
@@ -101,5 +136,16 @@ export const liveMarkdown = ViewPlugin.fromClass(
       }
     }
   },
-  { decorations: plugin => plugin.decorations }
+  {
+    decorations: plugin => plugin.decorations,
+    provide: plugin =>
+      EditorView.atomicRanges.of(view =>
+        view
+          .plugin(plugin)!
+          .decorations.update({
+            filter: (_from, _to, value) =>
+              value.spec.widget instanceof InlineImage,
+          })
+      ),
+  }
 )

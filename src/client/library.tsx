@@ -13,9 +13,11 @@ type Ref = {
 export default function Library({
   lang,
   choose,
+  insertFiles,
 }: {
   lang: Locale
   choose?: (image: ImageFile) => void
+  insertFiles?: (files: File[]) => void
 }) {
   const t = words(lang)
   const [images, list] = useState<ImageFile[]>([])
@@ -118,7 +120,12 @@ export default function Library({
     <section className='stack library'>
       {!selected && (
         <>
-          <FilePicker lang={lang} images busy={busy} onFiles={upload} />
+          <FilePicker
+            lang={lang}
+            images
+            busy={busy}
+            onFiles={insertFiles ?? upload}
+          />
           <input
             type='search'
             className='filter'

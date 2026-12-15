@@ -158,6 +158,11 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(page.getByLabel('Post settings')).toBeFocused()
   await page.getByLabel('Title', { exact: true }).fill('A first entry')
   const body = page.locator('.cm-content')
+  await expect(page.locator('.sheet.live')).toBeVisible()
+  async function chooseMode(name: string) {
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('button', { name, exact: true }).click()
+  }
   await page.keyboard.press('Enter')
   await expect(body).toBeFocused()
   const source =
@@ -165,11 +170,11 @@ test('install, sign in, publish a revision and restrict its image', async ({
   const example =
     source + '### Getting started\n\n```ts\nconst day = 14\n```\n\n'
   await body.fill('~~~mermaid\ngraph TD\nA-->B\n~~~')
-  await page.getByRole('button', { name: 'Split', exact: true }).click()
+  await chooseMode('Split')
   await expect(page.locator('article img.diagram')).toBeVisible()
   await page.setViewportSize({ width: 850, height: 720 })
   await page.getByLabel('Post settings').click()
-  const sourceMode = page.getByRole('button', { name: 'Source' })
+  const sourceMode = page.locator('#editor-options .write')
   await expect(sourceMode).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.panes article')).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -179,7 +184,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(body).toContainText('graph TD')
   await page.setViewportSize({ width: 1280, height: 850 })
   await expect(page.locator('article img.diagram')).toBeVisible()
-  await page.getByRole('button', { name: 'Source' }).click()
+  await chooseMode('Source')
   await body.fill(example)
   await page.keyboard.press('Control+Home')
   await page.keyboard.press('ControlOrMeta+b')
@@ -188,7 +193,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await page.getByRole('button', { name: 'Outline' }).click()
   await page.getByRole('button', { name: '### Getting started' }).click()
   await expect(body).toBeFocused()
-  await page.getByRole('button', { name: 'Live preview' }).click()
+  await chooseMode('Live preview')
   await expect(body.locator('.live-heading')).toHaveText([
     'Introduction',
     'Getting started',
@@ -201,12 +206,13 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await page.keyboard.press('Control+End')
   await expect(body.locator('.live-strong')).toHaveText('published')
   await page.screenshot({ path: testInfo.outputPath('live.png') })
-  await page.getByRole('button', { name: 'Source' }).click()
+  await chooseMode('Source')
   await expect(body).toContainText('## Introduction')
   await expect(body).toContainText('[the journal](/)')
   await body.focus()
   await page.keyboard.press('Control+End')
   const upload = page.waitForResponse(r => r.url().includes('/api/v1/media?'))
+  await page.getByRole('button', { name: 'Insert image' }).click()
   await page.locator('input[accept*="image/png"]').setInputFiles({
     name: 'sample.png',
     mimeType: 'image/png',
@@ -216,7 +222,18 @@ test('install, sign in, publish a revision and restrict its image', async ({
   expect(response.status()).toBe(201)
   const image = (await response.json()).url
   expect((await request.get(image)).status()).toBe(404)
-  await page.getByRole('button', { name: 'Split', exact: true }).click()
+  await chooseMode('Live preview')
+  await expect(body.locator('img.live-image')).toHaveAttribute('src', image)
+  await expect(body.locator('img.live-image')).toHaveJSProperty(
+    'complete',
+    true
+  )
+  expect(
+    await body
+      .locator('img.live-image')
+      .evaluate(img => (img as HTMLImageElement).naturalWidth)
+  ).toBeGreaterThan(0)
+  await chooseMode('Split')
   await expect(page.locator('article strong')).toHaveText('published')
   await page.screenshot({ path: testInfo.outputPath('editor.png') })
   await page.getByRole('button', { name: 'Publish · Public' }).click()
@@ -605,12 +622,12 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await page.getByLabel('Close', { exact: true }).click()
   await page.getByLabel('Back', { exact: true }).click()
   await newPost.click()
-  await page.getByRole('button', { name: 'Media', exact: true }).click()
+  await page.getByRole('button', { name: 'Insert image', exact: true }).click()
   await page.getByRole('button', { name: 'sample.png' }).click()
   await expect(page.locator('.panel')).toContainText('History')
   await page.getByRole('button', { name: 'Use image' }).click()
   await expect(body).toBeFocused()
-  await expect(body).toContainText(image)
+  await expect(body.locator('img.live-image')).toHaveAttribute('src', image)
   await page.context().setOffline(true)
   await page.waitForFunction(() => !navigator.onLine)
   await page.getByLabel('Title', { exact: true }).fill('Offline entry')

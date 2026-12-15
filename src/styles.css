@@ -1318,6 +1318,36 @@ label.row:has(> input:disabled) {
 .editStatus small {
   font-variant-numeric: tabular-nums;
 }
+.editorOptions {
+  inset: 54px 16px auto auto;
+  margin: 0;
+  background: var(--overlay);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 8px;
+  padding: 5px;
+  color: var(--fg);
+}
+.editorOptions .icon {
+  justify-content: start;
+  width: 100%;
+  gap: 10px;
+  padding: 8px 12px;
+}
+.editorOptions [aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--fg);
+}
+.editorOptions button[hidden] {
+  display: none;
+}
+.live-image {
+  max-width: 100%;
+  max-height: 55vh;
+  display: inline-block;
+  object-fit: contain;
+  border-radius: 6px;
+}
 .editStatus a {
   display: inline-flex;
   align-items: center;
@@ -2977,8 +3007,11 @@ html:has(dialog:modal) {
 @media (max-width: 439px) {
   .editor > header {
     padding-inline: 5px 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
   .editor header .editStatus {
+    margin-right: auto;
     display: grid;
     grid-template-columns: auto 1fr;
     row-gap: 0;
@@ -2994,6 +3027,15 @@ html:has(dialog:modal) {
   .editor header .primary {
     padding-inline: 7px;
     font-size: 13px;
+  }
+  .editor:has(> .panel) > header .editStatus {
+    display: none;
+  }
+  .editorOptions {
+    top: 84px;
+  }
+  .editor:has(> .panel) .editorOptions {
+    top: 54px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
