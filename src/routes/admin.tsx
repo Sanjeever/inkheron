@@ -9,7 +9,7 @@ const search = z.object({
     .catch(undefined),
   edit: z.uuid().optional().catch(undefined),
   section: z
-    .enum(['site', 'account', 'images', 'backup'])
+    .enum(['site', 'account', 'images', 'data', 'advanced'])
     .optional()
     .catch(undefined),
 })

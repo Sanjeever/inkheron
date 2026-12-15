@@ -30,7 +30,7 @@ In **Settings → Account**, generate a one-time recovery code and
 store it offline. To reset a forgotten password, choose **Use recovery code**
 at sign-in and enter your username and code. Changing or resetting the
 password signs out all existing sessions. Generate a new code afterwards.
-**Settings → Cleanup** checks saved drafts and historical revisions.
+**Media → Cleanup** checks saved drafts and historical revisions.
 Check offline edits on other devices before permanently deleting an image.
 
 ## Write and publish
@@ -53,11 +53,13 @@ Leaving it blank on a protected post keeps the current
 one. An unlocked browser can read the post and its images for 24 hours.
 
 The default article URL is `/posts/{slug}`. Change **Post permalink pattern**
-in Settings to use a path such as `/journal/{year}/{month}/{slug}`. The next
+in **Settings → Advanced** to use a path such as `/journal/{year}/{month}/{slug}`. The next
 publication of each post applies the pattern and preserves previous URLs.
 
 ## Manage the blog
 
+Enable **Show translation tools on this device** under **Settings → Advanced**
+to create a second language version from the post or page list.
 Edit tags in **Post settings**. **Media** lists saved
 references. Select rows in Trash to restore or permanently delete translations.
 In the editor, use Ctrl or ⌘ with B, I, K or E for bold, italic, links or code.
@@ -66,7 +68,7 @@ Use a `mermaid` fence for diagrams.
 Enable comments in **Settings → Site**. Use **Comments → Unread** to review
 submissions. Approved comments appear below articles that allow comments.
 
-Drop images into **Media** or select **Upload images**. **Settings → Site → Import** accepts
+Drop images into **Media** or select **Upload images**. **Settings → Data → Import** accepts
 Markdown, linked images and ZIP files by drop or file picker. Review the
 preview before importing. New entries start as drafts by default.
 Use **Pages** for an About page, a project portfolio or a collection. Public pages appear in the navigation for their language.
@@ -77,7 +79,7 @@ form a translation pair. Put `/lake.png` in `docs/public/lake.png`. The preview
 flags files under `posts/drafts/`. After publication, supported old paths
 such as `/posts/2025/03/04-lake` redirect if the URL changed.
 
-**Settings → Backup** exports an encrypted ZIP with saved content, revisions,
+**Settings → Data** exports an encrypted ZIP with saved content, revisions,
 redirects, settings, images and comments.
 Keep the backup password separately.
 Initialize an empty destination, sign in and select **Restore backup** there.

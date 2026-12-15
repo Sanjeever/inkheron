@@ -70,6 +70,7 @@ type Props = {
   lang: Locale
   close: () => void
   commentsEnabled: boolean
+  showLanguage: boolean
 }
 type Mode = 'write' | 'live' | 'split' | 'preview'
 export default function Editor({
@@ -78,6 +79,7 @@ export default function Editor({
   lang,
   close,
   commentsEnabled,
+  showLanguage,
 }: Props) {
   const t = words(lang)
   const [data, update] = useState(() => draft.parse(initial))
@@ -131,6 +133,11 @@ export default function Editor({
   const [saving, mark] = useState(false)
   const [busy, lock] = useState(false)
   const [changed, dirty] = useState(!!local && initial.version === 0)
+  const [onDevice, markOnDevice] = useState(!!local)
+  async function storeLocal(value: Draft) {
+    await set(key, value)
+    if (current.current === value) markOnDevice(true)
+  }
   const [recovery, recover] = useState(initial.version > 0 ? local : undefined)
   const [conflict, resolve] = useState(false)
   const host = useRef<HTMLDivElement>(null)
@@ -220,6 +227,7 @@ export default function Editor({
     const next = { ...current.current, ...patch }
     current.current = next
     update(next)
+    markOnDevice(false)
     dirty(true)
     if (
       !fromView &&
@@ -262,7 +270,7 @@ export default function Editor({
       if (lastStored.current === value && value.version > 0) return
       mark(true)
       try {
-        await set(key, value)
+        await storeLocal(value)
         if (!navigator.onLine) throw new Error('offline')
         const result = await api<{ version: number }>('posts', 'PUT', value)
         const untouched = current.current === value
@@ -272,7 +280,7 @@ export default function Editor({
           lastStored.current = current.current
           dirty(false)
           await del(key)
-        } else await set(key, current.current)
+        } else await storeLocal(current.current)
         setError('')
       } catch (error) {
         if (
@@ -405,7 +413,7 @@ export default function Editor({
   useEffect(() => {
     if (!changed || recovery) return
     const store = () =>
-      set(key, current.current).catch(() =>
+      storeLocal(current.current).catch(() =>
         setError(explain(lang, new Error('local')))
       )
     const local = setTimeout(store, 300)
@@ -500,11 +508,15 @@ export default function Editor({
             {saving
               ? t('同步中', 'Syncing')
               : changed
-                ? t('未同步', 'Unsynced')
+                ? onDevice
+                  ? t('已保存在此设备', 'Saved on this device')
+                  : t('保存中…', 'Saving…')
                 : meta.path && meta.published_version === data.version
                   ? meta.published_at! > Date.now()
                     ? t('定时', 'Scheduled')
-                    : t('已发布', 'Published')
+                    : meta.visibility === 'private'
+                      ? t('仅自己可见', 'Only me')
+                      : t('已发布', 'Published')
                   : data.version
                     ? meta.path
                       ? t(
@@ -640,14 +652,23 @@ export default function Editor({
             disabled={busy || !!recovery}
             onClick={() => act(publish)}
           >
-            {data.draft_publish_at !== null &&
-            data.draft_publish_at > Date.now()
-              ? t('定时发布', 'Schedule')
-              : meta.path
-                ? t('发布修改', 'Publish changes')
-                : t('发布', 'Publish')}
-            {' · '}
-            {visibilityLabels(lang)[visibility]}
+            {visibility === 'private' &&
+            (data.draft_publish_at === null ||
+              data.draft_publish_at <= Date.now()) ? (
+              t('保存为仅自己可见', 'Save privately')
+            ) : (
+              <>
+                {' '}
+                {data.draft_publish_at !== null &&
+                data.draft_publish_at > Date.now()
+                  ? t('定时发布', 'Schedule')
+                  : meta.path
+                    ? t('发布修改', 'Publish changes')
+                    : t('发布', 'Publish')}
+                {' · '}
+                {visibilityLabels(lang)[visibility]}
+              </>
+            )}
           </button>
         </div>
       </header>
@@ -727,7 +748,11 @@ export default function Editor({
           }}
         />
         <div className='row editActions'>
-          <span lang={data.locale}>{data.locale === 'en' ? 'EN' : '中文'}</span>
+          {showLanguage && (
+            <span lang={data.locale}>
+              {data.locale === 'en' ? 'EN' : '中文'}
+            </span>
+          )}
           {mode !== 'preview' && (
             <>
               {formats.map(([Icon, name, key, left, right]) => (
@@ -898,7 +923,7 @@ export default function Editor({
           </div>
           {error && <p role='alert'>{error}</p>}
           <label>
-            {t('永久链接', 'Slug')}
+            {t('文章地址', 'URL slug')}
             <input
               value={data.slug}
               placeholder={slugify(data.title)}

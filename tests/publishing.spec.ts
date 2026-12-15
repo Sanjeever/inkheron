@@ -81,6 +81,12 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(page).toHaveURL(/tab=settings/)
     await page.reload()
     await expect(page.getByLabel('Site name')).toHaveValue('Journal')
+    await expect(page.getByLabel('Post permalink pattern')).toHaveCount(0)
+    await page.getByRole('link', { name: 'Advanced' }).click()
+    await expect(
+      page.getByLabel('Show translation tools on this device')
+    ).not.toBeChecked()
+    await page.getByRole('link', { name: 'Site', exact: true }).click()
     await fitsScreen(page)
     await page.getByLabel('Site name').fill('Journal ')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -340,7 +346,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
   ).toBe(409)
   await body.fill('Unpublished changes')
   await page.keyboard.press('Control+s')
-  await expect(page.locator('.editor header small')).not.toHaveText('Unsynced')
+  await expect(page.locator('.editor header small')).toHaveText(
+    'Changes saved, not published'
+  )
   const visitor = await browser.newPage({
     javaScriptEnabled: false,
     viewport: { width: 390, height: 844 },
@@ -683,6 +691,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await body.fill('Local text')
   await page.keyboard.press('Control+s')
   await expect(page.getByRole('alert')).toContainText('Cannot sync')
+  await expect(page.locator('.editor header small')).toHaveText(
+    'Saved on this device'
+  )
   await page.context().setOffline(false)
   await expect(page.locator('.editor header small')).toHaveText('Draft saved')
   await page.getByLabel('Back', { exact: true }).click()
@@ -703,7 +714,6 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.getByRole('searchbox').fill('Discardable')
     await page.getByLabel('Select Discardable').check()
     await page.getByText('Move to trash', { exact: true }).click()
-    await page.getByRole('button', { name: 'Manage posts' }).click()
     await page.getByRole('link', { name: 'Trash' }).click()
     await page.getByLabel('Select Discardable').check()
     page.once('dialog', dialog => dialog.accept())
@@ -741,7 +751,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(body).toHaveText('Local text revised')
     await page.reload()
     await expect(
-      page.getByRole('button', { name: 'Schedule · Private' })
+      page.getByRole('button', { name: 'Schedule · Only me' })
     ).toBeVisible()
     await page.getByLabel('Post settings').click()
     await expect(page.getByLabel('Publish at')).toHaveValue('2042-03-04T17:30')
@@ -750,7 +760,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(page.locator('.editor header small')).toHaveText('Draft saved')
     await page.reload()
     await expect(
-      page.getByRole('button', { name: 'Publish · Private' })
+      page.getByRole('button', { name: 'Save privately' })
     ).toBeVisible()
   })
   await test.step('resolve a concurrent draft update without losing the other device version', async () => {
@@ -795,6 +805,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await section(page, '设置')
   await expect(page.getByLabel('站点名称')).toHaveValue('Journal')
   await test.step('review unused images before removal', async () => {
+    await section(page, '媒体库')
     await page.getByRole('link', { name: '图片清理' }).click()
     await page.getByRole('button', { name: '扫描' }).click()
     await expect(page.locator('.mediaName')).toHaveCount(1)
@@ -1043,7 +1054,8 @@ test('install, sign in, publish a revision and restrict its image', async ({
       mimeType: 'application/zip',
       buffer: Buffer.from(await zip.close()),
     }
-    await page.locator('.siteTools').getByText('批量导入').click()
+    await page.getByRole('link', { name: '数据', exact: true }).click()
+    await page.getByRole('link', { name: '批量导入' }).click()
     const picker = page.locator('input[type=file]')
     const chooseFiles = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: '选择文件' }).click()
@@ -1117,7 +1129,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
         })
       ).status()
     ).toBe(409)
-    await page.getByRole('link', { name: '备份', exact: true }).click()
+    await page.getByRole('link', { name: '数据', exact: true }).click()
     await page.getByRole('button', { name: '导出备份' }).click()
     await page.getByLabel('备份密码', { exact: true }).fill(archivePassword)
     await page.getByLabel('确认备份密码').fill(archivePassword)
@@ -1163,7 +1175,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     )
     expect(temporary.status()).toBe(200)
     await section(destination, 'Settings')
-    await destination.getByRole('link', { name: 'Backup' }).click()
+    await destination.getByRole('link', { name: 'Data' }).click()
     await destination
       .getByRole('button', { name: 'Clear incomplete restores' })
       .click()
@@ -1176,7 +1188,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     ).toEqual([])
     await destination.reload()
     await expect(
-      destination.getByRole('link', { name: 'Backup' })
+      destination.getByRole('link', { name: 'Data' })
     ).toHaveAttribute('aria-current', 'page')
     await destination.getByRole('button', { name: 'Restore backup' }).click()
     await destination.screenshot({

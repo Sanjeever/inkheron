@@ -64,7 +64,7 @@ the current revision, date, visibility and language again.
 Uploads accept PNG, JPEG, GIF, WebP and AVIF up to 10 MiB. The server compares
 the detected format and dimensions with the declared type and checks the byte
 count. This checks image headers without decoding all pixels. Each scan in
-**Settings → Cleanup** fetches up to 25 files. Deletion checks drafts and retained revisions
+**Media → Cleanup** fetches up to 25 files. Deletion checks drafts and retained revisions
 again in D1. If R2 deletion fails, scan again to retry the pending deletion.
 Local-only drafts on other devices cannot be checked.
 

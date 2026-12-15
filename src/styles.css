@@ -379,13 +379,6 @@ p[role='alert'] {
   gap: 4px;
   padding-block: 8px;
 }
-#post-options {
-  min-width: 160px;
-  inset: auto;
-  top: anchor(bottom);
-  right: anchor(right);
-  margin-top: 6px;
-}
 .bottom {
   margin-top: auto;
   padding: 12px 4px 4px;
@@ -935,6 +928,12 @@ label.row:has(> input:disabled) {
 }
 .entryMeta:lang(zh-CN) {
   grid-template-columns: 60px 84px 68px 110px;
+}
+.entryMeta:not(:has(small[lang])) {
+  grid-template-columns: 132px 112px 100px;
+}
+.entryMeta:lang(zh-CN):not(:has(small[lang])) {
+  grid-template-columns: 90px 106px 110px;
 }
 .entryMeta small:last-child {
   text-align: right;

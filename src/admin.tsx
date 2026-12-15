@@ -19,7 +19,6 @@ import {
   Settings2,
   Trash2,
   Images,
-  Ellipsis,
   MessagesSquare,
   Menu,
   X,
@@ -58,6 +57,7 @@ declare module '@tanstack/react-router' {
 export function Admin() {
   const [lang, setLang] = useState<Locale>('en')
   const [status, setStatus] = useState<Status>()
+  const [bilingual, setBilingual] = useState(false)
   const [items, setItems] = useState<EntrySummary[]>([])
   const [locals, setLocals] = useState<Draft[]>([])
   const { tab = 'post', edit, section = 'site' } = useSearch({ from: '/admin' })
@@ -143,6 +143,7 @@ export function Admin() {
     }
   }, [status?.authenticated, editorId])
   useEffect(() => {
+    setBilingual(localStorage.getItem('inkheron.bilingual') === 'true')
     setLang(
       (localStorage.getItem('admin_lang') ?? navigator.language).startsWith(
         'zh'
@@ -216,7 +217,7 @@ export function Admin() {
     let current = true
     if (tab === 'settings') {
       isEmpty(false)
-      if (section !== 'backup') return
+      if (section !== 'data') return
       run(async () => {
         const rows = await api<EntrySummary[]>('posts')
         if (current) isEmpty(!rows.length)
@@ -281,6 +282,11 @@ export function Admin() {
       />
     )
   const site = status.site
+  const showLanguages =
+    bilingual ||
+    items.some(d => d.locale !== site.locale || d.translated) ||
+    filter === 'en' ||
+    filter === 'zh-CN'
   if (editorId && active?.initial.id !== editorId)
     return (
       <main className='center'>
@@ -306,6 +312,7 @@ export function Admin() {
         <Editor
           key={active.initial.id}
           lang={lang}
+          showLanguage={bilingual || active.initial.locale !== site.locale}
           initial={active.initial}
           commentsEnabled={!!site.comments_enabled}
           local={active.local}
@@ -320,14 +327,18 @@ export function Admin() {
     ['comments', t('评论', 'Comments'), MessagesSquare],
     ['settings', label('settings'), Settings2],
   ] as const
-  const secondary = [
-    ['trash', label('trash'), 'post'],
-    ['imports', t('批量导入', 'Import'), 'settings'],
-  ] as const
-  const child = secondary.find(([key]) => key === tab)
   const parent =
-    child?.[2] ??
-    (tab === 'comments' && !site.comments_enabled ? 'settings' : tab)
+    tab === 'trash'
+      ? 'post'
+      : tab === 'imports' || (tab === 'comments' && !site.comments_enabled)
+        ? 'settings'
+        : tab
+  const title =
+    tab === 'trash'
+      ? label('trash')
+      : tab === 'imports'
+        ? t('批量导入', 'Import')
+        : primary.find(n => n[0] === tab)?.[1]
   const visible = items.slice(0, size)
   const localItems = locals.filter(
     d =>
@@ -429,33 +440,31 @@ export function Admin() {
       </aside>
       <main key={tab}>
         <div className='row between'>
-          <h1>{child?.[1] ?? primary.find(n => n[0] === tab)?.[1]}</h1>
+          <h1>{title}</h1>
           <div className='row'>
-            {tab === 'post' && (
-              <>
-                <button
-                  className='icon'
-                  popoverTarget='post-options'
-                  aria-label={t('管理文章', 'Manage posts')}
-                  title={t('管理文章', 'Manage posts')}
-                >
-                  <Ellipsis size={18} />
-                </button>
-                <div id='post-options' popover='auto' className='editorOptions'>
-                  {secondary
-                    .filter(item => item[2] === 'post')
-                    .map(([key, title]) => (
-                      <Link
-                        className='icon'
-                        key={key}
-                        to='/admin'
-                        search={{ tab: key }}
-                      >
-                        {title}
-                      </Link>
-                    ))}
-                </div>
-              </>
+            {kind && (
+              <Link
+                className='icon'
+                to='/admin'
+                search={{ tab: 'trash' }}
+                aria-label={label('trash')}
+                title={label('trash')}
+              >
+                <Trash2 size={16} />
+              </Link>
+            )}
+            {tab === 'media' && (
+              <Link
+                to='/admin'
+                search={{
+                  tab: 'media',
+                  section: section === 'images' ? undefined : 'images',
+                }}
+              >
+                {section === 'images'
+                  ? t('所有图片', 'All images')
+                  : t('图片清理', 'Cleanup')}
+              </Link>
             )}
             {kind && (
               <button
@@ -476,7 +485,11 @@ export function Admin() {
         ) : tab === 'comments' ? (
           <Moderation lang={lang} configured={refresh} />
         ) : tab === 'media' ? (
-          <Library lang={lang} />
+          section === 'images' ? (
+            <UnusedImages lang={lang} />
+          ) : (
+            <Library lang={lang} />
+          )
         ) : tab === 'settings' ? (
           <>
             <div
@@ -488,8 +501,8 @@ export function Admin() {
                 [
                   ['site', t('站点', 'Site')],
                   ['account', t('账户', 'Account')],
-                  ['images', t('图片清理', 'Cleanup')],
-                  ['backup', t('备份', 'Backup')],
+                  ['data', t('数据', 'Data')],
+                  ['advanced', t('高级', 'Advanced')],
                 ] as const
               ).map(([key, title]) => (
                 <Link
@@ -503,13 +516,13 @@ export function Admin() {
               ))}
             </div>
             <div className='settingsBody' key={section}>
-              {section === 'site' ? (
+              {section === 'site' || section === 'advanced' ? (
                 <form
                   key={JSON.stringify(site)}
                   onChange={() => setSaveState('idle')}
                   onSubmit={event => {
                     event.preventDefault()
-                    const input = Object.fromEntries(
+                    const { translations, ...input } = Object.fromEntries(
                       new FormData(event.currentTarget)
                     )
                     run(async () => {
@@ -526,6 +539,13 @@ export function Admin() {
                               site: { ...site, ...saved },
                             }
                         )
+                        if (section === 'advanced') {
+                          localStorage.setItem(
+                            'inkheron.bilingual',
+                            String(!!translations)
+                          )
+                          setBilingual(!!translations)
+                        }
                         setSaveState('saved')
                       } catch (e) {
                         setSaveState('idle')
@@ -535,41 +555,57 @@ export function Admin() {
                   }}
                 >
                   <fieldset className='stack' disabled={saveState === 'saving'}>
-                    <div className='pair'>
-                      <label>
-                        {t('站点名称', 'Site name')}
-                        <input
-                          name='name'
-                          defaultValue={site.name}
-                          required
-                          maxLength={80}
-                        />
-                      </label>
-                      <label>
-                        {t('作者', 'Author')}
-                        <input
-                          name='author'
-                          defaultValue={site.author}
-                          required
-                          maxLength={80}
-                        />
-                      </label>
-                    </div>
-                    <label>
-                      {t('文章链接模板', 'Post permalink pattern')}
-                      <input
-                        name='post_pattern'
-                        defaultValue={site.post_pattern}
-                        required
-                        maxLength={120}
-                      />
-                      <small>
-                        {t(
-                          '发布时生效，末尾使用 {slug}，可选 {year}、{month}、{day}。',
-                          'Applied on publication. End with {slug}. Optional segments include {year}, {month} and {day}.'
-                        )}
-                      </small>
-                    </label>
+                    {section === 'site' ? (
+                      <div className='pair'>
+                        <label>
+                          {t('站点名称', 'Site name')}
+                          <input
+                            name='name'
+                            defaultValue={site.name}
+                            required
+                            maxLength={80}
+                          />
+                        </label>
+                        <label>
+                          {t('作者', 'Author')}
+                          <input
+                            name='author'
+                            defaultValue={site.author}
+                            required
+                            maxLength={80}
+                          />
+                        </label>
+                      </div>
+                    ) : (
+                      <>
+                        <label className='row'>
+                          <input
+                            type='checkbox'
+                            name='translations'
+                            defaultChecked={bilingual}
+                          />
+                          {t(
+                            '在此设备显示双语写作工具',
+                            'Show translation tools on this device'
+                          )}
+                        </label>
+                        <label>
+                          {t('文章链接模板', 'Post permalink pattern')}
+                          <input
+                            name='post_pattern'
+                            defaultValue={site.post_pattern}
+                            required
+                            maxLength={120}
+                          />
+                          <small>
+                            {t(
+                              '发布时生效，末尾使用 {slug}，可选 {year}、{month}、{day}。',
+                              'Applied on publication. End with {slug}. Optional segments include {year}, {month} and {day}.'
+                            )}
+                          </small>
+                        </label>
+                      </>
+                    )}
                     <div className='row'>
                       <button
                         className='primary'
@@ -584,33 +620,29 @@ export function Admin() {
                       </button>
                     </div>
                   </fieldset>
-                  <div className='siteTools'>
-                    {!site.comments_enabled && (
+                  {section === 'site' && !site.comments_enabled && (
+                    <div className='siteTools'>
                       <Link to='/admin' search={{ tab: 'comments' }}>
                         {t('评论', 'Comments')}
                         <ArrowUpRight size={14} />
                       </Link>
-                    )}
-                    {secondary
-                      .filter(item => item[2] === 'settings')
-                      .map(([key, title]) => (
-                        <Link key={key} to='/admin' search={{ tab: key }}>
-                          {title}
-                          <ArrowUpRight size={14} />
-                        </Link>
-                      ))}
-                  </div>
+                    </div>
+                  )}
                 </form>
               ) : section === 'account' ? (
                 <Account lang={lang} signedOut={() => run(refresh)} />
-              ) : section === 'images' ? (
-                <UnusedImages lang={lang} />
               ) : (
-                <BackupPanel
-                  lang={lang}
-                  empty={empty && !locals.length}
-                  refresh={refresh}
-                />
+                <div className='stack'>
+                  <Link className='row' to='/admin' search={{ tab: 'imports' }}>
+                    {t('批量导入', 'Import')}
+                    <ArrowUpRight size={14} />
+                  </Link>
+                  <BackupPanel
+                    lang={lang}
+                    empty={empty && !locals.length}
+                    refresh={refresh}
+                  />
+                </div>
               )}
             </div>
           </>
@@ -655,8 +687,13 @@ export function Admin() {
                       </option>
                     ))}
                   </optgroup>
-                  <option value='en'>English</option>
-                  <option value='zh-CN'>简体中文</option>
+                  {showLanguages && (
+                    <>
+                      {' '}
+                      <option value='en'>English</option>
+                      <option value='zh-CN'>简体中文</option>
+                    </>
+                  )}
                 </Select>
                 <Select
                   aria-label={t('排序', 'Sort')}
@@ -753,9 +790,11 @@ export function Admin() {
                       {d.title || d.slug || t('未命名', 'Untitled')}
                     </span>
                     <span className='entryMeta' id={'meta-' + d.id}>
-                      <small lang={d.locale}>
-                        {d.locale === 'en' ? 'English' : '中文'}
-                      </small>
+                      {showLanguages && (
+                        <small lang={d.locale}>
+                          {d.locale === 'en' ? 'English' : '中文'}
+                        </small>
+                      )}
                       <small
                         className='entryAccess'
                         title={t('访问权限', 'Visibility')}
@@ -777,7 +816,7 @@ export function Admin() {
                     </span>
                   </button>
                   <div className='entryActions'>
-                    {!d.trashed_at && !d.translated && (
+                    {showLanguages && !d.trashed_at && !d.translated && (
                       <button
                         className='icon'
                         aria-label={label('translate')}

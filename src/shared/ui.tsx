@@ -8,9 +8,9 @@ export function visibilityLabels(lang: Locale): Record<string, string> {
   const t = words(lang)
   return {
     public: t('公开', 'Public'),
-    unlisted: t('不公开列出', 'Unlisted'),
-    password: t('密码保护', 'Password protected'),
-    private: t('私密', 'Private'),
+    unlisted: t('持链接可见', 'Anyone with link'),
+    password: t('凭密码访问', 'Password protected'),
+    private: t('仅自己可见', 'Only me'),
   }
 }
 export function useNavigationMenu(breakpoint: string) {
