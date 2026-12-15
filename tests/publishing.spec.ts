@@ -335,6 +335,8 @@ test('install, sign in, publish a revision and restrict its image', async ({
   })
   await visitor.goto(new URL('/posts/a-first-entry', page.url()).href)
   await expect(visitor.locator('article strong')).toHaveText('published')
+  await expect(visitor.locator('.menuLinks a')).toHaveText(['Archive'])
+  await expect(visitor.locator('.siteOptions a')).toHaveCount(0)
   await expect(visitor.locator('body')).not.toContainText('Unpublished changes')
   await visitor.screenshot({ path: testInfo.outputPath('mobile.png') })
   await visitor.close()

@@ -47,6 +47,13 @@ export const siteInfo = z.object({
   post_pattern: pattern.default('/posts/{slug}'),
 })
 export type SiteInfo = z.infer<typeof siteInfo> & { extensions?: number }
+export type ReaderSite = SiteInfo & {
+  has_notes: number
+  has_tags: number
+  has_series: number
+  has_translation: number
+  visible_extensions: number
+}
 export const visibility = z.enum(['public', 'unlisted', 'private', 'password'])
 export const draft = z.object({
   id: z.uuid(),

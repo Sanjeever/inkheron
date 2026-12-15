@@ -10,6 +10,7 @@ import {
   type Entry,
   type EntrySummary,
   type SiteInfo,
+  type ReaderSite,
   type Locale,
   type PublicItem,
 } from '../shared/content'
@@ -499,12 +500,34 @@ const pageLinks = (
 ) => `select t.id ${published} where ${visible}
   and t.visibility='public' and t.locale=${language} and c.kind='page' order by t.id limit 24`
 
+function readerSite(now: number, lang: Locale | null, path: string | null) {
+  return env.DB.prepare(`with settings as (
+    select *,coalesce(?1,(select locale from content_translations where path=?2),locale) as lang
+    from (${publicSite})
+  ), live as not materialized (
+    select id,content_id,current_revision,locale from content_translations
+    where current_revision is not null and trashed_at is null and visibility='public' and published_at<=?3
+  )
+  select name,author,locale,timezone,layout,post_pattern,extensions,
+    exists(select 1 from live l join contents c on l.content_id=c.id where l.locale=s.lang and c.kind='note') as has_notes,
+    exists(select 1 from live l join revision_tags g on g.revision_id=l.current_revision where l.locale=s.lang) as has_tags,
+    exists(select 1 from live l join series g on g.translation_id=l.id where l.locale=s.lang) as has_series,
+    exists(select 1 from live l where l.locale=case s.lang when 'en' then 'zh-CN' else 'en' end) as has_translation,
+    extensions & (select coalesce(sum(distinct case kind when 'projects' then 1 when 'albums' then 2 when 'profile' then 4 end),0)
+      from showcases where locale=s.lang and visible=1) as visible_extensions
+  from settings s`).bind(lang, path, now)
+}
+
+export function readReaderSite(lang: Locale | null) {
+  return readerSite(Date.now(), lang, null).first<ReaderSite>()
+}
+
 export async function readPublic(path: string, origin: string) {
   const db = env.DB
   const now = Date.now()
   // 站点、可见性和导航共用一次 D1 请求，读取同一发布快照。
   const [settings, current, links, comments] = await db.batch([
-    db.prepare(publicSite),
+    readerSite(now, null, path),
     db
       .prepare(`${listing},(select name from series where translation_id=t.id and t.visibility='public') as series_name,r.id as revision_id,r.created_at as modified_at,t.visibility,t.reader_salt,
         (select media_id from media_references where revision_id=r.id limit 1) as cover,
@@ -522,7 +545,7 @@ export async function readPublic(path: string, origin: string) {
       .bind(path, now, now),
     approvedComments('path', path, now),
   ])
-  const site = settings.results[0] as SiteInfo | undefined
+  const site = settings.results[0] as ReaderSite | undefined
   const meta = current.results[0] as
     | (PublicItem & {
         revision_id: string

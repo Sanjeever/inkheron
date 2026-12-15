@@ -15,7 +15,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import type { PublicItem, SiteInfo, Locale } from './shared/content'
+import type { PublicItem, ReaderSite, Locale } from './shared/content'
 import { prefix, splitTags, groupKey, labels, sections } from './shared/paths'
 import type { Showcase } from './shared/showcase'
 import { Theme, words, Logo, useNavigationMenu } from './shared/ui'
@@ -27,7 +27,7 @@ export type SiteData = {
   next?: string
   before?: string
   previous?: string
-  site: SiteInfo
+  site: ReaderSite
   lang: Locale
   path: string
   showcase?: Showcase[]
@@ -154,12 +154,14 @@ function Paper({
 }: SiteData) {
   const t = words(lang)
   const base = prefix(lang, site.locale)
-  const switchTo =
-    items.find(
-      item => item.content_id === article?.content_id && item.locale !== lang
-    )?.path ??
-    prefix(lang === 'en' ? 'zh-CN' : 'en', site.locale) +
-      (article || group?.posts ? '/' : path)
+  const switchTo = article
+    ? items.find(
+        item => item.content_id === article?.content_id && item.locale !== lang
+      )?.path
+    : site.has_translation
+      ? prefix(lang === 'en' ? 'zh-CN' : 'en', site.locale) +
+        (path === '/archive' ? path : '/')
+      : undefined
   const dialog = useRef<HTMLDialogElement>(null)
   const { menu, setMenu, menuButton, navigation, closeMenu } =
     useNavigationMenu('(max-width: 1140px)')
@@ -298,19 +300,25 @@ function Paper({
               <a href={base + '/archive'} aria-current={current('/archive')}>
                 {t('归档', 'Archive')}
               </a>
-              <a href={base + '/notes'} aria-current={current('/notes')}>
-                {t('动态', 'Notes')}
-              </a>
-              <a href={base + '/tags'} aria-current={current('/tags')}>
-                {t('标签', 'Tags')}
-              </a>
-              <a href={base + '/series'} aria-current={current('/series')}>
-                {t('合集', 'Series')}
-              </a>
-              {!!site.extensions &&
+              {!!site.has_notes && (
+                <a href={base + '/notes'} aria-current={current('/notes')}>
+                  {t('动态', 'Notes')}
+                </a>
+              )}
+              {!!site.has_tags && (
+                <a href={base + '/tags'} aria-current={current('/tags')}>
+                  {t('标签', 'Tags')}
+                </a>
+              )}
+              {!!site.has_series && (
+                <a href={base + '/series'} aria-current={current('/series')}>
+                  {t('合集', 'Series')}
+                </a>
+              )}
+              {!!site.visible_extensions &&
                 Object.entries(sections).map(
                   ([key, bit]) =>
-                    (site.extensions! & bit) !== 0 && (
+                    (site.visible_extensions & bit) !== 0 && (
                       <a
                         key={key}
                         href={base + '/~' + key}
@@ -334,14 +342,16 @@ function Paper({
                 ))}
             </div>
             <div className='siteOptions row'>
-              <a
-                href={switchTo}
-                className='icon'
-                aria-label={t('English', '简体中文')}
-                title={t('English', '简体中文')}
-              >
-                <Languages size={17} />
-              </a>
+              {switchTo && (
+                <a
+                  href={switchTo}
+                  className='icon'
+                  aria-label={t('English', '简体中文')}
+                  title={t('English', '简体中文')}
+                >
+                  <Languages size={17} />
+                </a>
+              )}
               <Theme lang={lang} />
             </div>
           </nav>

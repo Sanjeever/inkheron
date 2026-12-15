@@ -23,8 +23,13 @@ const loadSite = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data: { path: data, before } }) => {
     const origin = getRequestUrl().origin
-    const { readSite, readPublic, listPublic, articleLinks, previousCursor } =
-      await import('../server/content')
+    const {
+      readReaderSite,
+      readPublic,
+      listPublic,
+      articleLinks,
+      previousCursor,
+    } = await import('../server/content')
     const group = /^\/(?:en\/|zh-CN\/)?(tags|series)(?:\/([a-f0-9]+))?$/.exec(
       data
     )
@@ -70,14 +75,15 @@ const loadSite = createServerFn({ method: 'GET' })
         path: data.slice(prefix(article.locale, site.locale).length),
       }
     }
-    const site = await readSite()
-    if (!site) return null
-    const lang: Locale =
+    const requested: Locale | null =
       data.startsWith('/en/') || data === '/en'
         ? 'en'
         : data.startsWith('/zh-CN/') || data === '/zh-CN'
           ? 'zh-CN'
-          : site.locale
+          : null
+    const site = await readReaderSite(requested)
+    if (!site) return null
+    const lang = requested ?? site.locale
     const path = data.slice(prefix(lang, site.locale).length) || '/'
     if ((group || extension) && before && !before.startsWith('p'))
       throw notFound()
