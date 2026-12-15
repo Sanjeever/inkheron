@@ -1,6 +1,6 @@
 {
-  "id": "6396448e-1cce-40f2-8c17-7f221875482c",
-  "prevId": "1ef5e0c2-52fe-4045-9c16-05b88fc2a6b8",
+  "id": "47ea9c7d-a8d6-4af1-a829-bad85efe3bdf",
+  "prevId": "716eb002-83cb-4b73-a2c2-e8ed117c0c69",
   "version": "6",
   "dialect": "sqlite",
   "tables": {
@@ -290,6 +290,13 @@
         "draft_visibility": {
           "name": "draft_visibility",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "draft_password_listed": {
+          "name": "draft_password_listed",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -891,6 +898,20 @@
           "autoincrement": false,
           "default": "'/posts/{slug}'"
         },
+        "logo_id": {
+          "name": "logo_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "favicon_id": {
+          "name": "favicon_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "comments_enabled": {
           "name": "comments_enabled",
           "type": "integer",
@@ -901,7 +922,34 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "site_logo_id_media_id_fk": {
+          "name": "site_logo_id_media_id_fk",
+          "tableFrom": "site",
+          "columnsFrom": [
+            "logo_id"
+          ],
+          "tableTo": "media",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "site_favicon_id_media_id_fk": {
+          "name": "site_favicon_id_media_id_fk",
+          "tableFrom": "site",
+          "columnsFrom": [
+            "favicon_id"
+          ],
+          "tableTo": "media",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
@@ -956,6 +1004,14 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'public'"
+        },
+        "password_listed": {
+          "name": "password_listed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         },
         "reader_salt": {
           "name": "reader_salt",
@@ -1037,6 +1093,16 @@
             "reader_salt"
           ],
           "isUnique": true
+        },
+        "reader_listing": {
+          "name": "reader_listing",
+          "columns": [
+            "locale",
+            "published_at",
+            "id"
+          ],
+          "where": "trashed_at is null and (visibility='public' or (visibility='password' and password_listed=1))",
+          "isUnique": false
         },
         "site_listing": {
           "name": "site_listing",

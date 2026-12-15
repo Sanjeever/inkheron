@@ -1,9 +1,8 @@
 import { z } from 'zod'
-import { draft, siteInfo, visibility } from './content'
+import { draft, flag, siteInfo, visibility } from './content'
 import { moderation, commentBody } from './comments'
 
 const stamp = z.number().int().min(0).max(253402300799999)
-const flag = z.union([z.literal(0), z.literal(1)])
 const count = z.number().int().min(0).max(5000000)
 const features = z.strictObject({
   comments_enabled: flag,
@@ -45,6 +44,7 @@ const translation = z
     published_at: stamp.nullable(),
     path: path.nullable(),
     visibility,
+    password_listed: flag,
     trashed_at: stamp.nullable(),
     comments_open: flag,
     import_key: z.string().max(240).nullable(),

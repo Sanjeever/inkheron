@@ -43,6 +43,7 @@ CREATE TABLE `content_drafts` (
 	`tags` text NOT NULL,
 	`markdown` text NOT NULL,
 	`draft_visibility` text NOT NULL,
+	`draft_password_listed` integer NOT NULL,
 	`draft_publish_at` integer,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`id`) REFERENCES `content_translations`(`id`) ON UPDATE no action ON DELETE no action
@@ -134,7 +135,11 @@ CREATE TABLE `site` (
 	`credential_version` integer DEFAULT 1 NOT NULL,
 	`recovery_digest` text,
 	`post_pattern` text DEFAULT '/posts/{slug}' NOT NULL,
+	`logo_id` text,
+	`favicon_id` text,
 	`comments_enabled` integer DEFAULT 0 NOT NULL,
+	FOREIGN KEY (`logo_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`favicon_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "single_site" CHECK("site"."id"=1)
 );
 --> statement-breakpoint
@@ -145,6 +150,7 @@ CREATE TABLE `content_translations` (
 	`current_revision` text,
 	`published_at` integer,
 	`visibility` text DEFAULT 'public' NOT NULL,
+	`password_listed` integer DEFAULT 0 NOT NULL,
 	`reader_salt` text,
 	`reader_digest` text,
 	`path` text,
@@ -159,4 +165,5 @@ CREATE UNIQUE INDEX `translation_language` ON `content_translations` (`content_i
 CREATE UNIQUE INDEX `live_path` ON `content_translations` (`path`);--> statement-breakpoint
 CREATE INDEX `current_revision_lookup` ON `content_translations` (`current_revision`);--> statement-breakpoint
 CREATE UNIQUE INDEX `reader_salt_lookup` ON `content_translations` (`reader_salt`);--> statement-breakpoint
+CREATE INDEX `reader_listing` ON `content_translations` (`locale`,`published_at`,`id`) WHERE trashed_at is null and (visibility='public' or (visibility='password' and password_listed=1));--> statement-breakpoint
 CREATE INDEX `site_listing` ON `content_translations` (`locale`,`visibility`,`trashed_at`,`published_at`,`id`);

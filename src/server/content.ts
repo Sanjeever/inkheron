@@ -28,7 +28,8 @@ export const publicSite =
 export function readSite() {
   return env.DB.prepare(publicSite).first<SiteInfo>()
 }
-const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,t.visibility,t.trashed_at,t.comments_open,d.draft_visibility,d.draft_publish_at,
+const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,t.visibility,t.password_listed,t.trashed_at,t.comments_open,
+  d.draft_visibility,d.draft_password_listed,d.draft_publish_at,
   d.title,d.slug,d.description,d.tags,d.version,d.updated_at,r.version as published_version,
   exists(select 1 from content_translations sibling where sibling.content_id=t.content_id and sibling.id<>t.id) as translated`
 const joins = `from content_translations t join contents c on t.content_id=c.id
@@ -56,6 +57,7 @@ export async function save(
     d.tags,
     d.markdown,
     d.draft_visibility,
+    d.draft_password_listed,
     d.draft_publish_at,
     now,
   ]
@@ -74,7 +76,7 @@ export async function save(
           .bind(d.id, d.locale, source?.key ?? null, d.content_id, d.kind),
         db
           .prepare(
-            'insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_publish_at,updated_at) values(?,1,?,?,?,?,?,?,?,?)'
+            'insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_password_listed,draft_publish_at,updated_at) values(?,1,?,?,?,?,?,?,?,?,?)'
           )
           .bind(d.id, ...params),
         ...(source?.original_path
@@ -92,7 +94,7 @@ export async function save(
     }
   } else {
     const result = await db
-      .prepare(`update content_drafts set title=?,slug=?,description=?,tags=?,markdown=?,draft_visibility=?,draft_publish_at=?,updated_at=?,version=version+1
+      .prepare(`update content_drafts set title=?,slug=?,description=?,tags=?,markdown=?,draft_visibility=?,draft_password_listed=?,draft_publish_at=?,updated_at=?,version=version+1
       where id=? and version=? and exists(select 1 from content_translations t join contents c on t.content_id=c.id
       where t.id=? and t.trashed_at is null and t.content_id=? and t.locale=? and c.kind=?)`)
       .bind(...params, d.id, d.version, d.id, d.content_id, d.locale, d.kind)
@@ -133,7 +135,7 @@ async function publishDraft(id: string, input: unknown) {
     .bind(id, d.version)
     .first<{ id: string }>()
   const activate = db
-    .prepare(`update content_translations set current_revision=?,path=?,published_at=?,visibility=?,
+    .prepare(`update content_translations set current_revision=?,path=?,published_at=?,visibility=?,password_listed=?,
     reader_salt=case when ? then reader_salt else ? end,
     reader_digest=case when ? then reader_digest else ? end
     where id=? and trashed_at is null and (?=0 or reader_digest is not null)
@@ -143,6 +145,7 @@ async function publishDraft(id: string, input: unknown) {
       path,
       publishedAt,
       options.visibility,
+      protectedPost ? d.draft_password_listed : 0,
       keep,
       key?.salt ?? null,
       keep,

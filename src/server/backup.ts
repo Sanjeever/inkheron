@@ -20,7 +20,7 @@ async function index() {
     await db.batch([
       db.prepare(publicSite),
       db.prepare(`select t.id,t.path,t.published_at,t.current_revision,t.trashed_at,t.visibility,t.reader_salt,t.reader_digest,
-      t.comments_open,t.import_key,
+      t.password_listed,t.comments_open,t.import_key,
       c.created_at,d.updated_at,d.version from content_translations t join contents c on c.id=t.content_id
       join content_drafts d on d.id=t.id order by t.id`),
       db.prepare(
@@ -63,14 +63,15 @@ export function restoreStatements(batch: string, input: unknown) {
     apply(`insert into contents(id,kind,created_at)
         select distinct payload->>'$.entry.content_id',payload->>'$.entry.kind',payload->>'$.meta.created_at'
         from restore_stage where batch=? and kind='draft'`),
-    apply(`insert into content_translations(id,content_id,locale,visibility,path,published_at,trashed_at,reader_salt,reader_digest,comments_open,import_key)
-        select id,payload->>'$.entry.content_id',payload->>'$.entry.locale',payload->>'$.meta.visibility',
+    apply(`insert into content_translations(id,content_id,locale,visibility,password_listed,path,published_at,trashed_at,reader_salt,reader_digest,comments_open,import_key)
+        select id,payload->>'$.entry.content_id',payload->>'$.entry.locale',payload->>'$.meta.visibility',payload->>'$.meta.password_listed',
           payload->>'$.meta.path',payload->>'$.meta.published_at',payload->>'$.meta.trashed_at',payload->>'$.meta.reader_salt',payload->>'$.meta.reader_digest',
           payload->>'$.meta.comments_open',payload->>'$.meta.import_key'
         from restore_stage where batch=? and kind='draft'`),
-    apply(`insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_publish_at,updated_at)
+    apply(`insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_password_listed,draft_publish_at,updated_at)
         select id,payload->>'$.entry.version',payload->>'$.entry.title',payload->>'$.entry.slug',payload->>'$.entry.description',
-          payload->>'$.entry.tags',payload->>'$.entry.markdown',payload->>'$.entry.draft_visibility',payload->>'$.entry.draft_publish_at',payload->>'$.meta.updated_at'
+          payload->>'$.entry.tags',payload->>'$.entry.markdown',payload->>'$.entry.draft_visibility',payload->>'$.entry.draft_password_listed',
+          payload->>'$.entry.draft_publish_at',payload->>'$.meta.updated_at'
         from restore_stage where batch=? and kind='draft'`),
     apply(`insert into path_history(path,translation_id) select a.value,s.id
         from restore_stage s,json_each(s.payload,'$.aliases') a where s.batch=? and s.kind='draft'`),

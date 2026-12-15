@@ -216,7 +216,7 @@ export async function auth(request: Request, action: string) {
           .bind(translation, id, info.locale),
         db
           .prepare(
-            "insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,updated_at) values (?,1,?,'','','',?,'public',?)"
+            "insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_password_listed,updated_at) values (?,1,?,'','','',?,'public',1,?)"
           )
           .bind(
             translation,

@@ -73,6 +73,7 @@ export const translations = sqliteTable(
     current_revision: text(),
     published_at: integer(),
     visibility: text().notNull().default('public'),
+    password_listed: integer().notNull().default(0),
     reader_salt: text(),
     reader_digest: text(),
     path: text(),
@@ -85,6 +86,11 @@ export const translations = sqliteTable(
     uniqueIndex('live_path').on(t.path),
     index('current_revision_lookup').on(t.current_revision),
     uniqueIndex('reader_salt_lookup').on(t.reader_salt),
+    index('reader_listing')
+      .on(t.locale, t.published_at, t.id)
+      .where(
+        sql`trashed_at is null and (visibility='public' or (visibility='password' and password_listed=1))`
+      ),
     index('site_listing').on(
       t.locale,
       t.visibility,
@@ -125,6 +131,7 @@ export const drafts = sqliteTable('content_drafts', {
   tags: text().notNull(),
   markdown: text().notNull(),
   draft_visibility: text().notNull(),
+  draft_password_listed: integer().notNull(),
   draft_publish_at: integer(),
   updated_at: integer().notNull(),
 })

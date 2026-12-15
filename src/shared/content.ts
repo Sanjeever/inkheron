@@ -53,6 +53,7 @@ export type ReaderSite = SiteInfo & {
   has_translation: number
 }
 export const visibility = z.enum(['public', 'unlisted', 'private', 'password'])
+export const flag = z.union([z.literal(0), z.literal(1)])
 export const draft = z.object({
   id: z.uuid(),
   content_id: z.uuid(),
@@ -63,6 +64,7 @@ export const draft = z.object({
   description: z.string().max(800),
   tags: z.string().max(400),
   draft_visibility: visibility,
+  draft_password_listed: flag,
   draft_publish_at: z.number().int().min(0).max(253402300799999).nullable(),
   markdown: z
     .string()
@@ -76,6 +78,7 @@ export type Entry = Draft & {
   path: string | null
   published_at: number | null
   visibility: string
+  password_listed: 0 | 1
   trashed_at: number | null
   published_version: number | null
 }
@@ -97,6 +100,7 @@ export function makeDraft(
     slug: '',
     tags: '',
     draft_visibility: 'public',
+    draft_password_listed: 1,
     draft_publish_at: null,
     markdown: '',
     version: 0,

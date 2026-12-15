@@ -61,6 +61,14 @@ it('keeps exported drafts and restricted imports out of public batch publishing'
     markdown: 'Work in progress',
   }
   expect(load(toMarkdown(draft)).canPublish).toBe(false)
+  const hidden = toMarkdown({
+    ...draft,
+    draft_visibility: 'password',
+    draft_password_listed: 0,
+  })
+  expect(load(hidden).entry.draft_password_listed).toBe(0)
+  expect(load('Letter').entry.draft_password_listed).toBe(1)
+  expect(() => load('---\npassword_listed: 2\n---\nLetter')).toThrow()
   for (const access of ['private', 'password', 'unlisted'] as const) {
     const exported = toMarkdown({ ...draft, draft_visibility: access })
     expect(load(exported).entry.draft_visibility).toBe(access)
@@ -146,6 +154,7 @@ it('distinguishes missing draft metadata from explicit nulls in backups', () => 
     published_at: null,
     path: null,
     visibility: 'public',
+    password_listed: 0,
     trashed_at: null,
     reader_salt: null,
     reader_digest: null,

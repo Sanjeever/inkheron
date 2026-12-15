@@ -143,6 +143,9 @@ export function prepare(
     ...makeDraft(lang, kind, groups.get(key)),
     ...data,
     draft_visibility: visibility.parse(meta?.visibility ?? 'public'),
+    ...(meta?.password_listed !== undefined
+      ? { draft_password_listed: meta.password_listed }
+      : {}),
     title,
     slug,
   })

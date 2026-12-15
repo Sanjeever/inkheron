@@ -643,6 +643,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       )
   const longPost = {
     draft_visibility: 'public',
+    draft_password_listed: 1,
     draft_publish_at: null,
     ...content,
     slug: '中文长文',
