@@ -26,6 +26,7 @@
 
 ### Fixed
 
+- The desktop outline keeps the current heading in view when the chapter list is taller than the available space.
 - The visual editor uses the article language for fonts and line spacing, matching the preview even when the admin language differs.
 - Closing media details returns keyboard focus to the thumbnail. Copying Markdown or a post link keeps adjacent controls in place.
 - Narrow admin lists show full filter labels. Import and export actions align in Data settings.

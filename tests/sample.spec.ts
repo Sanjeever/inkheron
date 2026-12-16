@@ -424,6 +424,18 @@ test('start writing on a single-language site and opt in to translations', async
     await page.locator('article summary').click()
     await expect(page.locator('article details p')).toContainText('1 毫升')
   })
+  await test.step('follow the active heading inside a scrolling desktop outline', async () => {
+    await page.setViewportSize({ width: 1280, height: 160 })
+    const outline = page.locator('.desktopOutline nav')
+    const headings = page.locator('article :is(h2, h3)')
+    for (const heading of [headings.last(), headings.first()]) {
+      await heading.evaluate(el => el.scrollIntoView())
+      const current = outline.locator('[aria-current]')
+      await expect(current).toHaveText(await heading.innerText())
+      await expect(current).toBeInViewport({ ratio: 0.95 })
+      await expect(heading).toBeInViewport()
+    }
+  })
   await test.step('keep the published title and date readable across screen sizes', async () => {
     await page.goto('/zh-CN/')
     const story = page.getByRole('link', {

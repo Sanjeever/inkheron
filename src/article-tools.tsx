@@ -51,6 +51,7 @@ export function ArticleTools({ lang }: { lang: Locale }) {
   const [sections, setSections] = useState<HTMLElement[]>([])
   const [blocks, setBlocks] = useState<HTMLPreElement[]>([])
   const [active, select] = useState('')
+  const desktop = useRef<HTMLElement>(null)
   const inline = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     const article = document.querySelector('article')!
@@ -120,6 +121,23 @@ export function ArticleTools({ lang }: { lang: Locale }) {
       resize.disconnect()
     }
   }, [])
+  useEffect(() => {
+    const nav = desktop.current
+    const link = nav?.querySelector<HTMLElement>('[aria-current]')
+    if (!nav || !link) return
+    // 切换章节或调整窗口时，在目录内部滚动，保留正文位置。
+    const resize = new ResizeObserver(() => {
+      if (!nav.clientHeight || nav.scrollHeight <= nav.clientHeight) return
+      const top = link.offsetTop
+      const bottom = top + link.offsetHeight
+      if (top < nav.scrollTop || link.offsetHeight > nav.clientHeight)
+        nav.scrollTop = top
+      else if (bottom > nav.scrollTop + nav.clientHeight)
+        nav.scrollTop = bottom - nav.clientHeight
+    })
+    resize.observe(nav)
+    return () => resize.disconnect()
+  }, [active])
   const links = sections.map(h => (
     <a
       key={h.id}
@@ -138,7 +156,7 @@ export function ArticleTools({ lang }: { lang: Locale }) {
       {links.length > 1 && (
         <>
           <aside className='desktopOutline'>
-            <nav className='chapters' aria-label={title}>
+            <nav className='chapters' aria-label={title} ref={desktop}>
               {links}
             </nav>
           </aside>
