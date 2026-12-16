@@ -53,7 +53,7 @@ export function EditorOptions({
   return (
     <>
       <button
-        className='icon'
+        className='button button--icon'
         aria-label={previewLabel}
         title={previewLabel}
         onClick={() => {
@@ -65,7 +65,7 @@ export function EditorOptions({
         {mode === 'preview' ? <PenLine size={16} /> : <Eye size={16} />}
       </button>
       <button
-        className='icon'
+        className='button button--icon'
         aria-label={t('更多', 'More')}
         title={t('更多', 'More')}
         popoverTarget='editor-options'
@@ -91,7 +91,7 @@ export function EditorOptions({
             title={label}
             aria-label={label}
             aria-pressed={mode === id}
-            className={'icon ' + id}
+            className={'button button--icon ' + id}
             onClick={() => {
               more.current?.hidePopover()
               if (id !== 'split') localStorage.setItem('inkheron.editor', id)
@@ -106,7 +106,7 @@ export function EditorOptions({
           advancedFormats.map(([Icon, name, key, left, right]) => (
             <button
               key={key}
-              className='icon'
+              className='button button--icon'
               onClick={() => {
                 more.current?.hidePopover()
                 dismiss()
@@ -119,7 +119,7 @@ export function EditorOptions({
           ))}
         {!data.version && !changed && data.kind === 'post' && (
           <button
-            className='icon'
+            className='button button--icon'
             onClick={() => {
               more.current?.hidePopover()
               dismiss()
@@ -131,7 +131,7 @@ export function EditorOptions({
           </button>
         )}
         <button
-          className='icon'
+          className='button button--icon'
           onClick={() => {
             more.current?.hidePopover()
             file.current?.click()
@@ -141,7 +141,7 @@ export function EditorOptions({
           {t('导入 Markdown', 'Import Markdown')}
         </button>
         <button
-          className='icon'
+          className='button button--icon'
           onClick={() => {
             more.current?.hidePopover()
             downloadDraft(data)

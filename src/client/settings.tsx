@@ -249,7 +249,7 @@ export function Settings({
               )}
               <div className='row'>
                 <button
-                  className='primary'
+                  className='button button--primary'
                   disabled={
                     saveState === 'saved' ||
                     (section === 'navigation' && !menuItems)

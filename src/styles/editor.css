@@ -50,7 +50,7 @@ header .editorOptions {
   position-anchor: auto;
   right: clamp(8px, anchor(right, 16px), 100% - 208px);
 }
-.editorOptions .icon {
+.editorOptions .button--icon {
   justify-content: start;
   width: 100%;
   gap: 10px;
@@ -318,7 +318,7 @@ header .editorOptions {
   inset: auto;
   max-height: min(48dvh, 350px);
 }
-.editActions .editorOptions .icon {
+.editActions .editorOptions .button--icon {
   min-height: 36px;
 }
 @media (max-width: 760px) {
@@ -329,13 +329,13 @@ header .editorOptions {
   .editor > header {
     gap: 3px;
   }
-  .editor .primary {
+  .editor .button--primary {
     padding-inline: 9px;
   }
   .editor header small {
     font-size: 12px;
   }
-  .editor header .icon:focus-visible {
+  .editor header .button--icon:focus-visible {
     outline-offset: 0;
   }
   .editor .title {
@@ -366,7 +366,7 @@ header .editorOptions {
     min-height: 20px;
     font-size: 12px;
   }
-  .editor header .primary {
+  .editor header .button--primary {
     padding-inline: 7px;
     font-size: 13px;
   }

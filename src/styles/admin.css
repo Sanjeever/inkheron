@@ -85,7 +85,7 @@
 .bottom button:last-child {
   margin-left: auto;
 }
-.bottom .icon:hover {
+.bottom .button--icon:hover {
   background: var(--bg);
 }
 .dashboard main {
@@ -233,13 +233,14 @@
 .account details[open] summary {
   margin-bottom: 16px;
 }
-.account button:not(.primary, .secondary, .icon),
-.lineItem button:not(.primary, .secondary, .icon) {
+.account button:not(.button--primary, .button--secondary, .button--icon),
+.lineItem button:not(.button--primary, .button--secondary, .button--icon) {
   color: var(--accent);
   min-height: 32px;
 }
-.account button:not(.primary, .secondary, .icon):hover,
-.lineItem button:not(.primary, .secondary, .icon):hover {
+.account button:not(.button--primary, .button--secondary, .button--icon):hover,
+.lineItem
+  button:not(.button--primary, .button--secondary, .button--icon):hover {
   text-decoration: underline;
 }
 .account h2 {
@@ -267,7 +268,7 @@
   color: var(--accent);
   flex: 1;
 }
-.account form > button.primary {
+.account form > button.button--primary {
   align-self: start;
 }
 .filter {
@@ -310,16 +311,16 @@
   min-width: 0;
 }
 :is(.entry, .account, .lineItem, .mediaDetail)
-  button.danger:where(:not(.icon, .secondary)) {
+  button.button--danger:where(:not(.button--icon, .button--secondary)) {
   border-radius: var(--radius);
   min-height: 36px;
   padding-inline: 8px;
   color: var(--muted);
 }
-.secondary.danger {
+.button--secondary.button--danger {
   color: var(--alert);
 }
-.danger:enabled:is(:hover, :focus-visible) {
+.button--danger:enabled:is(:hover, :focus-visible) {
   color: var(--alert);
   background: color-mix(in srgb, var(--alert) 10%, transparent);
 }
@@ -351,7 +352,7 @@
   .dashboard .logo img {
     width: 24px;
   }
-  .dashboard .menuToggle {
+  .dashboard .menu-toggle {
     grid-area: 1 / 1;
     display: inline-flex;
   }
@@ -371,7 +372,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
   }
-  .menuToggle[aria-expanded='true'] ~ nav {
+  .menu-toggle[aria-expanded='true'] ~ nav {
     display: grid;
   }
   .dashboard aside nav a {
@@ -384,7 +385,7 @@
   .dashboard aside nav svg {
     flex-shrink: 0;
   }
-  .dashboard aside .icon {
+  .dashboard aside .button--icon {
     min-width: 38px;
     min-height: 40px;
   }

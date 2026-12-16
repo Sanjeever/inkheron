@@ -139,7 +139,7 @@ export function Account({
                 </small>
               )}
               <div className='row'>
-                <button disabled={busy} className='primary'>
+                <button disabled={busy} className='button button--primary'>
                   {mode === 'password' ? password : generate}
                 </button>
                 <button
@@ -172,7 +172,10 @@ export function Account({
                   'Save this code offline. It is shown once.'
                 )}
               </small>
-              <button className='secondary' onClick={() => setCode('')}>
+              <button
+                className='button button--secondary'
+                onClick={() => setCode('')}
+              >
                 {t('已保存', 'I saved the code')}
               </button>
             </div>

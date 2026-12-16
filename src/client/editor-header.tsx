@@ -48,7 +48,7 @@ export function EditorHeader({
       <div className='row editStatus'>
         <button
           aria-label={t('返回', 'Back')}
-          className='icon'
+          className='button button--icon'
           title={t('返回', 'Back')}
           disabled={busy || saving}
           onClick={close}
@@ -65,7 +65,7 @@ export function EditorHeader({
       <div className='row'>
         {children}
         <button
-          className='icon'
+          className='button button--icon'
           aria-label={settingsLabel}
           ref={panelButton}
           title={settingsLabel}
@@ -77,7 +77,7 @@ export function EditorHeader({
         {publishLabel === null ? (
           livePath && (
             <button
-              className='secondary copyAction'
+              className='button button--secondary copy-button'
               data-label={copyLabel}
               onClick={async () => {
                 try {
@@ -101,7 +101,7 @@ export function EditorHeader({
         ) : (
           <div className='publishActions'>
             <button
-              className='primary'
+              className='button button--primary'
               disabled={busy || !!recovery}
               onClick={() => {
                 setCopied(false)
@@ -111,7 +111,7 @@ export function EditorHeader({
               {publishLabel}
             </button>
             <button
-              className='primary icon'
+              className='button button--primary button--icon'
               aria-label={t('更改访问权限', 'Change visibility')}
               title={t('更改访问权限', 'Change visibility')}
               onClick={() => onSettings(true, true)}

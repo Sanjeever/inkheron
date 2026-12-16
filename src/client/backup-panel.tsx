@@ -113,7 +113,10 @@ export function BackupPanel({
       {!mode && pending.length > 0 && (
         <div className='stack'>
           {!confirm ? (
-            <button className='secondary' onClick={() => setConfirm(true)}>
+            <button
+              className='button button--secondary'
+              onClick={() => setConfirm(true)}
+            >
               {t('清理未完成的恢复', 'Clear incomplete restores')}
             </button>
           ) : (
@@ -126,7 +129,7 @@ export function BackupPanel({
               </small>
               <div className='row'>
                 <button
-                  className='secondary'
+                  className='button button--secondary'
                   disabled={!!progress}
                   onClick={discard}
                 >
@@ -195,7 +198,7 @@ export function BackupPanel({
           )}
           {error && <p role='alert'>{error}</p>}
           <div className='row'>
-            <button className='primary' disabled={!!progress}>
+            <button className='button button--primary' disabled={!!progress}>
               {progress || (markdown ? portable : restore ? load : save)}
             </button>
             <button

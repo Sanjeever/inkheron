@@ -45,9 +45,13 @@ export function useNavigationMenu(breakpoint: string) {
 }
 export function Select(props: ComponentProps<'select'>) {
   return (
-    <span className='selectField'>
-      <select {...props} />
-      <ChevronDown size={15} aria-hidden />
+    <span className='select-field grid min-w-0 items-center *:col-start-1 *:row-start-1'>
+      <select className='peer appearance-none pr-8.5' {...props} />
+      <ChevronDown
+        className='pointer-events-none mr-2.5 justify-self-end text-muted peer-disabled:opacity-55'
+        size={15}
+        aria-hidden
+      />
     </span>
   )
 }
@@ -66,9 +70,13 @@ export function Theme({ lang }: { lang: Locale }) {
   const label = t('主题', 'Theme')
   const Icon = value === 'system' ? Monitor : value === 'light' ? Sun : Moon
   return (
-    <span className='icon themePicker' title={label + ' · ' + modes[value]}>
+    <span
+      className='button button--icon theme-picker relative'
+      title={label + ' · ' + modes[value]}
+    >
       <Icon size={17} aria-hidden />
       <select
+        className='absolute inset-0 h-full p-0 text-[16px] opacity-0'
         aria-label={label}
         disabled={theme === undefined}
         value={value}

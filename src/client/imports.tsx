@@ -228,7 +228,7 @@ export default function Imports({
               )}
             </label>
           )}
-          <button className='primary' onClick={run}>
+          <button className='button button--primary' onClick={run}>
             {ready.some(r => r.error)
               ? t('重试失败项', 'Retry failed') + ' · ' + ready.length
               : publish && eligible

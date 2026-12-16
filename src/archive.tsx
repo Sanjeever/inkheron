@@ -44,7 +44,9 @@ export function Archive({
         </nav>
       )}
       {!archive.length && (
-        <p className='empty'>{t('尚未发布内容', 'Nothing published yet')}</p>
+        <p className='py-17 text-center text-muted'>
+          {t('尚未发布内容', 'Nothing published yet')}
+        </p>
       )}
       {Array.from(years, ([key, posts]) => (
         <div key={key}>

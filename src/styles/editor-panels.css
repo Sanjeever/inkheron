@@ -32,7 +32,7 @@
 .panel > * {
   flex-shrink: 0;
 }
-.panel > .row > .secondary {
+.panel > .row > .button--secondary {
   flex: 1;
 }
 .panel details summary {
@@ -68,7 +68,7 @@
 .tableInputs + .row {
   flex-wrap: wrap;
 }
-.tableInputs + .row .danger {
+.tableInputs + .row .button--danger {
   margin-inline-start: auto;
 }
 .tableInputs {

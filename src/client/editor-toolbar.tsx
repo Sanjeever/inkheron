@@ -93,7 +93,7 @@ export function EditorToolbar({
     return (
       <button
         key={key}
-        className='icon'
+        className='button button--icon'
         title={name + ' · ' + key.replace('Mod', 'Ctrl/⌘')}
         aria-label={name}
         onClick={event => {
@@ -117,7 +117,7 @@ export function EditorToolbar({
     return (
       <>
         <button
-          className='icon'
+          className='button button--icon'
           popoverTarget={id}
           aria-label={label}
           title={label}
@@ -150,7 +150,7 @@ export function EditorToolbar({
     <>
       {formats.slice(6).map(formatButton)}
       <button
-        className='icon undo'
+        className='button button--icon undo'
         aria-label={t('撤销', 'Undo')}
         title={t('撤销', 'Undo') + ' · Ctrl/⌘ Z'}
         onClick={() =>
@@ -163,7 +163,7 @@ export function EditorToolbar({
         {compact && <span>{t('撤销', 'Undo')}</span>}
       </button>
       <button
-        className='icon'
+        className='button button--icon'
         aria-label={t('重做', 'Redo')}
         title={t('重做', 'Redo') + ' · Ctrl/⌘ Shift Z'}
         onClick={() =>
@@ -176,7 +176,7 @@ export function EditorToolbar({
         {compact && <span>{t('重做', 'Redo')}</span>}
       </button>
       <button
-        className='icon'
+        className='button button--icon'
         aria-label={t('大纲', 'Outline')}
         title={t('大纲', 'Outline')}
         aria-expanded={!!outline.length}
@@ -236,7 +236,7 @@ export function EditorToolbar({
               : extras}
             <button
               ref={mediaButton}
-              className='icon fileAction'
+              className='button button--icon fileAction'
               aria-label={t('插入图片', 'Insert image')}
               title={t('插入图片', 'Insert image')}
               disabled={busy}

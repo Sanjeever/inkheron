@@ -324,11 +324,11 @@ html:has(.reader) {
     margin: 0;
     gap: 0;
   }
-  .mast .icon {
+  .mast .button--icon {
     min-width: 40px;
     min-height: 40px;
   }
-  .mast .menuToggle {
+  .mast .menu-toggle {
     display: inline-flex;
   }
   .mast nav {
@@ -347,7 +347,7 @@ html:has(.reader) {
     overflow: auto;
     overscroll-behavior: contain;
   }
-  .mast .menuToggle[aria-expanded='true'] + nav {
+  .mast .menu-toggle[aria-expanded='true'] + nav {
     display: block;
   }
   .mast .menuLinks {
@@ -375,7 +375,7 @@ html:has(.reader) {
     padding-top: 8px;
   }
   @media (scripting: none) {
-    .mast .menuToggle,
+    .mast .menu-toggle,
     .readerTools {
       display: none;
     }

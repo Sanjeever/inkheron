@@ -67,10 +67,14 @@ export function RevisionPreview({
             {t('与当前草稿一致。', 'This matches the current draft.')}
           </small>
         )}
-        <button onClick={cancel} className='secondary'>
+        <button onClick={cancel} className='button button--secondary'>
           {t('取消', 'Cancel')}
         </button>
-        <button onClick={apply} className='primary' disabled={same}>
+        <button
+          onClick={apply}
+          className='button button--primary'
+          disabled={same}
+        >
           {t(`将 v${version} 载入草稿`, `Load v${version} into draft`)}
         </button>
       </div>

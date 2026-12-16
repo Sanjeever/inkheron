@@ -20,7 +20,7 @@ function CopyCode({ block, lang }: { block: HTMLPreElement; lang: Locale }) {
   }, [status])
   return createPortal(
     <button
-      className='icon copyCode'
+      className='button button--icon copyCode'
       aria-label={label}
       title={label}
       onClick={async () => {

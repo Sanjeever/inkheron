@@ -31,13 +31,13 @@
   .listTools .searchField {
     flex-basis: 100%;
   }
-  .listTools .selectField {
+  .listTools .select-field {
     flex: auto;
   }
   .listTools select {
     padding-inline: 9px 27px;
   }
-  .listTools .selectField svg {
+  .listTools .select-field svg {
     margin-right: 7px;
   }
 }
@@ -66,7 +66,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.bulkActions .danger {
+.bulkActions .button--danger {
   margin-left: auto;
   color: var(--alert);
 }
@@ -223,14 +223,14 @@
     justify-self: start;
   }
   .bulkActions button:nth-child(2),
-  .bulkActions .danger {
+  .bulkActions .button--danger {
     justify-self: end;
     grid-column: 2;
   }
   .entryMeta small:last-child {
     display: none;
   }
-  .entryActions .icon {
+  .entryActions .button--icon {
     min-height: 40px;
     min-width: 36px;
   }

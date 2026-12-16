@@ -48,7 +48,7 @@ export function FilePicker({
       <button
         type='button'
         disabled={!!busy}
-        className='primary'
+        className='button button--primary'
         onClick={() => input.current?.click()}
       >
         <Icon size={16} aria-hidden='true' />

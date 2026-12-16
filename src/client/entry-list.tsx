@@ -209,12 +209,18 @@ export function EntryList({
                   <button onClick={() => batch('restore')}>
                     {label('restore')}
                   </button>
-                  <button className='danger' onClick={() => batch('purge')}>
+                  <button
+                    className='button button--danger'
+                    onClick={() => batch('purge')}
+                  >
                     {t('永久删除', 'Delete permanently')}
                   </button>
                 </>
               ) : (
-                <button className='danger' onClick={() => batch('trash')}>
+                <button
+                  className='button button--danger'
+                  onClick={() => batch('trash')}
+                >
                   {label('remove')}
                 </button>
               )}
@@ -231,12 +237,12 @@ export function EntryList({
         </div>
       ))}
       {visible.length === 0 && !localItems.length && !error && (
-        <div className='empty' role='status'>
+        <div className='py-17 text-center text-muted' role='status'>
           {loading ? (
             t('加载中…', 'Loading…')
           ) : tab === 'page' && !query && filter === 'all' && !offset ? (
             <button
-              className='secondary'
+              className='button button--secondary'
               onClick={() =>
                 openDraft({
                   ...makeDraft(site.locale, 'page'),
@@ -318,7 +324,7 @@ export function EntryList({
             <div className='entryActions'>
               {showLanguages && !d.trashed_at && !d.translated && (
                 <button
-                  className='icon'
+                  className='button button--icon'
                   aria-label={label('translate')}
                   title={label('translate')}
                   onClick={() =>
@@ -335,7 +341,11 @@ export function EntryList({
                 </button>
               )}
               <button
-                className={d.trashed_at ? 'icon' : 'icon danger'}
+                className={
+                  d.trashed_at
+                    ? 'button button--icon'
+                    : 'button button--icon button--danger'
+                }
                 aria-label={label(d.trashed_at ? 'restore' : 'remove')}
                 title={label(d.trashed_at ? 'restore' : 'remove')}
                 onClick={() =>

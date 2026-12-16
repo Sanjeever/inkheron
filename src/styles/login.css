@@ -51,7 +51,7 @@
   text-align: center;
   margin: 4px 0 8px;
 }
-.login button.primary {
+.login button.button--primary {
   margin-top: 4px;
 }
 .login .setup {

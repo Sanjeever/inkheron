@@ -103,7 +103,7 @@ export function ReadingSettings({
         }
       }}
     >
-      <summary className='icon' aria-label={title} title={title}>
+      <summary className='button button--icon' aria-label={title} title={title}>
         <Type size={17} />
       </summary>
       <div className='readingOptions'>
@@ -117,7 +117,7 @@ export function ReadingSettings({
           <span>{t('字号', 'Size')}</span>
           <div className='row fontSize'>
             <button
-              className='icon'
+              className='button button--icon'
               aria-label={t('减小字号', 'Smaller text')}
               disabled={value.size <= -2}
               onClick={() => set({ size: value.size - 1 })}
@@ -126,7 +126,7 @@ export function ReadingSettings({
             </button>
             <output>{baseSize + value.size}px</output>
             <button
-              className='icon'
+              className='button button--icon'
               aria-label={t('增大字号', 'Larger text')}
               disabled={value.size >= 6}
               onClick={() => set({ size: value.size + 1 })}
@@ -231,7 +231,7 @@ export function ResumeReading({ id, lang }: { id: string; lang: Locale }) {
       </button>
       <button
         aria-label={t('清除阅读位置', 'Clear reading position')}
-        className='icon'
+        className='button button--icon'
         onClick={() => {
           localStorage.removeItem(key)
           setSaved(0)

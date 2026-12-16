@@ -26,7 +26,7 @@ export function DraftRecovery({
       {conflict && (
         <div className='row notice'>
           <button
-            className='secondary'
+            className='button button--secondary'
             disabled={busy}
             onClick={() => act(compare)}
           >

@@ -70,20 +70,8 @@ p[role='alert'] {
   color: var(--alert);
   margin-block: 8px;
 }
-.center,
-.login {
-  display: grid;
-  min-height: 100svh;
-  place-items: center;
-  padding: 68px 24px;
-}
 .wrap {
   flex-wrap: wrap;
-}
-.empty {
-  color: var(--muted);
-  padding: 68px 0;
-  text-align: center;
 }
 @media (prefers-reduced-motion: no-preference) {
   .dashboard main,
@@ -103,7 +91,9 @@ p[role='alert'] {
   .editor .panel {
     animation: revealPanel var(--enter);
   }
-  :is(.primary, .secondary, .icon):not(:disabled):active {
+  :is(.button--primary, .button--secondary, .button--icon):not(
+      :disabled
+    ):active {
     scale: 0.98;
   }
 }

@@ -71,7 +71,7 @@ function WorkerSetup({
             />
             <button
               type='button'
-              className='secondary'
+              className='button button--secondary'
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(value)
@@ -93,7 +93,7 @@ function WorkerSetup({
         )}
       </div>
       {error && <p role='alert'>{error}</p>}
-      <button className='primary' disabled={busy}>
+      <button className='button button--primary' disabled={busy}>
         {value
           ? t('检查配置', 'Check configuration')
           : t('生成密钥', 'Generate secret')}
@@ -168,7 +168,7 @@ export function Login({
     }
   }
   return (
-    <main className='login'>
+    <main className='login grid min-h-svh place-items-center px-6 py-17'>
       <div className='row tools'>
         <button onClick={toggle}>{t('English', '简体中文')}</button>
         <Theme lang={lang} />
@@ -302,7 +302,7 @@ export function Login({
             </label>
           )}
           {error && <p role='alert'>{error}</p>}
-          <button className='primary' disabled={busy}>
+          <button className='button button--primary' disabled={busy}>
             {busy
               ? t('验证中…', 'Verifying…')
               : reset

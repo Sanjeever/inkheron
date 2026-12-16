@@ -3,7 +3,7 @@ import { words } from './shared/ui'
 
 export function AdminStartup({ lang }: { lang: Locale }) {
   return (
-    <main className='center'>
+    <main className='grid min-h-svh place-items-center px-6 py-17'>
       <div className='startup logo' role='status'>
         <span aria-hidden='true'>
           <img src='/heron.svg' width='44' height='44' alt='' />

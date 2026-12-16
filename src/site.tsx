@@ -52,11 +52,11 @@ export function PublicSite({ data }: { data: SiteData | null }) {
   const t = words(lang)
   if (!data)
     return (
-      <main className='center'>
+      <main className='grid min-h-svh place-items-center px-6 py-17'>
         <div className='stack welcome'>
           <Logo />
           <h1>{t('从第一篇文章开始', 'Start your publication')}</h1>
-          <a href='/admin' className='primary'>
+          <a href='/admin' className='button button--primary'>
             {t('创建博客', 'Set up InkHeron')} <ArrowRight size={16} />
           </a>
         </div>
@@ -162,7 +162,7 @@ function Paper({
         </a>
         <div className='readerTools row'>
           <button
-            className='icon'
+            className='button button--icon'
             aria-label={t('搜索', 'Search')}
             title={t('搜索', 'Search')}
             onClick={open}
@@ -181,7 +181,7 @@ function Paper({
         >
           <button
             ref={menuButton}
-            className='icon menuToggle'
+            className='button button--icon menu-toggle'
             aria-label={t('导航菜单', 'Navigation menu')}
             aria-expanded={menu}
             aria-controls='site-nav'
@@ -217,7 +217,7 @@ function Paper({
               {switchTo && (
                 <a
                   href={switchTo}
-                  className='icon'
+                  className='button button--icon'
                   aria-label={t('English', '简体中文')}
                   title={t('English', '简体中文')}
                 >
@@ -317,7 +317,7 @@ function Paper({
               </a>
             ))}
             {!list.length && !group?.entries?.length && (
-              <p className='empty'>
+              <p className='py-17 text-center text-muted'>
                 {t('尚未发布内容', 'Nothing published yet')}
               </p>
             )}
@@ -403,7 +403,7 @@ function Paper({
           </div>
           <div className='row'>
             <a
-              className='icon'
+              className='button button--icon'
               href='/admin'
               aria-label={adminLabel}
               title={adminLabel}
@@ -411,7 +411,7 @@ function Paper({
               <LayoutDashboard size={15} />
             </a>
             <a
-              className='icon'
+              className='button button--icon'
               aria-label='RSS'
               title='RSS'
               href={base + '/feed.xml'}
@@ -440,7 +440,7 @@ function Paper({
       </dialog>
       {top && (
         <button
-          className='icon toTop'
+          className='button button--icon toTop'
           aria-label={t('返回顶部', 'Back to top')}
           onClick={() => scrollTo(0, 0)}
         >

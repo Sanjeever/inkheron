@@ -58,7 +58,7 @@ export const Route = createRootRouteWithContext<{
     )
   },
   notFoundComponent: () => (
-    <main className='center'>
+    <main className='grid min-h-svh place-items-center px-6 py-17'>
       <a href='/'>404 · InkHeron</a>
     </main>
   ),

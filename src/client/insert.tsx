@@ -250,7 +250,7 @@ export function Insert({
               {existing && (
                 <button
                   type='button'
-                  className='secondary danger'
+                  className='button button--secondary button--danger'
                   onClick={() => {
                     if (!visual) return apply('')
                     visual.dispatch(removeTable(visual.state, existing))
@@ -264,10 +264,14 @@ export function Insert({
           </>
         )}
         <div className='row'>
-          <button type='button' className='secondary' onClick={close}>
+          <button
+            type='button'
+            className='button button--secondary'
+            onClick={close}
+          >
             {t('取消', 'Cancel')}
           </button>
-          <button className='primary'>
+          <button className='button button--primary'>
             {existing ? t('更新表格', 'Update table') : t('插入', 'Insert')}
           </button>
         </div>

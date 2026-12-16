@@ -438,7 +438,7 @@ export default function Editor({
           <div className='row between'>
             <h2>{t('媒体库', 'Media')}</h2>
             <button
-              className='icon'
+              className='button button--icon'
               aria-label={t('关闭', 'Close')}
               ref={closePanel}
               onClick={dismiss}

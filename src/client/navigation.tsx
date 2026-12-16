@@ -86,7 +86,7 @@ export function NavigationFields({
                 ] as const
               ).map(([dir, Icon, label]) => (
                 <button
-                  className='icon'
+                  className='button button--icon'
                   key={dir}
                   type='button'
                   disabled={!items[i + dir]}
@@ -99,7 +99,7 @@ export function NavigationFields({
               ))}
               {'url' in item && (
                 <button
-                  className='icon'
+                  className='button button--icon'
                   type='button'
                   aria-label={t('删除链接', 'Remove link') + ' ' + title}
                   onClick={() =>
@@ -116,7 +116,7 @@ export function NavigationFields({
       <div className='row'>
         <button
           type='button'
-          className='secondary'
+          className='button button--secondary'
           onClick={() =>
             change([...items, { label: '', url: '', location: 'header' }])
           }

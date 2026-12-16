@@ -75,7 +75,7 @@ export function EditorSettings({
         <div className='row between'>
           <h2>{settingsLabel}</h2>
           <button
-            className='icon'
+            className='button button--icon'
             aria-label={t('关闭', 'Close')}
             ref={closePanel}
             onClick={dismiss}
@@ -149,7 +149,7 @@ export function EditorSettings({
         </details>
         {meta.path && (
           <button
-            className='secondary'
+            className='button button--secondary'
             disabled={busy || saving || !!recovery}
             onClick={() => act(sync.withdraw)}
           >

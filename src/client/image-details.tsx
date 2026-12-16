@@ -72,10 +72,16 @@ export function ImageDetails({
           />
         </label>
         <div className='row'>
-          <button type='button' className='secondary' onClick={dismiss}>
+          <button
+            type='button'
+            className='button button--secondary'
+            onClick={dismiss}
+          >
             {t('取消', 'Cancel')}
           </button>
-          <button className='primary'>{t('应用', 'Apply')}</button>
+          <button className='button button--primary'>
+            {t('应用', 'Apply')}
+          </button>
         </div>
       </form>
     </dialog>

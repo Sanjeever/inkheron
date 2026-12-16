@@ -28,7 +28,7 @@
   background: var(--selected);
   border-color: var(--accent);
 }
-.filePicker .primary {
+.filePicker .button--primary {
   min-height: 40px;
 }
 .mediaDetail {
@@ -101,7 +101,7 @@
   .dashboard .filePicker {
     padding: 16px;
   }
-  .dashboard .filePicker .primary {
+  .dashboard .filePicker .button--primary {
     width: 100%;
   }
 }

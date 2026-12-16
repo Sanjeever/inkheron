@@ -166,12 +166,15 @@ export default function Library({
           </strong>
           <div className='row wrap'>
             {choose ? (
-              <button className='primary' onClick={() => choose(selected)}>
+              <button
+                className='button button--primary'
+                onClick={() => choose(selected)}
+              >
                 {t('使用图片', 'Use image')}
               </button>
             ) : (
               <button
-                className='secondary copyAction'
+                className='button button--secondary copy-button'
                 data-label={copyLabel}
                 onClick={async () => {
                   try {
@@ -188,7 +191,7 @@ export default function Library({
               </button>
             )}
             <button
-              className='danger'
+              className='button button--danger'
               disabled={!!busy || !refs || !!refs.length || start > 0}
               onClick={() => {
                 if (confirm(t('永久删除图片？', 'Permanently delete image?')))
@@ -240,7 +243,7 @@ export default function Library({
       {!selected && (
         <>
           {!images.length && !error && (
-            <p className='empty' role='status'>
+            <p className='py-17 text-center text-muted' role='status'>
               {loading
                 ? t('加载中…', 'Loading…')
                 : query

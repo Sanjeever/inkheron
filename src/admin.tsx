@@ -80,7 +80,7 @@ export function Admin() {
   }, [tab, section, editorId])
   if (!status)
     return error ? (
-      <main className='center'>
+      <main className='grid min-h-svh place-items-center px-6 py-17'>
         <p role='alert'>{error}</p>
       </main>
     ) : (
@@ -99,11 +99,11 @@ export function Admin() {
   const site = status.site
   if (editorId && active?.initial.id !== editorId)
     return (
-      <main className='center'>
+      <main className='grid min-h-svh place-items-center px-6 py-17'>
         {error ? (
           <div className='stack'>
             <p role='alert'>{error}</p>
-            <button className='secondary' onClick={closeEditor}>
+            <button className='button button--secondary' onClick={closeEditor}>
               {t('返回', 'Back')}
             </button>
           </div>
@@ -116,7 +116,9 @@ export function Admin() {
     return (
       <Suspense
         fallback={
-          <main className='center'>{t('加载编辑器…', 'Loading editor…')}</main>
+          <main className='grid min-h-svh place-items-center px-6 py-17'>
+            {t('加载编辑器…', 'Loading editor…')}
+          </main>
         }
       >
         <Editor
@@ -152,7 +154,7 @@ export function Admin() {
         <Logo />
         <button
           ref={menuButton}
-          className='icon menuToggle'
+          className='button button--icon menu-toggle'
           aria-label={t('导航菜单', 'Navigation menu')}
           aria-expanded={menu}
           aria-controls='admin-nav'
@@ -188,7 +190,7 @@ export function Admin() {
           </a>
           <div className='row'>
             <button
-              className='icon'
+              className='button button--icon'
               aria-label={label('switch')}
               title={label('switch')}
               onClick={toggle}
@@ -197,7 +199,7 @@ export function Admin() {
             </button>
             <Theme lang={lang} />
             <button
-              className='icon'
+              className='button button--icon'
               aria-label={label('account')}
               title={label('account')}
               onClick={() =>
@@ -218,7 +220,7 @@ export function Admin() {
           <div className='row'>
             {kind && (
               <Link
-                className='icon'
+                className='button button--icon'
                 to='/admin'
                 search={{ tab: 'trash' }}
                 aria-label={label('trash')}
@@ -242,7 +244,7 @@ export function Admin() {
             )}
             {kind && (
               <button
-                className='primary'
+                className='button button--primary'
                 onClick={() => openDraft(makeDraft(site.locale, tab))}
               >
                 <Plus size={16} />

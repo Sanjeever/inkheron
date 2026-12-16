@@ -79,7 +79,7 @@ export function SiteIconField({
       <div className='row'>
         <button
           type='button'
-          className='secondary'
+          className='button button--secondary'
           aria-label={action + ' ' + label}
           onClick={() => picker.current?.click()}
         >
