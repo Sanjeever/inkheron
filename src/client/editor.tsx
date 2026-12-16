@@ -2,17 +2,13 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react'
 import { TextSelection } from 'prosemirror-state'
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
-import { syntaxHighlighting } from '@codemirror/language'
-import { classHighlighter } from '@lezer/highlight'
-import { EditorView, keymap } from '@codemirror/view'
-import { cursorDocEnd, cursorDocStart, undo, redo } from '@codemirror/commands'
-import { minimalSetup } from 'codemirror'
+import { markdownLanguage } from '@codemirror/lang-markdown'
+import { EditorView } from '@codemirror/view'
+import { undo, redo } from '@codemirror/commands'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -44,8 +40,8 @@ import {
   ListTree,
   Sigma,
 } from 'lucide-react'
-import { slugify, type Draft, type Locale } from '../shared/content'
-import { Select, words, visibilityLabels } from '../shared/ui'
+import type { Draft, Locale } from '../shared/content'
+import { words } from '../shared/ui'
 import { samplePosts } from '../shared/samples'
 import { MarkdownPreview } from './markdown-preview'
 import Library from './library'
@@ -53,21 +49,16 @@ import { api, explain } from './api'
 import { useDraftSync } from './draft-sync'
 import { editorStatus } from './editor-status'
 import { downloadDraft, fromMarkdown } from './files'
-import { formatLines } from './source-format'
+import { formatSource } from './source-format'
+import { openSource } from './source-editor'
+import { EditorSettings } from './editor-settings'
 import { visualDocument, visualSchema } from './visual-document'
 import { openVisual, formatVisual, type Expression } from './visual-editor'
 import { ExpressionDialog } from './expression-dialog'
 import { ImageDetails } from './image-details'
 import { Insert } from './insert'
-import { RevisionPreview, type Revision } from './revision'
 import 'katex/dist/katex.min.css'
 
-type Snapshot = {
-  id: string
-  title: string
-  version: number
-  created_at: number
-}
 type Props = {
   initial: Draft
   local?: Draft
@@ -87,25 +78,12 @@ export default function Editor({
   const [error, setError] = useState('')
   const [busy, lock] = useState(false)
   const sync = useDraftSync({ initial, local, lang, busy, act, setError })
-  const { data, meta, path, changed, saving, recovery, conflict, save } = sync
+  const { data, meta, changed, saving, recovery, conflict, save } = sync
   const { status, livePath, publishLabel } = editorStatus(sync, lang)
   const settingsLabel =
     data.kind === 'page'
       ? t('页面设置', 'Page settings')
       : t('文章设置', 'Post settings')
-  const visibility = data.draft_visibility
-  const date = useMemo(() => {
-    if (data.draft_publish_at === null) return ''
-    const when = new Date(data.draft_publish_at)
-    return new Date(when.getTime() - when.getTimezoneOffset() * 60000)
-      .toISOString()
-      .slice(0, 16)
-  }, [data.draft_publish_at])
-  const [history, setHistory] = useState<Snapshot[]>([])
-  const [selected, setSelected] = useState<{
-    version: number
-    revision: Revision
-  }>()
   const [preferredMode, setMode] = useState<Mode>(() => {
     if (
       !local &&
@@ -196,26 +174,7 @@ export default function Editor({
       formatVisual(visual.current, left)
       return true
     }
-    const view = cm.current!
-    const range = view.state.selection.main
-    if (!right) return formatLines(view, left)
-    const { from, to } = range
-    const text = view.state.sliceDoc(from, to)
-    const remove =
-      from >= left.length &&
-      view.state.sliceDoc(from - left.length, from) === left &&
-      view.state.sliceDoc(to, to + right.length) === right
-    const anchor = remove ? from - left.length : from + left.length
-    view.dispatch({
-      changes: remove
-        ? { from: anchor, to: to + right.length, insert: text }
-        : { from, to, insert: left + text + right },
-      selection: { anchor, head: anchor + text.length },
-      scrollIntoView: true,
-      userEvent: 'input.format',
-    })
-    view.focus()
-    return true
+    return formatSource(cm.current!, left, right)
   }
   const formats = [
     [Bold, t('加粗', 'Bold'), 'Mod-b', '**', '**'],
@@ -295,21 +254,6 @@ export default function Editor({
       </>
     )
   }
-  const savedDraft = data.version > 0
-  useEffect(() => {
-    if (!panel || !savedDraft) return
-    let current = true
-    api<Snapshot[]>(path + '/history')
-      .then(rows => {
-        if (current) setHistory(rows)
-      })
-      .catch(error => {
-        if (current) setError(explain(lang, error))
-      })
-    return () => {
-      current = false
-    }
-  }, [panel, savedDraft, path, lang])
   function change(patch: Partial<Draft>, fromView = false) {
     expand([])
     sync.edit(patch)
@@ -408,59 +352,22 @@ export default function Editor({
         visual.current = null
       }
     }
-    const view = new EditorView({
-      parent: host.current!,
-      doc: sync.current().markdown,
-      extensions: [
-        keymap.of([
-          { key: 'Ctrl-End', run: cursorDocEnd },
-          { key: 'Ctrl-Home', run: cursorDocStart },
-          ...[...formats, ...advancedFormats].map(([, , key, left, right]) => ({
-            key,
-            run: () => wrap(left, right),
-          })),
-        ]),
-        minimalSetup,
-        syntaxHighlighting(classHighlighter),
-        markdown({ base: markdownLanguage }),
-        EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ 'aria-label': 'Markdown' }),
-        EditorView.updateListener.of(event => {
-          if (event.docChanged) {
-            const markdown = event.state.doc.toString()
-            if (markdown !== sync.current().markdown) change({ markdown }, true)
-          }
-        }),
-        EditorView.domEventHandlers({
-          paste(e) {
-            if (!e.clipboardData?.files.length) return false
-            e.preventDefault()
-            pasteImage(Array.from(e.clipboardData.files))
-            return true
-          },
-          drop(e, view) {
-            if (!e.dataTransfer?.files.length) return false
-            e.preventDefault()
-            const anchor = view.posAtCoords({ x: e.clientX, y: e.clientY })
-            if (anchor !== null) view.dispatch({ selection: { anchor } })
-            pasteImage(Array.from(e.dataTransfer.files))
-            return true
-          },
-        }),
-      ],
-    })
-    cm.current = view
-    const cursor = 'cursor:' + initial.id
-    const pos = Number(sessionStorage.getItem(cursor))
-    if (pos > 0 && pos <= view.state.doc.length)
-      view.dispatch({ selection: { anchor: pos }, scrollIntoView: true })
-    const remember = () =>
-      sessionStorage.setItem(cursor, String(view.state.selection.main.head))
-    window.addEventListener('pagehide', remember)
+    const source = openSource(
+      host.current!,
+      initial.id,
+      sync.current().markdown,
+      [...formats, ...advancedFormats].map(([, , key, left, right]) => ({
+        key,
+        run: () => wrap(left, right),
+      })),
+      markdown => {
+        if (markdown !== sync.current().markdown) change({ markdown }, true)
+      },
+      pasteImage
+    )
+    cm.current = source.view
     return () => {
-      remember()
-      window.removeEventListener('pagehide', remember)
-      view.destroy()
+      source.destroy()
       cm.current = null
     }
   }, [visualMode])
@@ -681,7 +588,7 @@ export default function Editor({
                   {name}
                 </button>
               ))}
-            {!savedDraft && !changed && data.kind === 'post' && (
+            {!data.version && !changed && data.kind === 'post' && (
               <button
                 className='icon'
                 onClick={() => {
@@ -992,127 +899,18 @@ export default function Editor({
         </aside>
       )}
       {panel && (
-        <aside className='panel stack'>
-          <div className='row between'>
-            <h2>{settingsLabel}</h2>
-            <button
-              className='icon'
-              aria-label={t('关闭', 'Close')}
-              ref={closePanel}
-              onClick={dismiss}
-            >
-              <X size={16} />
-            </button>
-          </div>
-          {error && <p role='alert'>{error}</p>}
-          <label>
-            {t('摘要', 'Description')}
-            <textarea
-              value={data.description}
-              onChange={e => change({ description: e.target.value })}
-            />
-          </label>
-          <label>
-            {t('标签', 'Tags')}
-            <input
-              value={data.tags}
-              onChange={e => change({ tags: e.target.value })}
-            />
-          </label>
-          <label>
-            {t('访问权限', 'Visibility')}
-            <Select
-              ref={audience}
-              value={visibility}
-              onChange={e => {
-                change({
-                  draft_visibility: e.target.value as Draft['draft_visibility'],
-                })
-              }}
-            >
-              {Object.entries(visibilityLabels(lang)).map(([key, title]) => (
-                <option value={key} key={key}>
-                  {title}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label>
-            {t('发布时间（本机时区）', 'Publish at (local time)')}
-            <input
-              type='datetime-local'
-              value={date}
-              onChange={e =>
-                change({
-                  draft_publish_at: e.target.value
-                    ? new Date(e.target.value).getTime()
-                    : null,
-                })
-              }
-            />
-          </label>
-          <details>
-            <summary>
-              {data.kind === 'page'
-                ? t('页面地址', 'Page address')
-                : t('文章地址', 'Post address')}
-            </summary>
-            <input
-              aria-label={
-                data.kind === 'page'
-                  ? t('页面地址', 'Page address')
-                  : t('文章地址', 'Post address')
-              }
-              value={data.slug}
-              placeholder={slugify(data.title)}
-              onChange={e => change({ slug: e.target.value })}
-            />
-          </details>
-          {meta.path && (
-            <button
-              className='secondary'
-              disabled={busy || saving || !!recovery}
-              onClick={() => act(sync.withdraw)}
-            >
-              {t('撤回发布', 'Withdraw')}
-            </button>
-          )}
-          {history.length > 0 && (
-            <details>
-              <summary>
-                {t('历史版本', 'Revision history')} · {history.length}
-              </summary>
-              {history.map(h => (
-                <button
-                  key={h.id}
-                  disabled={busy || !!recovery}
-                  onClick={() =>
-                    act(async () => {
-                      const revision = await api<Revision>(path + '/' + h.id)
-                      setSelected({ version: h.version, revision })
-                    })
-                  }
-                >
-                  <span>{new Date(h.created_at).toLocaleString(lang)}</span>
-                  <small>v{h.version}</small>
-                </button>
-              ))}
-            </details>
-          )}
-        </aside>
-      )}
-      {selected && !recovery && !conflict && (
-        <RevisionPreview
+        <EditorSettings
           lang={lang}
-          locale={data.locale}
-          draft={data}
-          {...selected}
-          cancel={() => setSelected(undefined)}
-          apply={() => {
-            change(selected.revision)
-            setSelected(undefined)
-            dismiss()
-          }}
+          settingsLabel={settingsLabel}
+          sync={sync}
+          busy={busy}
+          error={error}
+          setError={setError}
+          act={act}
+          change={change}
+          dismiss={dismiss}
+          closePanel={closePanel}
+          audience={audience}
         />
       )}
     </main>

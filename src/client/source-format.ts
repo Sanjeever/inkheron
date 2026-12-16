@@ -46,3 +46,25 @@ export function formatLines(view: EditorView, marker: string) {
   view.focus()
   return true
 }
+
+export function formatSource(view: EditorView, left: string, right: string) {
+  const range = view.state.selection.main
+  if (!right) return formatLines(view, left)
+  const { from, to } = range
+  const text = view.state.sliceDoc(from, to)
+  const remove =
+    from >= left.length &&
+    view.state.sliceDoc(from - left.length, from) === left &&
+    view.state.sliceDoc(to, to + right.length) === right
+  const anchor = remove ? from - left.length : from + left.length
+  view.dispatch({
+    changes: remove
+      ? { from: anchor, to: to + right.length, insert: text }
+      : { from, to, insert: left + text + right },
+    selection: { anchor, head: anchor + text.length },
+    scrollIntoView: true,
+    userEvent: 'input.format',
+  })
+  view.focus()
+  return true
+}
