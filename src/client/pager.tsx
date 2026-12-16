@@ -7,7 +7,7 @@ function subscribe(resize: () => void) {
   return () => window.removeEventListener('resize', resize)
 }
 
-// 保留工具栏和翻页区的高度。接口最多返回 20 项和一条用于判断下一页的记录。
+// 为工具栏和分页控件留出空间。服务端多取一条记录，用于判断是否还有下一页。
 export function usePager(
   rowHeight: number | ((width: number) => number),
   reserved: number,

@@ -11,7 +11,7 @@
 
 ### 变更
 
-- 改为跟随 `main` 滚动更新。将 Workers Builds 连接到自己的 Fork，需要更新时点击 **Sync fork → Update branch**。部署命令设为 `pnpm run deploy`，发布前自动应用待执行的 D1 迁移。详见[更新步骤](README.zh-CN.md#更新博客)。
+- 改为跟随 `main` 滚动更新。需要升级时[同步自己的 Fork](README.zh-CN.md#更新博客)。
 
 ## [2026-12-15] · 滚动更新基线
 

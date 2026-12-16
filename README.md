@@ -1,150 +1,97 @@
 # InkHeron
 
-[简体中文](README.zh-CN.md) · [Implementation](docs/implementation.md) · [Changes](CHANGELOG.md)
+[简体中文](README.zh-CN.md) · [Local development](docs/implementation.md#local-development) · [Implementation](docs/implementation.md) · [Changelog](CHANGELOG.md)
 
 InkHeron is a single-author Markdown blog for English and Simplified Chinese.
-Write and manage your blog in the browser. Your GitHub fork holds the code.
-Your Cloudflare account holds articles and settings in D1 and images in private R2.
-Updates roll out on `main`. You choose when to sync. Costs depend on your
-Cloudflare usage. The workload on Workers Free still needs testing.
+Write and manage the site in your browser. Your Cloudflare account runs the
+application on Workers, stores articles and settings in D1 and keeps images
+in private R2. Costs depend on [usage](docs/implementation.md#verification).
+The workload on Workers Free still needs testing.
 
 ## Start on Cloudflare
 
 1. [Fork InkHeron](https://github.com/Sanjeever/inkheron/fork). Copying just `main` is enough.
-2. Create an empty D1 database named `inkheron-db` and a private R2 bucket named `inkheron-media` in Cloudflare. If either name is taken, read the [deployment requirements](docs/implementation.md#deployment) before connecting another site's storage.
-3. In Workers & Pages, create an application, connect GitHub and select your fork. Use `inkheron` for the Worker name and `main` for the production branch. Leave the build command blank. Set the deploy command to `pnpm run deploy` to build, migrate D1 and then deploy the Worker. Disable builds for other branches.
-4. Open `/admin` on your new Worker and select **Generate secrets**. Save the values offline and keep the tab open.
-5. In the Cloudflare dashboard, open your Worker and select **Settings → Variables and Secrets**. Add each name and value as a **Secret** and deploy.
-6. Return to **Check configuration** and create your blog. Remove `INKHERON_SETUP_KEY` from the Worker afterwards. Keep `OPAQUE_SERVER_SETUP` unchanged.
+2. Create an empty D1 database named `inkheron-db` and a private R2 bucket named `inkheron-media` to match the [Wrangler configuration](wrangler.jsonc). If a name is taken, review [multi-site deployment](docs/implementation.md#deployment) to avoid connecting another site's storage.
+3. In Workers & Pages, create an application, connect GitHub and select your fork. Use `inkheron` for the Worker name and `main` for the production branch. Leave the build command blank. Set the deploy command to `pnpm run deploy`. Disable builds for other branches.
+4. Open `/admin` on the new Worker and select **Generate secrets**. Save the values offline and keep the tab open. In Cloudflare, open the Worker's **Settings → Variables and Secrets**. Add each name and value as a **Secret** and deploy.
+5. Return to **Check configuration** and create your administrator account and blog. You can include one unpublished sample draft. Remove `INKHERON_SETUP_KEY` from the Worker afterwards. Keep `OPAQUE_SERVER_SETUP` unchanged. Losing it invalidates the stored password credential.
+
+Generate a one-time recovery code in **Settings → Account** and store it offline.
+If you forget your password, choose **Use recovery code** at sign-in. Changing or
+resetting a password invalidates old sessions and the recovery code. Generate a new code afterwards.
 
 ## Update your blog
 
-1. Review the [changelog](CHANGELOG.md) and export an encrypted backup in **Settings → Data**.
+InkHeron delivers rolling updates on `main`. You choose when to sync your fork.
+
+1. Review the [changelog](CHANGELOG.md) and [export an encrypted backup](#backup-and-restore).
 2. Select `main` in your GitHub fork and click **Sync fork → Update branch**. If GitHub reports conflicts, review and preserve your configuration changes.
-3. Check the deployment in Cloudflare. After it succeeds, check your articles, images and dashboard. **Settings → Advanced** shows the commit and build time for Workers Builds.
+3. With the setup above, Cloudflare builds the updated branch, migrates D1 and deploys the Worker. Keep the existing database, bucket and secrets. Check the deployment in Cloudflare, then verify your articles and images. **Settings → Advanced** shows the Workers Builds commit and build time.
 
-Syncing updates the application and triggers pending migrations. Keep the same D1, R2 and Worker secrets.
-Customize branding and footer attribution in the dashboard to keep your fork easy to sync.
-If you started from an independent clone, check that GitHub recognizes the repository as a fork first.
+Independent clones may lack **Sync fork**. Check the upstream repository shown
+on GitHub and the branch connected in Cloudflare.
 
-## Run locally
+## Site and comments
 
-Use Node.js 24 or newer and pnpm 12. From a fresh checkout, run
+Select **Admin dashboard** next to RSS in the footer to open `/admin`.
 
-```sh
-pnpm install --frozen-lockfile
-pnpm start:local
-```
-
-This creates `.dev.vars` if missing, applies local migrations and opens
-`/admin`. Enter `INKHERON_SETUP_KEY` from that file and create the administrator.
-The setup form closes once the site exists. Keep the file private and reuse it
-on later starts. Losing `OPAQUE_SERVER_SETUP` invalidates the password record.
-
-Start with an empty blog or add one unpublished sample draft.
-
-To start over, stop the dev server and run `pnpm reset:local`. This permanently
-deletes the database and uploads in `.wrangler/blog`, keeps `.dev.vars` and
-restarts the server with a fresh database. If `INKHERON_STATE_DIR` is set,
-the command stops before deleting any data.
-
-The initial migrations require an empty database. Development databases and
-backups without the password listing settings are incompatible.
-For another location, run `pnpm exec wrangler d1 migrations apply DB --local --persist-to <directory>`
-and set `INKHERON_STATE_DIR` to the same directory before running `pnpm dev`.
-
-In **Settings → Account**, generate a one-time recovery code and
-store it offline. To reset a forgotten password, choose **Use recovery code**
-at sign-in and enter your username and code. Changing or resetting the
-password signs out all existing sessions. Generate a new code afterwards.
-**Media → Cleanup** checks saved drafts and historical revisions.
-Check offline edits on other devices before permanently deleting an image.
+- **Settings → Site** controls the site name, author, logo and favicon. Square PNGs work well. Saved icons appear publicly, including on password prompts. The dashboard keeps the InkHeron icons. The footer credit is enabled by default. Clear **Show “Built with InkHeron” in the footer** and save to hide it.
+- **Settings → Site → Comments** opens the moderation page. Select **Enable comments** to add **Comments** to the main navigation. Use **Pending** to moderate submissions and **Unread** to catch up. The **Allow comments** checkbox in the editor takes effect immediately for a public entry.
+- **Media → Cleanup → Scan** lists unreferenced images. Check unsynced drafts on all devices before permanently deleting an image.
 
 ## Write and publish
 
-Choose **Write post**. The editor opens in **Live preview**. Use the toolbar
-to format text, add links, insert images or fill in a table. Click a table
-row to edit it. **More** contains **Source** and, on wider screens, **Split**.
-In ordinary paragraphs, Enter starts a paragraph and Shift+Enter inserts a line break.
-Select lines to make a list. Pasting formatted text keeps headings, emphasis and links.
+The first time you choose **Write post**, the editor opens in **Live preview**.
+Use the toolbar to insert images, links and tables. Click a table row to edit it.
+**More** includes **Source** and, on wider screens, **Split**. The editor remembers
+your choice of Live preview or Source. In ordinary paragraphs, Enter starts a
+paragraph and Shift+Enter inserts a line break. Use Ctrl or ⌘ with B, I, K or E
+for bold, italic, links or inline code. Use a `mermaid` fence for diagrams.
+Source stays visible if rendering fails.
 
-Set visibility and publication time in **Post settings**. Both are saved
-with the draft. Check the audience on the publish button before publishing.
-Editing a draft leaves the published revision intact.
+You can keep writing offline in an open editor. Let local changes sync before
+switching devices. In Trash, select entries to restore or permanently delete.
 
-Open **Revision history** to read an earlier version. Select **Show changes**
-to compare it with the draft, including unsaved edits, inline or side by side.
-Loading a revision replaces the draft's title, description, tags and body.
+Edit tags, visibility and publication time in **Post settings**. Saving a draft
+leaves the published content unchanged. You can schedule an initial publication.
+Scheduling a replacement for a live entry is unavailable.
+In **Revision history**, select **Show changes** to compare a version with the
+draft, including unsaved edits, inline or side by side. Loading a revision
+replaces the draft title, description, tags and body. Publish again to update the live entry.
 
-For password protection, enter at least eight characters when publishing.
-Drafts do not store the reading password.
-Leaving it blank on a protected post keeps the current
-one. An unlocked browser can read the post and its images for 24 hours.
+- **Visibility.** Choose public, unlisted, private or password-protected access. Use at least eight characters for a new reading password. Drafts omit the password. Leave the field empty to keep an existing one. Unlocking grants access to that translation for 24 hours.
+- **List publicly** is enabled by default for protected entries. A post title and lock appear on the home page and in archives. Pages appear in navigation for their language. Clear the checkbox and publish to hide the link.
+- **Pages and translations.** Publish a profile or portfolio from **Pages**. An empty list offers an About page template. To create translations, enable **Show translation tools on this device** in **Settings → Advanced** and save.
+- **Links.** Post paths default to `/posts/{slug}`. Change **Post permalink pattern** in **Settings → Advanced**, for example to `/journal/{year}/{month}/{slug}`. Dates use the site time zone. Each post adopts the new pattern on its next publication and retains redirects from earlier URLs.
 
-**List publicly** is on by default for password-protected posts and pages.
-Posts appear on the home page and in the archive. Pages appear in the
-navigation. A lock marks each protected title. Clear the checkbox to hide the link.
-The change takes effect when you publish.
+Readers can adjust font, size, line spacing and desktop width. The browser saves
+reading preferences and progress in long articles. A link to a heading takes
+precedence over the saved position. The desktop outline follows the current
+heading. On narrow screens, expand the contents list to jump to a heading.
 
-The default article URL is `/posts/{slug}`. Change **Post permalink pattern**
-in **Settings → Advanced** to use a path such as `/journal/{year}/{month}/{slug}`. The next
-publication of each post applies the pattern and preserves previous URLs.
+## Import and export Markdown
 
-## Manage the blog
+In **Settings → Data → Import**, select or drop Markdown, linked images and ZIP
+files. Review the preview before confirming. Entries start as drafts by default.
+Even with batch publication enabled, flagged HTML, drafts and restricted content
+stay in drafts. Conflicts leave existing drafts intact. Retry failed rows in the
+same tab. A failed publication keeps the saved draft.
 
-Open **Admin dashboard** next to RSS in the footer to return to `/admin`.
-The default **Built with InkHeron** link points to the project repository.
-Clear the checkbox under **Settings → Site** and save to hide the credit.
+For VitePress, include articles and images in one ZIP. For example,
+`docs/posts/2025/03/04-lake.md` and `docs/en/posts/2025/03/04-lake.md` pair by
+path. Place an image referenced as `/lake.png` in `docs/public/lake.png`.
+Without an English counterpart, an unmarked post uses the site language.
+Files under `posts/drafts/` are skipped. After publication, supported old URLs
+redirect to the new address. See [import rules](docs/implementation.md#imports-and-backups).
 
-Enable **Show translation tools on this device** under **Settings → Advanced**
-to create a second language version from the post or page list.
-Edit tags in **Post settings**. **Media** lists saved
-references. Select rows in Trash to restore or permanently delete translations.
-In the editor, use Ctrl or ⌘ with B, I, K or E for bold, italic, links or code.
-Use a `mermaid` fence for diagrams.
+Export one Markdown file from the editor. **Settings → Data → Export Markdown and images**
+downloads an **unencrypted ZIP** with the latest synced drafts, private content,
+Trash and all images. Keep it private.
 
-Enable comments in **Settings → Site**. Use **Comments → Unread** to review
-submissions. Approved comments appear below articles that allow comments.
+## Backup and restore
 
-Drop images into **Media** or select **Upload images**. **Settings → Data → Import** accepts
-Markdown, linked images and ZIP files by drop or file picker. Review the
-preview before importing. New entries start as drafts by default.
-Files flagged for embedded HTML or components stay in drafts for layout review, even when publishing the batch.
-Drafts and files with restricted visibility also stay unpublished. The button shows how many files will be published.
+1. Let local edits sync and pause editing and moderation. Choose **Settings → Data → Export backup**. Store the password separately. The encrypted ZIP includes content, revisions, redirects, site settings, images and comments.
+2. Initialize an independent empty site. Skip the sample draft and icon uploads. The destination must have no content, media or pending image deletions. Sign in as its administrator and choose **Restore backup** under **Settings → Data**.
+3. Verify the result. The destination retains its administrator and deployment secrets. After interruption, retry with the same archive or select **Clear incomplete restores**.
 
-Use **Pages** for an About page, a project portfolio or a collection. Public pages appear in the navigation for their language.
-When the page list is empty, **Start with an About page** opens a draft with your author name.
-
-For a VitePress blog, zip the post folders and referenced images together.
-For example, `docs/posts/2025/03/04-lake.md` and `docs/en/posts/2025/03/04-lake.md`
-form a translation pair. Put `/lake.png` in `docs/public/lake.png`. The preview
-flags files under `posts/drafts/`. After publication, supported old paths
-such as `/posts/2025/03/04-lake` redirect if the URL changed.
-
-**Settings → Data → Export Markdown and images** downloads an unencrypted ZIP.
-It includes the latest synced drafts, even private and trashed items, with
-relative links to the included images. Keep this file private.
-
-**Settings → Data** exports an encrypted ZIP with saved content, revisions,
-redirects, settings, images and comments.
-Keep the backup password separately.
-Initialize an empty destination, sign in and select **Restore backup** there.
-The destination keeps its administrator. Unsynced local edits and deployment
-secrets are excluded. Editor export still downloads a single Markdown file.
-
-## Check a build
-
-```sh
-pnpm verify
-pnpm exec playwright install chromium
-pnpm test:e2e
-```
-
-Browser tests start three local Workers with separate D1 and R2 storage for sample setup and
-the backup and restore drill. Set
-`PLAYWRIGHT_CHANNEL=chrome` to use an installed Chrome instead. Set
-`INKHERON_SAMPLE` to the path of a long Markdown article to replace the
-generated long-text test case. Use a non-sensitive local sample.
-
-This project is under development. Read the [deployment requirements](docs/implementation.md#deployment)
-before connecting a Cloudflare account. The source code is available under [MIT](LICENSE).
+[Development checks](docs/implementation.md#verification) · [MIT license](LICENSE)

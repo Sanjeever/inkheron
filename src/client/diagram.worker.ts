@@ -1,5 +1,5 @@
 import { renderMermaidSVG } from 'beautiful-mermaid'
-// ELK 在 Worker 内会接管 self.onmessage，显式使用其同步布局。
+// 防止 ELK 将图表 Worker 当成自己的布局线程，覆盖消息处理器。
 const scope = self
 scope.onmessage = ({ data }: MessageEvent<string>) => {
   try {

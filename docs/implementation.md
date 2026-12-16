@@ -1,248 +1,189 @@
 # Implementation
 
-[简体中文](implementation.zh-CN.md) · [Home](../README.md)
+[简体中文](implementation.zh-CN.md) · [User guide](../README.md) · [Changelog](../CHANGELOG.md)
 
 ## Runtime
 
-InkHeron runs one TanStack Start application on Cloudflare Workers.
-The Cloudflare Vite plugin stays on 1.x for Wrangler configuration support.
-Static Assets serves the client bundle. The Worker handles HTML, feeds,
-images and same-origin JSON requests. D1 owns the content. R2 stays private.
-There is no separate service or content management CLI.
+One TanStack Start application runs on Cloudflare Workers. Static Assets
+serves the client bundle. The Worker handles HTML, feeds, images and
+same-origin requests under `/api/v1`. D1 holds content, access rules and site
+settings. Private R2 keeps images behind the same access checks as the pages
+that reference them.
 
-- `src/server.ts` routes requests and applies response policies.
-- `src/server/auth.ts` verifies setup credentials and OPAQUE login proofs.
-- `src/server/content.ts` saves drafts, publishes revisions and filters reads.
-- `src/server/schema.ts` is the Drizzle schema. Generate migrations with
-  `pnpm db:generate --name <name>`. Apply local changes with `pnpm db:migrate`.
-- `src/routes/$.tsx` loads public data with a server function. The admin
-  application uses session-authenticated endpoints under `/api/v1`.
+The [build](../vite.config.ts) uses the Wrangler-compatible Cloudflare Vite
+plugin line so development and deployment share one binding configuration.
+Check that contract before changing the plugin's major version.
 
-## Admin navigation
+Reading pages use ordinary links. The server sends article HTML once and
+the [client](../src/client.tsx) hydrates the reading area from it. This
+keeps the admin router and a second copy of long articles out of the initial
+reading payload. The dashboard uses the full router so browser history can
+restore the editor or a specific settings tab.
 
-TanStack Router validates the `tab`, `section` and `edit` search parameters on
-`/admin`. For example, `/admin?tab=settings&section=account` opens the account settings
-after sign-in. Draft links use the translation ID. Browser Back attempts to
-save pending editor changes before leaving. Lists adjust page size to the
-viewport and use the existing offset queries.
+## Local development
 
-## Publication
+Use the Node.js version in [CI](../.github/workflows/verify.yml) and the pnpm
+version in [package.json](../package.json). From a fresh checkout run
 
-A content ID groups translations. Each language has a separate draft, URL,
-revision history and publication time. A draft update requires the current
-version. A conflicting write returns HTTP 409. The editor stores local changes
-in IndexedDB after 300 ms and attempts a sync after five seconds of inactivity
-or 30 seconds of continuous input. An open editor can keep working offline.
-Each draft stores `draft_visibility`, `draft_password_listed` and nullable `draft_publish_at`
-(epoch milliseconds). Saving these leaves reader access unchanged. The editor
-keeps a new reading password in memory until publication.
+```sh
+pnpm install --frozen-lockfile
+pnpm start:local
+```
 
-The editor previews Markdown locally. At publication the Worker renders the
-source again with raw HTML disabled, rather than accepting client HTML.
-It stores the revision, HTML, attachment references and published pointer in
-one D1 batch. The latest 20 published revisions are kept per translation.
-The renderer currently limits source to 1.5 MB and output to 1.95 MB.
-The production CPU cost of rendering long articles still needs measurement.
+[Local setup](../scripts/init-local.mjs) creates `.dev.vars` if missing,
+applies local migrations and opens `/admin`. Use `INKHERON_SETUP_KEY` from
+that file to initialize the administrator. Keep the file private. An existing
+password depends on the original `OPAQUE_SERVER_SETUP`.
 
-Public queries check the current pointer, trash state, visibility and time.
-Unlisted posts are readable by URL. Private content is available in the editor.
-Requests for images check the live references before reading R2. An image
-shared by several posts stays visible while a public or unlisted post uses it.
-The Worker reads visibility from D1 before consulting the Cache API. The
-internal cache holds rendered HTML by immutable revision ID and published
-images by object ID for up to a day. Republishing selects a different revision
-and withdrawal closes access immediately. Responses to browsers use
-`no-store`. The Server-Timing header reports render and media cache hits.
+For separate storage, run `pnpm init:local` if the file is absent. Run
+`pnpm exec wrangler d1 migrations apply DB --local --persist-to <directory>`,
+set `INKHERON_STATE_DIR` to that directory and run `pnpm dev`.
 
-The home page and archive use a 15-item cursor ordered by publication
-time and translation ID. Feeds select five posts. Search uses D1 FTS5 with
-trigrams and a quoted literal query. One or two characters use substring
-matching. The search API takes `locale` and `q` and returns up to 20 titles,
-paths, IDs and excerpts. Publication triggers maintain the index. Reads check
-the current revision, date, visibility and language again.
+**Destructive reset.** Stop the development server before running
+`pnpm reset:local`. It permanently deletes the default database and uploads
+in `.wrangler/blog`, preserves `.dev.vars` and restarts with a fresh database.
+It refuses to run with `INKHERON_STATE_DIR` set.
 
-Uploads accept PNG, JPEG, GIF, WebP and AVIF up to 10 MiB. The server compares
-the detected format and dimensions with the declared type and checks the byte
-count. This checks image headers without decoding all pixels. Each scan in
-**Media → Cleanup** fetches up to 25 files. Deletion checks site icons, drafts and retained revisions
-again in D1. If R2 deletion fails, scan again to retry the pending deletion.
-Local-only drafts on other devices cannot be checked.
+## Database upgrades
 
-In **Settings → Site**, choose a logo and a favicon independently. Both use
-the media formats and size limit above. Square PNGs work well at small sizes.
-Preview changes locally, then select **Save** to upload the images and publish
-the settings. **Restore default** takes effect on save. The admin area keeps
-the InkHeron icons. Each active site image is public, including on password
-prompts. Replaced images stay in Media and follow their remaining references.
+The rolling compatibility baseline is [775c6ce](https://github.com/Sanjeever/inkheron/commit/775c6ce).
+Earlier development databases and backups missing password listing fields
+are incompatible. Preserve the originals for a separate migration.
 
-## Protected posts and URLs
+Update the [Drizzle schema](../src/server/schema.ts), run
+`pnpm db:generate --name <name>` and inspect the SQL. Preserve applied
+[migrations](../migrations), including custom triggers. Use `pnpm db:migrate`
+for the default local database.
 
-When publishing with a password, the Worker copies the saved draft's
-`draft_password_listed` flag to `password_listed`. A value of `1` lists posts
-on the home page and in the archive, and pages in the navigation for their language.
-Lists show a lock, title, URL and publication date for posts. The query omits
-protected descriptions, tags and attachments. Tag indexes include public content only.
+Users may skip many commits. The [database tests](../tests/database.test.ts)
+cover empty installation and upgrades from a populated baseline. Keep the
+previous Worker functional against the new schema. Deployment can fail after
+D1 succeeds, and rolling back a Worker leaves the migrated schema in place.
 
-The browser derives a reading key with PBKDF2-SHA-256, 600,000 iterations and
-a fresh salt per password. D1 stores a digest. The derived proof is sensitive.
-Use HTTPS and keep request bodies out of logs. After a rate-limited unlock,
-an HttpOnly cookie identifies the browser. D1 grants access per translation
-for 24 hours. Changing the password, withdrawing, trashing or changing
-visibility revokes access. A shared image remains accessible through any
-other visible reference. Locked HTML excludes the title, body and attachments.
+## Publication and access
 
-Post paths end in `{slug}`. Optional `{year}`, `{month}` and `{day}` segments
-use the publication date in the site time zone. A D1 trigger reserves old
-paths for the same translation. A 308 redirect resolves the current address
-directly and stops when the destination becomes unavailable. Protected,
-unlisted and private posts stay out of the sitemap, feeds and public search.
-Public pages include canonical and social metadata. Public translations
-include absolute language alternates.
+Translations share a content ID. Each has its own draft, URL, publication
+time and revision history. The [editor](../src/client/editor.tsx) keeps local
+changes in IndexedDB and attempts server saves after a pause, periodically
+during editing and when connectivity returns. A stale draft version produces
+HTTP 409 so another session cannot silently overwrite newer work.
 
-## Backup and restore
+The Worker renders Markdown with raw HTML disabled because client HTML is
+untrusted. A single D1 batch publishes the revision, HTML, image references
+and current pointer together. See the [publication code](../src/server/content.ts)
+for retention and render limits and the [shared schemas](../src/shared/content.ts)
+for draft limits and permalink rules.
 
-The browser creates a password-encrypted `inkheron-1` ZIP. Entries contain a
-manifest, drafts, revision sources and original media. The manifest includes
-reading password digests and salts. File names expose opaque IDs. Keep the
-archive private. The administrator, session records, reader grants, recovery
-code and Worker secrets stay outside the archive.
+Public reads check the current revision, publication time, trash state and
+visibility. Listed password-protected entries expose a link and title, plus
+a date for posts. Search, tags, sitemaps and feeds exclude protected,
+unlisted and private content. Old paths remain reserved for the translation.
+A 308 redirect points directly to the current path while it is accessible.
 
-The manifest requires feature flags, record counts and both site image fields
-(`logo_id`, `favicon_id`). Each holds a media ID or `null` for the default.
-New backups include `site.show_attribution` (0 or 1). Earlier `inkheron-1`
-archives without the field restore with the footer credit enabled.
-Each translation requires its discussion setting, import key and `password_listed`.
-Drafts require visibility, publication time and `draft_password_listed`.
-Encrypted pages store 20 comments each, including read state. Restore rebuilds
-tags and image references from revisions. Pause edits and moderation during export.
-The final transaction checks counts, parent links and the empty destination,
-including independent uploads.
+The browser [derives a key](../src/shared/reader-key.ts) with a fresh salt for
+each new reading password. D1 stores a digest. Treat proofs as sensitive,
+use HTTPS and keep request bodies out of logs. An HttpOnly cookie identifies
+the browser. [Grants](../src/server/reader.ts) apply per translation.
+[Triggers](../migrations/0001_triggers.sql) revoke them on password change,
+withdrawal, trash or a change away from password protection.
 
-Use a newly initialized destination with its own D1 database and R2 bucket.
-The Worker checks each record, validates images, regenerates HTML from
-Markdown and stages data before committing the D1 changes in a single batch.
-The transaction checks that the site is still empty and rebuilds publication
-pointers and search indexes. After interruption retry the same file or use
-**Clear incomplete restores** in Settings. Check pending image deletions if
-R2 cleanup fails. Allow space for both staged and final data, plus the ZIP
-in browser memory. Test with representative data before a large restore.
+Access checks precede [cache reads](../src/server/cache.ts). Immutable revision
+and object IDs allow reuse without caching permission decisions. Browser
+responses for pages and images use `no-store`. Server-Timing reports render
+and media cache hits. A shared image stays accessible through any other
+authorized reference, including an active site icon.
 
-## Comments
+The home page and archive use publication time and translation ID as a cursor
+so ties have a stable order. Search uses quoted FTS5 trigram queries and
+substring matching for shorter terms. [Search and listings](../src/server/content.ts)
+check language and visibility even when an index already contains the text.
+Public articles expose canonical URLs, social metadata and alternates for
+public translations through the [reading route](../src/routes/$.tsx).
 
-Only public, live translations accept comments. Guests submit plain text for
-approval. The COMMENT_LIMIT binding allows six submissions per minute per IP
-at each location. IPs are not stored in D1. To require [Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/),
-set TURNSTILE_SITE_KEY and the TURNSTILE_SECRET Worker secret together.
-Siteverify checks the challenge, hostname and action. Guest rows double as
-notifications, with a read timestamp independent of approval.
+Markdown previews run off the main thread. [Mermaid diagrams](../src/client/diagrams.ts)
+use a separate, time-limited worker and render SVGs as images. The source
+remains readable if rendering fails.
 
-## Imports
+## Images and comments
 
-Import up to 100 Markdown files and their local images in one batch. ZIP and
-loose inputs share a 64 MiB expanded budget and 300 files. YAML fields include
-title, slug, description, tags, type, language, date and published_at. Use ISO
-dates with an offset or epoch milliseconds. Match translation_key or id, or
-pair `story.en.md` and `story.zh-CN.md`. Relative inline Markdown image links
-resolve within the package. Remote URLs are left alone. The preview checks
-language, slug, current and historical paths. Re-import never updates a draft.
-The importer flags HTML blocks and inline tags outside code and saves these files as drafts for review.
-Markdown exports contain the current working copy with `draft: true`, `visibility` and `password_listed` (0 or 1). Batch publication skips drafts and any entry whose visibility is restricted. Reading passwords stay out of Markdown.
-Retry failed rows in the same tab. A failed publication keeps the saved draft.
-Review unused uploads if an import is abandoned.
+The [upload policy](../src/shared/images.ts) applies to logos, favicons and
+article images. The [media handler](../src/server/media.ts) checks byte count,
+headers, dimensions and declared type without decoding every pixel. Deleting
+a translation leaves uploads available for reuse. Cleanup checks site icons,
+synced drafts and retained revisions. If R2 deletion fails, scan again and
+select the pending image to retry deletion.
 
-VitePress archives can pair `posts/` with `en/posts/` under the same root.
-Matching paths use Chinese and English unless metadata overrides the language.
-Site-relative image links also resolve under the root's `public/` directory.
-Files under `posts/drafts/` are excluded. For posts, paths of up to 512
-characters with letters, digits and hyphens in each segment can be reserved
-in `path_history` without the Markdown extension. A redirect requires a
-published destination that passes the usual access checks.
+Comments require a live public translation with both site and entry comments
+enabled. Approval and read state are independent. [Moderation](../src/server/comments.ts)
+uses the per-location IP limiter in [Wrangler](../wrangler.jsonc) without
+storing IPs in D1. To require [Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/),
+configure `TURNSTILE_SITE_KEY` and the Worker secret `TURNSTILE_SECRET` together.
+The Worker checks the challenge, hostname and action. Partial configuration
+blocks submissions.
 
-## Writing and reading
+## Imports and backups
 
-Markdown preview runs in a browser worker. Mermaid fences start a separate
-worker on demand. Supported beautiful-mermaid diagrams render as isolated SVG
-images. Unsupported input and blocks over 12,000 characters retain source.
-Revision tags are indexed at publication. Public tag directories require a
-current, public, due revision outside Trash. Deleting a translation detaches
-its uploads. Unreferenced files can then be deleted in Media.
+[Import preparation](../src/client/import-files.ts) defines file limits,
+path checks and language inference. Front matter takes precedence over file
+suffixes and directory conventions. Use `language` and a common `translation_key`
+or `id` to pair translations in one batch. Use an ISO timestamp with a time
+zone or Unix milliseconds for `published_at` or `date`. See the [VitePress
+examples](../tests/content.test.ts) for pairing, images and excluded drafts.
+The server [checks conflicts](../src/server/imports.ts) again before saving.
 
-Live preview is the default. CodeMirror styles visible text and displays
-images and editable table rows. Active lines reveal text formatting markers.
-Source exposes all Markdown. Switching modes preserves the document and undo
-history. Use Split or Preview for the full Markdown renderer.
+[Markdown export](../src/client/files.ts) marks working copies as drafts,
+preserves visibility and listing preferences and omits reading passwords.
+For history and settings, follow the [backup guide](../README.md#backup-and-restore).
+The [archive schema](../src/shared/archive.ts) defines the manifest and counts.
+Earlier `inkheron-1` archives without `show_attribution` restore with credit enabled.
+File names reveal opaque IDs. The manifest contains reading password digests
+and salts, so keep the archive private.
 
-Reading settings apply to article text. Font, size adjustment, line spacing and
-desktop width are saved in this browser. Leaving a long article partway through
-saves a relative position per translation. Returning readers can resume or
-clear it. A link to a specific heading takes precedence. The desktop outline
-tracks headings and becomes a collapsible contents list on narrow screens.
+[Restore](../src/server/backup.ts) stages validated records, rebuilds HTML
+from Markdown and commits D1 changes in one batch. The database rechecks
+destination emptiness, counts and references. R2 writes occur separately.
+Allow space for staged and final data and enough browser memory for the ZIP.
+Test large restores with representative data in isolation.
 
 ## Deployment
 
-Connect [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) to your GitHub fork.
-The maintainer's site `fromlian.top` uses the upstream `Sanjeever/inkheron` repository directly.
-Keep custom domains in Cloudflare. Select `main` as the production branch and disable preview builds
-unless you have isolated preview storage. GitHub verification and Workers Builds run independently.
-Test changes before merging. Workers Builds provides `WORKERS_CI_COMMIT_SHA` for the build identifier.
+Follow the [installation steps](../README.md#start-on-cloudflare) for resource
+names and build commands. The intended production source for `fromlian.top`
+is **Sanjeever/inkheron → main**. Other owners connect their forks.
+Verify the Git connection, production branch and domains in Cloudflare.
 
-Use Node.js 24 and the pnpm version in `package.json`. Match the Worker name to
-`wrangler.jsonc`. Before connecting the repository, create `inkheron-db` (D1 binding `DB`)
-and `inkheron-media` (private R2 binding `MEDIA`). Keep `AUTH_LIMIT` and `COMMENT_LIMIT`.
-For a second site in the same account, choose distinct Worker, database and bucket names
-and update those names in your fork. Preserve the binding names. Check the target database
-and bucket before the first build. Give the deployment token access to migrate D1 and deploy the Worker.
+Keep [binding names](../wrangler.jsonc) stable. For multiple sites in one
+account, give each Worker, database and bucket distinct names and reflect
+them in the corresponding fork. Check the target resources and the build
+token's D1 migration and deployment permissions before connecting Git.
+Use separate storage and secrets for staging or previews.
 
-Leave the build command empty. Use `pnpm run deploy` as the production deploy command.
-It builds once, applies pending remote D1 migrations and deploys the Worker on success.
-Never run it for local tests. If deployment fails after migration, check the build logs
-and fix the deployment. Rolling back Worker code leaves the database at its migrated schema.
+[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+runs independently of GitHub checks. Test before merging. The [deployment
+script](../package.json) applies remote migrations before publishing.
+Never run it during local verification. The build uses `WORKERS_CI_COMMIT_SHA`
+when available to identify deployed code.
 
-The rolling baseline is [775c6ce](https://github.com/Sanjeever/inkheron/commit/775c6ce).
-Keep applied migrations immutable and append new ones. Cover both a fresh database and a populated
-baseline in tests. Plan schema changes so the previous Worker continues to serve requests
-during migration. For staging, use a separate Worker, database, bucket and secrets.
+Generate production secrets independently of local development. Registration
+submits the setup key. The OPAQUE server setup goes directly into Worker secrets.
+[Vite](../vite.config.ts) extracts the embedded OPAQUE Wasm for static loading
+on Workers. Recheck that adapter and login tests on dependency upgrades.
+Changing credentials invalidates sessions, pending challenges and the recovery code.
 
-On an empty site, `/admin` lists missing secret names and can generate their values in memory. The generated server setup stays in the browser until the owner copies it to Cloudflare. Only the setup key is submitted to InkHeron during registration.
+## Verification
 
-Generate fresh production secrets independently of the development file.
-Store a random 32-byte setup key as `INKHERON_SETUP_KEY` and the output
-of `pnpm exec opaque create-server-setup` as `OPAQUE_SERVER_SETUP`.
-Use the Cloudflare dashboard to manage these secrets. Keep the latter stable.
-Remove the setup key after installing the site. Protect the server setup
-and database backups separately.
+Follow the [CI workflow](../.github/workflows/verify.yml) for installation,
+checks, Chromium setup and browser tests. Skip secret initialization when
+`.dev.vars` already exists. [Playwright](../playwright.config.ts) uses isolated
+local Workers for publishing, restore and sample setup. Set `PLAYWRIGHT_CHANNEL=chrome`
+to use installed Chrome. Set `INKHERON_SAMPLE` to a non-sensitive long Markdown
+file to override the generated article.
 
-The OPAQUE distribution embeds Wasm. Vite extracts that asset for static
-loading on Workers. Check the adapter and rerun the login tests on upgrades.
-Passwords are stretched on the client. The server stores a registration
-record, short-lived single-use challenges and hashed session tokens.
-Changing a password or issuing a recovery code requires a fresh password
-proof. A single random 192-bit code is valid until used, replaced or a
-password change. D1 stores its SHA-256 digest. Credential changes revoke
-sessions, invalidate pending challenges and advance the credential version.
-
-## Resource budget
-
-The public client hydrates the reading area directly. The full router starts
-in the admin area. The browser test measures requested JS files and inline
-scripts compressed with gzip against a 100,000-byte limit. It also checks
-that long article text occurs once in the HTML.
-
-Budget ordinary reads against [Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
-[D1 usage](https://developers.cloudflare.com/d1/platform/pricing/) and
-[R2 Standard usage](https://developers.cloudflare.com/r2/pricing/).
-At 10,000 article views per day with two uncached images per view, expect
-30,000 Worker requests per day and up to 600,000 R2 reads over 30 days for
-that traffic. Other routes, uploads, bots and storage use additional quota.
-Cache hits still need D1 permission checks. In staging, record D1 rows read
-and written, database size including FTS and revision history, R2 operations
-and stored bytes. Check Worker CPU separately for reads, login and publishing.
-Local timings include emulation overhead. They cannot establish billed CPU
-or guarantee zero cost.
-
-## Remaining milestones
-
-1. Measure Worker CPU, compressed JS, D1 reads and R2 operations in staging.
-   Target 5 ms P95 for ordinary article requests and 100 KB gzip of initial
-   JS. Check long posts, authentication and the free plan limits separately.
-2. Repeat the local recovery drill in staging with representative data.
+The [publishing test](../tests/publishing.spec.ts) enforces a gzip budget for
+reading scripts and checks that long article text occurs once in HTML.
+Local tests cannot predict hosting cost. In staging, measure CPU for ordinary
+reads (target p95 of 5 ms), long posts, sign-in and publishing. Check
+[Worker limits](https://developers.cloudflare.com/workers/platform/limits/),
+[D1 rows and storage](https://developers.cloudflare.com/d1/platform/pricing/)
+and [R2 operations](https://developers.cloudflare.com/r2/pricing/). Even a
+cached image request performs a D1 permission check.

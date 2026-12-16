@@ -1,189 +1,137 @@
 # 实现说明
 
-[English](implementation.md) · [首页](../README.zh-CN.md)
+[English](implementation.md) · [使用指南](../README.zh-CN.md) · [更新日志](../CHANGELOG.zh-CN.md)
 
 ## 运行架构
 
-InkHeron 在 Cloudflare Workers 上运行单个 TanStack Start 应用。为沿用 Wrangler 配置，
-Cloudflare Vite 插件使用 1.x。Static Assets 分发客户端资源，Worker 处理 HTML、
-订阅、图片和同源 JSON 请求。D1 保存内容，R2 保持私有。当前没有独立服务和内容管理 CLI。
+InkHeron 在 Cloudflare Workers 上运行一个 TanStack Start 应用。Static Assets 分发客户端资源，
+Worker 处理 HTML、订阅、图片和同源 `/api/v1` 请求。D1 保存内容、访问规则和站点设置。
+R2 保持私有，让图片与引用它的页面遵循相同的权限检查。
 
-- `src/server.ts` 分发请求并设置响应策略。
-- `src/server/auth.ts` 校验初始化密钥和 OPAQUE 登录凭据。
-- `src/server/content.ts` 负责草稿、发布和可见性过滤。
-- `src/server/schema.ts` 定义 Drizzle 数据表。通过 `pnpm db:generate --name <name>`
-  生成迁移，执行 `pnpm db:migrate` 应用到本地。
-- `src/routes/$.tsx` 通过 Server Function 读取公开内容。后台使用
-  `/api/v1` 下的会话认证接口。
+[构建](../vite.config.ts) 采用支持 Wrangler 配置的 Cloudflare Vite 插件版本，
+让开发和部署共用同一份绑定配置。跨主版本升级前需确认这一点。
 
-## 后台导航
+阅读页使用普通链接。[客户端](../src/client.tsx) 复用服务端已输出的文章 HTML，
+避免首屏加载后台路由或重复传输长文。后台使用完整路由，浏览器前进和后退可以回到编辑器或指定设置页。
 
-TanStack Router 校验 `/admin` 的 `tab`、`section` 和 `edit` 查询参数。
-例如，登录后访问 `/admin?tab=settings&section=account` 可直接管理账户。
-草稿地址使用翻译 ID。通过浏览器后退离开编辑器时，先尝试保存未同步修改。
-列表根据窗口大小调整每页条数，沿用按偏移量分页的查询。
+## 本地开发
 
-## 发布流程
+Node.js 版本参照 [CI](../.github/workflows/verify.yml)，pnpm 版本见 [package.json](../package.json)。
+首次克隆后执行
 
-同一内容的翻译共用内容 ID。每种语言独立管理草稿、URL、历史版本和发布时间。
-更新草稿必须提交当前版本号，写入冲突返回 HTTP 409。编辑器在停顿 300ms 后将修改
-保存到 IndexedDB，在停顿 5 秒或持续输入 30 秒后尝试同步。已打开的编辑器可断网写作。
-草稿独立保存访问权限 `draft_visibility`、是否公开列出 `draft_password_listed` 和可空的发布时间 `draft_publish_at`（Unix 毫秒）。
-保存草稿不会改变读者的访问权限。新阅读密码在发布前暂存在编辑器内存中。
+```sh
+pnpm install --frozen-lockfile
+pnpm start:local
+```
 
-编辑器在本机预览 Markdown。发布时 Worker 从源文重新渲染并禁用原始 HTML，
-避免直接信任客户端提交的 HTML。版本、渲染结果、图片引用和发布指针在同一个 D1
-批次中写入，每种语言保留最近 20 个发布版本。当前源文上限 1.5MB，渲染产物上限
-1.95MB。长文发布消耗的生产 CPU 时间仍待实测。
+[本地初始化](../scripts/init-local.mjs) 在缺少 `.dev.vars` 时生成该文件，执行本地迁移并打开 `/admin`。
+使用其中的 `INKHERON_SETUP_KEY` 创建管理员。请妥善保管此文件，现有密码凭据依赖原来的 `OPAQUE_SERVER_SETUP`。
 
-公开查询统一检查发布指针、回收站、可见性和发布时间。不公开列出的文章可通过链接访问，
-私密内容在编辑器中查看。读取 R2 图片前检查线上引用。多个文章共享图片时，只要仍有公开或
-不公开列出的文章使用图片，该图片仍可访问。Worker 先查询 D1 校验权限，再读取 Cache API。
-内部缓存以不可变的版本 ID 和文件 ID 区分正文及图片，最多保留一天。重新发布会切换版本，
-撤回后立即停止访问。浏览器响应采用 `no-store`。Server-Timing 标记正文和图片缓存命中情况。
+使用独立存储时，若缺少密钥文件，先执行 `pnpm init:local`。运行
+`pnpm exec wrangler d1 migrations apply DB --local --persist-to <目录>`，
+将 `INKHERON_STATE_DIR` 设为同一目录后运行 `pnpm dev`。
 
-首页和归档按发布时间与翻译 ID 进行游标分页，每页 15 条。订阅源取最新 5 篇文章。
-搜索使用 D1 FTS5 三字符索引，按字面量匹配。输入一两个字符时使用子串匹配。
-搜索接口接收 `locale` 和 `q`，最多返回 20 条标题、路径、ID 和摘要。发布触发器维护索引，
-查询时再次检查当前版本、日期、权限和语言。
+**重置会永久删除数据。** 停止开发服务后再运行 `pnpm reset:local`。
+该命令删除 `.wrangler/blog` 中的数据库和上传文件，保留 `.dev.vars`，重新建库并启动服务。
+设置了 `INKHERON_STATE_DIR` 时，重置命令会提前退出。
 
-支持上传不超过 10 MiB 的 PNG、JPEG、GIF、WebP 和 AVIF。服务端检查实际字节数、文件头、
-尺寸和声明类型，不进行完整像素解码。「媒体库 → 图片清理」每次扫描返回至多 25 张未引用图片。
-删除时 D1 再次检查站点图标、草稿与保留的历史版本。R2 删除失败时可重新扫描并重试待删除项。
-其他设备上尚未同步的草稿无法参与检查。
+## 数据库升级
 
-在「设置 → 站点」中分别选择站点 Logo 和浏览器图标，格式与大小限制同上。建议使用正方形 PNG。
-选择后可在本地预览，点击「保存」后上传图片并公开使用。「恢复默认」也在保存后生效。
-后台保留 InkHeron 图标。当前站点图标可公开访问，密码保护页也会显示。
-更换后原图保留在媒体库，访问权限取决于其他引用。
+滚动更新以 [775c6ce](https://github.com/Sanjeever/inkheron/commit/775c6ce) 为兼容起点。
+缺少密码内容列出设置的早期开发数据库和备份与此基线不兼容，请保留原件，另行安排迁移。
 
-## 密码文章和链接
+修改 [Drizzle 表定义](../src/server/schema.ts)，运行 `pnpm db:generate --name <name>` 并检查 SQL。
+保留已应用的[迁移](../migrations)及自定义触发器。默认本地数据库用 `pnpm db:migrate` 应用待执行迁移。
 
-以「凭密码访问」发布时，Worker 将已保存草稿的 `draft_password_listed` 写入 `password_listed`。
-值为 `1` 时，首页和归档显示文章标题、链接、锁图标和日期，对应语言的导航显示页面标题、链接和锁图标。
-列表查询排除密码内容的摘要、标签和附件。标签索引仅展示公开内容。
+站长可能跳过多个提交。[数据库测试](../tests/database.test.ts) 同时覆盖空库安装和已有数据的基线升级。
+D1 迁移成功后仍可能部署失败，回退 Worker 也不会撤销迁移，因此旧 Worker 必须能在新表结构上继续运行。
 
-浏览器使用 PBKDF2-SHA-256 迭代 600,000 次，每次设置密码都生成新盐值。D1 存储摘要。
-派生后的凭据也属于敏感信息，请使用 HTTPS，避免记录请求正文。解锁接口有限流，
-验证通过后使用 HttpOnly Cookie 标识浏览器。D1 按翻译版本授权 24 小时。
-改密、撤回、移入回收站或改变可见性时撤销授权。图片若被其他可见文章引用，
-仍可通过那些文章访问。锁定页面不包含文章标题、正文或附件。
+## 发布与访问
 
-文章地址以 `{slug}` 结尾，日期段 `{year}`、`{month}`、`{day}` 取站点时区下的发布时间。
-D1 触发器将旧地址保留给原语言版本。旧地址通过 308 直接跳转到当前地址，
-目标不可访问时停止跳转。站点地图、订阅和公开搜索排除密码文章、未列出及私密文章。
-公开页面输出规范链接和社交分享信息，已公开的翻译版本使用绝对地址互相标注。
+各语言版本共享内容 ID，分别维护草稿、地址、发布时间和历史版本。
+[编辑器](../src/client/editor.tsx) 用 IndexedDB 保存本地修改，在停顿、持续编辑期间和恢复联网时尝试同步。
+草稿版本过期时返回 HTTP 409，避免其他会话覆盖新修改。
 
-## 备份和恢复
+客户端 HTML 不可信，Worker 在发布时禁用原始 HTML，重新渲染 Markdown。
+历史版本、HTML、图片引用和当前发布指针在同一个 D1 批次中写入。
+版本保留数量和渲染结果大小限制见[发布逻辑](../src/server/content.ts)，草稿大小和链接模板规则见[共享校验](../src/shared/content.ts)。
 
-浏览器生成密码加密的 `inkheron-1` ZIP，包含清单、草稿、历史版本源文及图片原件。
-清单包含阅读密码的摘要和盐值，文件名可见记录 ID，请妥善保管压缩包。
-管理员、会话、读者授权、恢复码及 Worker 密钥均不在备份内。
+前台读取检查当前发布版本、发布时间、回收站状态和访问权限。公开列出的密码内容会显示链接和标题，
+文章还显示日期。搜索、标签、站点地图和订阅排除密码保护、持链接可见及私密内容。
+旧地址保留给原语言版本，目标可访问时通过 308 直接跳转到当前地址。
 
-清单必须包含功能开关、记录数量和站点图标字段 `logo_id`、`favicon_id`。
-两个字段分别保存媒体 ID，使用默认图标时填 `null`。新备份写入 `site.show_attribution`（0 或 1），
-恢复早期缺少此字段的 `inkheron-1` 备份时默认开启页脚署名。
-每个翻译必须包含评论开关、导入标识和 `password_listed`。
-草稿必须包含访问权限、发布时间和 `draft_password_listed`。
-评论和已读状态按每页 20 条加密保存。标签和媒体引用由历史版本重建。
-导出期间暂停编辑和审核。最终事务检查条数、回复关系和目标站点空置状态，独立上传的媒体也参与检查。
+浏览器为每次设置的新阅读密码生成随机盐并[派生密钥](../src/shared/reader-key.ts)，D1 保存摘要。
+验证凭据属于敏感信息，应使用 HTTPS 并避免记录请求正文。HttpOnly Cookie 标识浏览器，
+[授权](../src/server/reader.ts) 按语言版本生效。改密、撤回、移入回收站或取消密码保护时，
+[触发器](../migrations/0001_triggers.sql) 会撤销授权。
 
-目标站点需完成初始化，并使用独立的 D1 和 R2。Worker 逐条检查记录和图片，
-从 Markdown 重新渲染 HTML 并暂存。最后的 D1 批次在同一事务内确认站点仍为空，
-恢复发布指针并重建搜索索引。中途断开后可用同一份文件重试，或在设置页选择
-「清理未完成的恢复」。R2 清理失败时请检查待删除的图片。
-恢复期间需为暂存数据和正式数据同时预留空间，浏览器也需要容纳 ZIP。
-大规模恢复前请先用有代表性的数据演练。
+[读取缓存](../src/server/cache.ts) 前先检查权限。按不可变的版本和文件 ID 复用内容，避免缓存权限判断结果。
+页面和图片对浏览器使用 `no-store`，Server-Timing 标记正文和图片缓存命中情况。
+同一张图片仍可通过其他有权限的引用访问，包括当前站点图标。
 
-## 评论
+首页和归档按发布时间与语言版本 ID 分页，保证发布时间相同的文章顺序稳定。
+搜索用 FTS5 三字符索引做字面量查询，短词改用子串匹配。
+[搜索和列表](../src/server/content.ts) 即使命中索引也要核对语言和访问权限。
+[阅读页路由](../src/routes/$.tsx) 为公开文章输出规范链接、社交分享信息及其他公开译文的地址。
 
-可评论的内容必须已公开上线。访客提交纯文本，审核后展示。COMMENT_LIMIT 在各节点
-按 IP 限制每分钟 6 次，D1 不保存 IP。启用 [Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
-时一起设置 TURNSTILE_SITE_KEY 和 Worker 密钥 TURNSTILE_SECRET。Siteverify
-验证挑战、域名和动作。访客评论兼作后台通知，已读时间与审核状态分开保存。
+Markdown 预览在后台线程运行。[Mermaid 图表](../src/client/diagrams.ts) 使用有超时限制的独立线程，
+生成的 SVG 以图片方式显示，渲染失败时保留源码。
 
-## 导入
+## 图片与评论
 
-单批最多 100 篇 Markdown。ZIP 与散文件解压后合计不超过 64 MiB、300 个文件。
-YAML 支持 title、slug、description、tags、type、language、date、published_at。
-时间使用带时区的 ISO 日期或 Unix 毫秒。相同 translation_key 或 id 关联翻译，
-也可用 `story.en.md` 和 `story.zh-CN.md` 配对。包内相对路径的行内图片会上传到媒体库。
-保留外部链接。预览检查语言、slug、现有和历史路径。重复导入不会覆盖草稿。
-检测到代码以外的 HTML 块或行内标签时，导入器标记该文件，保留源码并存为草稿。
-导出的 Markdown 是当前草稿，带有 `draft: true`、`visibility` 和 `password_listed`（0 或 1），不包含阅读密码。批量发布会跳过草稿和限制访问的内容。
-在当前标签页重试失败项。发布失败时保留草稿，中断后可在媒体库检查未引用图片。
+站点图标和文章图片遵循同一套[上传限制](../src/shared/images.ts)。
+[媒体服务](../src/server/media.ts) 核对字节数、文件头、尺寸和声明类型，无需解码全部像素。
+永久删除语言版本后保留上传文件，便于复用。清理时检查站点图标、已同步的草稿和保留的历史版本。
+R2 删除失败时，重新扫描并选择待删除的图片重试。
 
-VitePress 压缩包中，同一根目录下的 `posts/` 与 `en/posts/` 按相对路径配对，
-默认分别识别为中文和英文，可通过文章元数据指定语言。以斜杠开头的图片地址也会在
-根目录下的 `public/` 中查找。`posts/drafts/` 下的文件会跳过。文章旧路径去掉 Markdown
-扩展名后，若总长不超过 512 个字符且各段由字母、数字或连字符组成，可在 `path_history`
-中预留。目标文章发布并通过访问检查后，旧地址才会重定向。
+只有已上线的公开内容同时开启全站和单篇评论时才能留言。审核与已读状态相互独立。
+[评论服务](../src/server/comments.ts) 使用 [Wrangler](../wrangler.jsonc) 中的限流器在各节点按 IP 限流，D1 不保存 IP。
+使用 [Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) 时同时配置
+`TURNSTILE_SITE_KEY` 和 Worker 密钥 `TURNSTILE_SECRET`。Worker 核对挑战结果、域名和动作。
+缺少其中任一项时，已启用的验证会阻止访客提交评论。
 
-## 写作与阅读
+## 导入与备份
 
-Markdown 预览在浏览器后台线程执行。Mermaid 围栏按需启动独立线程，将
-beautiful-mermaid 支持的图表显示为隔离的 SVG 图片。无法解析或超过 12000
-字符时保留源码。发布时按版本建立标签索引。标签目录按当前公开、已到发布时间且未移入回收站的版本生成。
-永久删除翻译后保留上传文件，可在媒体库删除无引用图片。
+[导入预处理](../src/client/import-files.ts) 定义文件限制、路径检查和语言推断规则。
+文首元数据优先于文件名后缀和目录约定。同批导入时，使用 `language` 和相同的 `translation_key`
+或 `id` 关联翻译。`published_at` 或 `date` 建议填写带时区的 ISO 时间或 Unix 毫秒。
+[VitePress 测试示例](../tests/content.test.ts) 覆盖翻译配对、图片路径和草稿排除。
+保存前服务端会[再次检查冲突](../src/server/imports.ts)。
 
-编辑器默认使用「即时渲染」。CodeMirror 为可见区域的文字应用样式，显示图片和可编辑的表格行。
-光标或选区所在行显示文字格式标记。「源码」显示全部 Markdown。切换模式会保留原文和撤销历史。
-查看完整渲染结果时，使用「分栏」或「预览」。
+[Markdown 导出](../src/client/files.ts) 将工作副本标记为草稿，保留访问权限和列出偏好，省略阅读密码。
+迁移历史版本和设置请参照[备份指南](../README.zh-CN.md#备份与恢复)。
+[备份格式](../src/shared/archive.ts) 定义清单和记录数量。早期 `inkheron-1` 缺少 `show_attribution` 时默认开启署名。
+文件名可见记录 ID，清单含阅读密码摘要和盐值，请妥善保管压缩包。
 
-阅读设置作用于文章正文。字体、字号调整量、行距和桌面行宽保存在当前浏览器。
-中途离开长文时，浏览器按语言版本记录相对位置。再次打开文章可继续阅读或清除记录，
-带章节锚点的链接优先定位到对应标题。桌面目录会跟随当前章节，窄屏使用可折叠目录。
+[恢复](../src/server/backup.ts) 时先暂存已校验的记录，从 Markdown 重建 HTML，再通过一个批次提交 D1 变更。
+数据库会再次检查目标站点是否为空、记录数量及引用关系。R2 写入单独进行。
+需为暂存数据和正式数据预留空间，浏览器内存也要能容纳 ZIP。大规模恢复前请在隔离环境中演练。
 
 ## 部署
 
-将 [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) 连接到自己的 GitHub Fork。
-维护者站点 `fromlian.top` 直接使用上游仓库 `Sanjeever/inkheron`。自定义域名由 Cloudflare 管理。
-生产分支选 `main`。未准备独立预览存储时，关闭预览构建。GitHub 验证与 Workers Builds 独立运行，
-合并前应完成测试。Workers Builds 提供的 `WORKERS_CI_COMMIT_SHA` 用于标识当前构建。
+资源名称和构建命令见[建站步骤](../README.zh-CN.md#在-cloudflare-建站)。
+`fromlian.top` 计划直接使用 **Sanjeever/inkheron → main**，其他站长连接自己的 Fork。
+仓库连接、生产分支和域名的实际状态以 Cloudflare 控制台为准。
 
-使用 Node.js 24 和 `package.json` 指定的 pnpm 版本。Worker 名称应与 `wrangler.jsonc` 一致。
-连接仓库前创建 D1 数据库 `inkheron-db`（绑定 `DB`）和私有 R2 存储桶 `inkheron-media`（绑定 `MEDIA`）。
-保留限流器 `AUTH_LIMIT` 和 `COMMENT_LIMIT`。同一账户部署多个站点时，为每个站点分配独立的
-Worker、数据库和存储桶名称，在 Fork 中同步修改资源名称，保留绑定名。首次构建前核对数据库和存储桶，
-确认部署令牌有权迁移 D1 和部署 Worker。
+保持[绑定名](../wrangler.jsonc)稳定。同一账户下的多个站点应使用不同的 Worker、数据库和存储桶名称，
+并在各自 Fork 中同步修改资源名称。连接 Git 前核对目标资源和构建令牌的 D1 迁移、部署权限。
+预发布或预览环境使用独立存储和密钥。
 
-构建命令留空，生产部署命令填 `pnpm run deploy`，一次构建后执行待处理的远程 D1 迁移，成功后发布 Worker。
-本地测试禁止运行此命令。若迁移成功后发布失败，查看构建日志并修复部署。回退 Worker 代码时数据库仍保留迁移后的结构。
+[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) 与 GitHub 检查独立运行，
+合并前应完成验证。[部署脚本](../package.json) 先执行远程迁移再发布，本地验证禁止运行。
+构建环境提供 `WORKERS_CI_COMMIT_SHA` 时，后台用它标识部署代码。
 
-滚动更新以 [775c6ce](https://github.com/Sanjeever/inkheron/commit/775c6ce) 为兼容起点。
-保留已应用的迁移，后续追加新迁移。测试覆盖空库安装和从已有数据的基线升级。
-调整表结构时确保旧 Worker 在迁移过程中仍可服务。预发布环境使用独立 Worker、数据库、存储桶和密钥。
+生产密钥应独立生成。注册时提交初始化密钥，OPAQUE 服务端密钥直接配置在 Worker 中。
+[Vite](../vite.config.ts) 提取 OPAQUE 内嵌的 Wasm，供 Workers 静态加载。
+升级依赖时检查此适配并重跑登录测试。修改密码后，旧会话、未完成的登录挑战和恢复码失效。
 
-空站点的 `/admin` 会列出缺少的密钥名，可在浏览器内存中生成对应的值。站长需将密钥复制到 Cloudflare。注册时浏览器向 InkHeron 提交初始化密钥，服务端密钥不随表单发送。
+## 验证
 
-生产密钥应独立于开发环境生成。用 32 字节随机值生成 `INKHERON_SETUP_KEY`，
-用 `pnpm exec opaque create-server-setup` 的输出配置 `OPAQUE_SERVER_SETUP`。
-通过 Cloudflare 控制台管理密钥。安装完成后移除初始化密钥，长期保留 OPAQUE 密钥。
-服务端密钥和数据库备份应分开保管。
+安装依赖、执行检查、准备 Chromium 和运行浏览器测试的顺序见 [CI 工作流](../.github/workflows/verify.yml)。
+已有 `.dev.vars` 时跳过密钥初始化。[Playwright](../playwright.config.ts) 用独立的本地 Worker 验证发布、恢复和示例初始化。
+设置 `PLAYWRIGHT_CHANNEL=chrome` 可使用已安装的 Chrome。设置 `INKHERON_SAMPLE` 为不含敏感信息的长篇 Markdown 文件路径可替换生成的测试文章。
 
-OPAQUE 依赖内嵌 Wasm，Vite 在构建时提取该资源供 Workers 静态加载。升级依赖时检查
-适配代码并重跑登录测试。密码派生在客户端完成，服务端保存注册记录、短期单次登录挑战和会话摘要。
-修改密码、生成恢复码均需重新验证当前密码。每次生成一个 192 位随机恢复码，D1 保存 SHA-256
-摘要。使用、更换恢复码或修改密码后旧码失效。密码变更时会撤销会话和未完成的登录挑战，
-并递增凭据版本。
-
-## 资源预算
-
-阅读页由客户端直接接管正文区域，后台加载完整路由。浏览器测试将实际请求的 JS 文件
-和内联脚本按 gzip 压缩后相加，预算为 100,000 字节。同时检查长文正文在 HTML 中只出现一次。
-
-按 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)、
-[D1 用量](https://developers.cloudflare.com/d1/platform/pricing/) 和
-[R2 标准存储用量](https://developers.cloudflare.com/r2/pricing/) 估算。
-假设每天有 1 万次文章浏览，每次额外请求两张未缓存图片，这部分流量每天产生 3 万次
-Worker 请求，30 天最多读取 R2 60 万次。其他页面、上传、爬虫与存储会额外消耗额度。
-缓存命中仍需 D1 鉴权。预发布环境需要记录 D1 读写行数、含索引和历史版本的数据库大小、
-R2 操作量与存储量。分别检查阅读、登录与发布的 Worker CPU。模拟器耗时包含本地运行开销，
-无法推算实际计费 CPU 或保证零费用。
-
-## 后续里程碑
-
-1. 在预发布环境测量 Worker CPU、压缩后 JS 体积、D1 读取和 R2 操作量。
-   普通文章请求 CPU P95 目标 5ms，首屏 JS 目标 100KB gzip。
-   单独检查长文章、认证和免费套餐限制。
-2. 用接近实际规模的数据在预发布环境复测备份恢复。
+[发布测试](../tests/publishing.spec.ts) 检查阅读页脚本的 gzip 体积和长文在 HTML 中出现的次数。
+本地测试无法推算托管费用。应在预发布环境测量普通阅读（CPU p95 目标 5ms）、长文、登录和发布的 CPU 时间。
+结合 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)、[D1 读写与存储](https://developers.cloudflare.com/d1/platform/pricing/)
+和 [R2 操作量](https://developers.cloudflare.com/r2/pricing/) 评估成本。即使图片命中缓存，仍需读取 D1 判断权限。

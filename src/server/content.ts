@@ -488,7 +488,7 @@ export async function searchPublic(lang: Locale, raw: string) {
     .regex(/^[^\0]*$/)
     .parse(raw)
   if (!query) return []
-  // trigram 至少需要三个字符。短词在当前语言的已发布文本中精确查找。
+  // trigram 至少需要三个字符，短词改用子串匹配。
   const indexed = Array.from(query).length >= 3
   const match = indexed
     ? 'publication_search match ?'

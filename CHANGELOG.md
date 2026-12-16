@@ -11,7 +11,7 @@
 
 ### Changed
 
-- Follow `main` for rolling updates. Connect Workers Builds to your fork and use **Sync fork → Update branch** when ready. Use `pnpm run deploy` to apply pending D1 migrations before deploying. See the [upgrade instructions](README.md#update-your-blog).
+- InkHeron now delivers rolling updates through `main`. [Sync your fork](README.md#update-your-blog) when ready to upgrade.
 
 ## [2026-12-15] · Rolling baseline
 
