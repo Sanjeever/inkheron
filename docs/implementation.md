@@ -139,7 +139,7 @@ path checks and language inference. Front matter takes precedence over file
 suffixes and directory conventions. Use `language` and a common `translation_key`
 or `id` to pair translations in one batch. Use an ISO timestamp with a time
 zone or Unix milliseconds for `published_at` or `date`. See the [VitePress
-examples](../tests/content.test.ts) for pairing, images and excluded drafts.
+examples](../tests/imports.test.ts) for pairing, images and excluded drafts.
 The server [checks conflicts](../src/server/imports.ts) again before saving.
 
 [Markdown export](../src/client/files.ts) marks working copies as drafts,

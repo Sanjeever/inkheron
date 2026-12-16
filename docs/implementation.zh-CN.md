@@ -99,7 +99,7 @@ R2 删除失败时，重新扫描并选择待删除的图片重试。
 [导入预处理](../src/client/import-files.ts) 定义文件限制、路径检查和语言推断规则。
 文首元数据优先于文件名后缀和目录约定。同批导入时，使用 `language` 和相同的 `translation_key`
 或 `id` 关联翻译。`published_at` 或 `date` 建议填写带时区的 ISO 时间或 Unix 毫秒。
-[VitePress 测试示例](../tests/content.test.ts) 覆盖翻译配对、图片路径和草稿排除。
+[VitePress 测试示例](../tests/imports.test.ts) 覆盖翻译配对、图片路径和草稿排除。
 保存前服务端会[再次检查冲突](../src/server/imports.ts)。
 
 [Markdown 导出](../src/client/files.ts) 将工作副本标记为草稿，保留访问权限。旧版密码草稿按私密内容导出。
