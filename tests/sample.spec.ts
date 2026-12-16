@@ -376,6 +376,13 @@ test('start writing on a single-language site and opt in to translations', async
     await expect(
       page.locator('article pre .hljs-keyword').first()
     ).toBeVisible()
+    const code = page.locator('article pre > code').first()
+    const copy = page.locator('article .copyCode').first()
+    await code.scrollIntoViewIfNeeded()
+    const before = await copy.boundingBox()
+    await code.evaluate(el => el.scrollBy(80, 0))
+    expect(await code.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+    expect((await copy.boundingBox())!.x).toBe(before!.x)
     await page.locator('article summary').click()
     await expect(page.locator('article details p')).toContainText('1 毫升')
   })

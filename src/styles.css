@@ -1688,6 +1688,9 @@ html:has(.reader) {
   right: 0;
   z-index: 4;
   width: min(326px, calc(100vw - 32px));
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 18px;
   display: grid;
   gap: 15px;
@@ -1861,6 +1864,7 @@ time {
 .byline {
   display: flex;
   flex-wrap: wrap;
+  overflow-wrap: anywhere;
   gap: 4px 12px;
   margin: 14px 0 28px;
   padding-bottom: 22px;
@@ -1939,13 +1943,17 @@ time {
   padding-block: 8px;
 }
 .reader .prose pre {
-  position: relative;
-  padding-right: 54px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding-right: 8px;
+}
+.reader .prose pre > code {
+  overflow-x: auto;
 }
 .copyCode {
-  position: absolute;
-  top: 6px;
-  right: 7px;
+  margin-top: -5px;
   color: var(--muted);
   font:
     12px 'Geist Variable',
@@ -1971,10 +1979,10 @@ time {
 .paper:has(.readerPages) footer {
   margin-top: 32px;
 }
-.byline {
+.byline.row {
+  flex-wrap: nowrap;
   gap: 16px;
   margin: 0 0 36px;
-  overflow-wrap: anywhere;
 }
 .byline img {
   flex: none;
@@ -2352,8 +2360,6 @@ html:has(dialog:modal) {
   .readingOptions {
     right: 10px;
     top: calc(100% - 6px);
-    max-height: calc(100dvh - 80px);
-    overflow: auto;
   }
 }
 @media (max-width: 760px) {
