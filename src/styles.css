@@ -1642,6 +1642,8 @@ html:has(.reader) {
   --muted: light-dark(#606963, #abb4ae);
   --line: light-dark(#e5e4dd, #333a36);
   --surface: light-dark(#f3f2ec, #202523);
+  --overlay: light-dark(#fffefa, #1c211f);
+  --raised: light-dark(#fffefa, #323b37);
   --accent: light-dark(#236761, #91cec3);
   --selected: light-dark(#e1efea, #253f3b);
 }
@@ -1938,6 +1940,7 @@ html:has(.reader) {
 }
 .byline {
   display: flex;
+  align-items: baseline;
   flex-wrap: wrap;
   overflow-wrap: anywhere;
   gap: 4px 12px;
@@ -1945,11 +1948,17 @@ html:has(.reader) {
   padding-bottom: 24px;
   border-bottom: 1px solid var(--line);
 }
+.byline > span {
+  color: var(--fg);
+  font-weight: 550;
+}
+.byline time {
+  font-variant-numeric: tabular-nums;
+}
 .byline a {
-  color: var(--muted);
+  color: var(--accent);
 }
 .byline a:hover {
-  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -2047,6 +2056,19 @@ html:has(.reader) {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--bg));
   color: color-mix(in srgb, var(--fg) 80%, var(--bg));
 }
+.reader .prose th {
+  background: var(--surface);
+  font-weight: 600;
+}
+.reader .prose table {
+  font-variant-numeric: tabular-nums;
+}
+.reader .prose .tip {
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg));
+}
+.reader .prose :is(li, summary)::marker {
+  color: var(--accent);
+}
 .reader .prose .captioned small {
   font: 13px/1.6 var(--sans);
   margin-top: 10px;
@@ -2090,6 +2112,7 @@ html:has(.reader) {
   margin-top: 32px;
 }
 .byline.row {
+  align-items: center;
   flex-wrap: nowrap;
   gap: 16px;
   margin: 0;

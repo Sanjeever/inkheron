@@ -341,9 +341,10 @@ function Paper({
           <>
             <h1>{article.title}</h1>
             <div className='byline'>
-              <span>
-                {site.author} · {date(article.published_at)}
-              </span>
+              <span>{site.author}</span>
+              <time dateTime={new Date(article.published_at).toISOString()}>
+                {date(article.published_at)}
+              </time>
               {Array.from(new Set(splitTags(article.tags))).map(s => (
                 <a key={s} href={base + '/tags/' + groupKey(s)}>
                   #{s}

@@ -459,5 +459,23 @@ test('start writing on a single-language site and opt in to translations', async
     await page.setViewportSize({ width: 1280, height: 850 })
     expect(await layout()).toMatchObject({ beside: true, overflow: false })
     await page.screenshot({ path: testInfo.outputPath('home-zh.png') })
+    const published = await story.locator('time').getAttribute('datetime')
+    await story.click()
+    await expect(page.locator('.byline time')).toHaveAttribute(
+      'datetime',
+      published!
+    )
+    await expect(page.locator('.desktopOutline nav')).toBeVisible()
+    await page.screenshot({
+      path: testInfo.outputPath('article-zh.png'),
+      animations: 'disabled',
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(page.locator('.inlineOutline summary')).toBeVisible()
+    await page.screenshot({
+      path: testInfo.outputPath('article-zh-dark.png'),
+      animations: 'disabled',
+    })
   })
 })
