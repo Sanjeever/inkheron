@@ -25,7 +25,7 @@ pnpm start:local
 ```
 
 [本地初始化](../scripts/init-local.mjs) 在缺少 `.dev.vars` 时生成该文件，执行本地迁移并打开 `/admin`。
-使用其中的 `INKHERON_SETUP_KEY` 创建管理员。请妥善保管此文件，现有密码凭据依赖原来的 `OPAQUE_SERVER_SETUP`。
+使用其中的 `OPAQUE_SERVER_SETUP` 创建管理员。请妥善保管此文件，现有密码凭据依赖原密钥。
 
 使用独立存储时，若缺少密钥文件，先执行 `pnpm init:local`。运行
 `pnpm exec wrangler d1 migrations apply DB --local --persist-to <目录>`，
@@ -54,22 +54,19 @@ D1 迁移成功后仍可能部署失败，回退 Worker 也不会撤销迁移，
 
 客户端 HTML 不可信，Worker 在发布时禁用原始 HTML，重新渲染 Markdown。
 历史版本、HTML、图片引用和当前发布指针在同一个 D1 批次中写入。
-版本保留数量和渲染结果大小限制见[发布逻辑](../src/server/content.ts)，草稿大小和链接模板规则见[共享校验](../src/shared/content.ts)。
+版本保留数量和渲染结果大小限制见[发布逻辑](../src/server/content.ts)，草稿大小和链接规则见[共享校验](../src/shared/content.ts)。
 
-前台读取检查当前发布版本、发布时间、回收站状态和访问权限。公开列出的密码内容会显示链接和标题，
-文章还显示日期。搜索、标签、站点地图和订阅排除密码保护、持链接可见及私密内容。
+前台读取检查当前发布版本、发布时间、回收站状态和访问权限。搜索、标签、站点地图和订阅仅收录公开内容。
 旧地址保留给原语言版本，目标可访问时通过 308 直接跳转到当前地址。
 
-浏览器为每次设置的新阅读密码生成随机盐并[派生密钥](../src/shared/reader-key.ts)，D1 保存摘要。
-验证凭据属于敏感信息，应使用 HTTPS 并避免记录请求正文。HttpOnly Cookie 标识浏览器，
-[授权](../src/server/reader.ts) 按语言版本生效。改密、撤回、移入回收站或取消密码保护时，
-[触发器](../migrations/0001_triggers.sql) 会撤销授权。
+旧版密码内容对读者保持不可见。编辑器将原先设置为密码访问的草稿按私密内容打开。
+重新发布时应用新的访问权限并清除原阅读凭据。
 
 [读取缓存](../src/server/cache.ts) 前先检查权限。按不可变的版本和文件 ID 复用内容，避免缓存权限判断结果。
 页面和图片对浏览器使用 `no-store`，Server-Timing 标记正文和图片缓存命中情况。
 同一张图片仍可通过其他有权限的引用访问，包括当前站点图标。
 
-首页和归档按发布时间与语言版本 ID 分页，保证发布时间相同的文章顺序稳定。
+首页按发布时间与语言版本 ID 分页，完整归档按年份分组。
 搜索用 FTS5 三字符索引做字面量查询，短词改用子串匹配。
 [搜索和列表](../src/server/content.ts) 即使命中索引也要核对语言和访问权限。
 [阅读页路由](../src/routes/$.tsx) 为公开文章输出规范链接、社交分享信息及其他公开译文的地址。
@@ -77,18 +74,12 @@ D1 迁移成功后仍可能部署失败，回退 Worker 也不会撤销迁移，
 Markdown 预览在后台线程运行。[Mermaid 图表](../src/client/diagrams.ts) 使用有超时限制的独立线程，
 生成的 SVG 以图片方式显示，渲染失败时保留源码。
 
-## 图片与评论
+## 图片
 
-站点图标和文章图片遵循同一套[上传限制](../src/shared/images.ts)。
+站点图标、头像和文章图片遵循同一套[上传限制](../src/shared/images.ts)。
 [媒体服务](../src/server/media.ts) 核对字节数、文件头、尺寸和声明类型，无需解码全部像素。
 永久删除语言版本后保留上传文件，便于复用。清理时检查站点图标、已同步的草稿和保留的历史版本。
 R2 删除失败时，重新扫描并选择待删除的图片重试。
-
-只有已上线的公开内容同时开启全站和单篇评论时才能留言。审核与已读状态相互独立。
-[评论服务](../src/server/comments.ts) 使用 [Wrangler](../wrangler.jsonc) 中的限流器在各节点按 IP 限流，D1 不保存 IP。
-使用 [Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) 时同时配置
-`TURNSTILE_SITE_KEY` 和 Worker 密钥 `TURNSTILE_SECRET`。Worker 核对挑战结果、域名和动作。
-缺少其中任一项时，已启用的验证会阻止访客提交评论。
 
 ## 导入与备份
 
@@ -98,10 +89,10 @@ R2 删除失败时，重新扫描并选择待删除的图片重试。
 [VitePress 测试示例](../tests/content.test.ts) 覆盖翻译配对、图片路径和草稿排除。
 保存前服务端会[再次检查冲突](../src/server/imports.ts)。
 
-[Markdown 导出](../src/client/files.ts) 将工作副本标记为草稿，保留访问权限和列出偏好，省略阅读密码。
+[Markdown 导出](../src/client/files.ts) 将工作副本标记为草稿，保留访问权限。旧版密码草稿按私密内容导出。
 迁移历史版本和设置请参照[备份指南](../README.zh-CN.md#备份与恢复)。
 [备份格式](../src/shared/archive.ts) 定义清单和记录数量。早期 `inkheron-1` 缺少 `show_attribution` 时默认开启署名。
-文件名可见记录 ID，清单含阅读密码摘要和盐值，请妥善保管压缩包。
+D1 和加密备份保留旧评论、独立图标引用和链接模板，便于回退。清单可能包含阅读密码摘要和盐值，请妥善保管压缩包。
 
 [恢复](../src/server/backup.ts) 时先暂存已校验的记录，从 Markdown 重建 HTML，再通过一个批次提交 D1 变更。
 数据库会再次检查目标站点是否为空、记录数量及引用关系。R2 写入单独进行。
@@ -121,7 +112,7 @@ R2 删除失败时，重新扫描并选择待删除的图片重试。
 合并前应完成验证。[部署脚本](../package.json) 先执行远程迁移再发布，本地验证禁止运行。
 构建环境提供 `WORKERS_CI_COMMIT_SHA` 时，后台用它标识部署代码。
 
-生产密钥应独立生成。注册时提交初始化密钥，OPAQUE 服务端密钥直接配置在 Worker 中。
+生产密钥应独立生成。[浏览器](../src/client/login.tsx) 提交派生的建站凭据，原始 `OPAQUE_SERVER_SETUP` 配置在 Worker 中，升级时保留。
 [Vite](../vite.config.ts) 提取 OPAQUE 内嵌的 Wasm，供 Workers 静态加载。
 升级依赖时检查此适配并重跑登录测试。修改密码后，旧会话、未完成的登录挑战和恢复码失效。
 

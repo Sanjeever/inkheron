@@ -11,7 +11,6 @@ import {
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { fromMarkdown } from '../src/client/files'
-import { deriveReaderKey } from '../src/shared/reader-key'
 
 async function fitsScreen(page: Page) {
   await expect
@@ -43,7 +42,6 @@ test('install, sign in, publish a revision and restrict its image', async ({
   request,
 }, testInfo) => {
   const password = randomUUID()
-  const updatedKey = randomUUID()
   const origin = new URL(testInfo.project.use.baseURL!).origin
   const headers = { Origin: origin }
   page.on('pageerror', e => console.error(e.message))
@@ -53,15 +51,19 @@ test('install, sign in, publish a revision and restrict its image', async ({
     page.getByRole('heading', { name: 'Set up your blog' })
   ).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('setup.png') })
-  await page.getByLabel('Setup key').fill(process.env.TEST_SETUP_KEY!)
+  const key = process.env.TEST_SETUP_KEY!
+  await page.getByLabel('Setup key').fill(key)
   await page.getByLabel('Site name').fill('Journal')
   await page.getByLabel('Author').fill('Editor')
   await page.getByLabel('Username').fill('writer')
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByLabel('Confirm password').fill(password)
+  const setupRequest = page.waitForRequest(r => r.url().endsWith('/auth/setup'))
   await page.getByRole('button', { name: 'Create blog' }).click()
+  expect((await setupRequest).postData()?.includes(key)).toBe(false)
   const newPost = page.getByRole('button', { name: 'Write post', exact: true })
   await expect(newPost).toBeVisible({ timeout: 12000 })
+  await expect(page.locator('.filters')).toHaveCount(0)
   await expect(page.locator('#admin-nav a')).toHaveText([
     'Posts',
     'Pages',
@@ -83,7 +85,6 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(page).toHaveURL(/tab=settings/)
     await page.reload()
     await expect(page.getByLabel('Site name')).toHaveValue('Journal')
-    await expect(page.getByLabel('Post permalink pattern')).toHaveCount(0)
     await page.getByRole('link', { name: 'Advanced' }).click()
     if (process.env.WORKERS_CI_COMMIT_SHA)
       await expect(page.locator('.settingsBody code')).toHaveText(
@@ -162,9 +163,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.setViewportSize({ width: 1280, height: 850 })
   })
   await newPost.click()
-  await expect(page.locator('.cm-content')).toBeVisible()
+  await expect(page.locator('.visual')).toBeVisible()
   await page.reload()
-  await expect(page.locator('.cm-content')).toBeVisible()
+  await expect(page.locator('.visual')).toBeVisible()
   await fitsScreen(page)
   await page.getByLabel('Post settings').click()
   const sheet = await page.locator('.sheet').boundingBox()
@@ -176,7 +177,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await page.keyboard.press('Escape')
   await expect(page.getByLabel('Post settings')).toBeFocused()
   await page.getByLabel('Title', { exact: true }).fill('A first entry')
-  const body = page.locator('.cm-content')
+  const body = page.locator('.panes .visual, .panes .cm-content')
   await expect(page.locator('.sheet.live')).toBeVisible()
   async function chooseMode(name: string) {
     await page.getByRole('button', { name: 'More', exact: true }).click()
@@ -194,12 +195,16 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(page.locator('article p')).toHaveCount(2)
     await expect(page.locator('article p br')).toHaveCount(1)
     await page.getByRole('button', { name: 'Resume editing' }).click()
-    await body.fill('Apples\nPears')
+    await body.focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Apples')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Pears')
     await page.keyboard.press('ControlOrMeta+a')
     await page.getByRole('button', { name: 'Numbered list' }).click()
-    await expect(body.locator('.cm-line')).toHaveText(['1. Apples', '2. Pears'])
+    await expect(body.locator('ol li')).toHaveText(['Apples', 'Pears'])
     await page.getByRole('button', { name: 'Bulleted list' }).click()
-    await expect(body.locator('.cm-line')).toHaveText(['- Apples', '- Pears'])
+    await expect(body.locator('ul li')).toHaveText(['Apples', 'Pears'])
     await page.keyboard.press('ControlOrMeta+a')
     await body.evaluate(el => {
       const clipboardData = new DataTransfer()
@@ -222,17 +227,56 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await body.fill('')
     await body.focus()
   })
+  await test.step('remove empty tables with either delete key and keep typing', async () => {
+    await page.getByRole('button', { name: 'Table', exact: true }).click()
+    await page.getByRole('button', { name: 'Insert', exact: true }).click()
+    await expect(body.locator('td')).toHaveCount(4)
+    await body.locator('td').last().click()
+    await page.keyboard.press('Backspace')
+    await expect(body.locator('table')).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(body.locator('td')).toHaveCount(4)
+    await page.keyboard.press('Delete')
+    await expect(body.locator('table')).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+z')
+    await body.evaluate(el =>
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'deleteContentBackward',
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+    )
+    await expect(body.locator('table')).toHaveCount(0)
+    await page.keyboard.type('After')
+    await expect(body.locator('p')).toHaveText('After')
+
+    await chooseMode('Source')
+    await body.fill('> Earlier\n\n|  |\n| --- |')
+    await chooseMode('Visual editor')
+    await body.locator('td').click()
+    await page.keyboard.press('Backspace')
+    await expect(body.locator('table')).toHaveCount(0)
+    await page.keyboard.type('Outside')
+    await expect(body.locator('blockquote')).toHaveText('Earlier')
+    await expect(page.locator('.visual > p')).toHaveText('Outside')
+    await body.fill('')
+    await body.focus()
+  })
   await test.step('insert links and edit a table without entering Markdown', async () => {
+    await page.getByRole('button', { name: 'Headings' }).click()
     await page.getByRole('button', { name: 'Heading 2' }).click()
     await page.keyboard.type('Journal')
     await page.getByLabel('Title', { exact: true }).focus()
-    await expect(body.locator('.live-heading')).toHaveText('Journal')
+    await expect(body.locator('h2,h3')).toHaveText('Journal')
+    await page.getByRole('button', { name: 'Headings' }).click()
     await page.getByRole('button', { name: 'Heading 2' }).click()
     await expect(body).toHaveText('Journal')
     await page.keyboard.press('ControlOrMeta+a')
     await page.getByRole('button', { name: 'Bold', exact: true }).click()
     await page.getByLabel('Title', { exact: true }).focus()
-    await expect(body.locator('.live-strong')).toHaveText('Journal')
+    await expect(body.locator('strong')).toHaveText('Journal')
     await page.getByRole('button', { name: 'Bold', exact: true }).click()
     await expect(body).toHaveText('Journal')
     await page.keyboard.press('ControlOrMeta+k')
@@ -245,10 +289,17 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.getByLabel('Row 2 column 1').fill('Paris')
     await page.getByRole('button', { name: 'Insert', exact: true }).click()
     await expect(body).toBeFocused()
-    await body.locator('.live-row').filter({ hasText: 'Paris' }).click()
-    await expect(page.getByLabel('Row 2 column 1')).toHaveValue('Paris')
-    await page.getByLabel('Row 2 column 1').fill('Kyoto')
+    await body.locator('td').filter({ hasText: 'Paris' }).dblclick()
+    await page.keyboard.type('Kyoto')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('Japan')
+    await page.getByRole('button', { name: 'Table', exact: true }).click()
+    await expect(page.getByLabel('Row 2 column 1')).toHaveValue('Kyoto')
+    await page.getByRole('button', { name: 'Add row' }).click()
+    await page.getByLabel('Row 3 column 1').fill('Osaka')
     await page.getByRole('button', { name: 'Update table' }).click()
+    await expect(body.locator('table')).toHaveCount(1)
+    await expect(body.locator('tr')).toHaveCount(3)
     await page.screenshot({ path: testInfo.outputPath('table.png') })
     await page.getByRole('button', { name: 'Preview', exact: true }).click()
     await expect(page.locator('article td').first()).toHaveText('Kyoto')
@@ -257,11 +308,46 @@ test('install, sign in, publish a revision and restrict its image', async ({
       'https://example.org'
     )
     await page.getByRole('button', { name: 'Resume editing' }).click()
+    await body.locator('td').last().click()
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Delete')
+    await expect(body.locator('td')).toHaveCount(6)
+    await expect(body.locator('table')).toContainText('Osaka')
+    await page.getByRole('button', { name: 'Table', exact: true }).click()
+    const remove = page.getByRole('button', { name: 'Delete table' })
+    await expect(remove).toBeVisible()
+    await page.setViewportSize({ width: 320, height: 640 })
+    await expect(remove).toBeInViewport({ ratio: 1 })
+    await page
+      .getByRole('dialog')
+      .screenshot({ path: testInfo.outputPath('table-actions.png') })
+    await remove.click()
+    await page.setViewportSize({ width: 1280, height: 850 })
+    await expect(body).toBeFocused()
+    await expect(body.locator('table')).toHaveCount(0)
+    await expect(body.locator('a')).toHaveText('Journal')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(body.locator('table')).toContainText('Kyoto')
+    await expect(body.locator('table')).toContainText('Osaka')
+  })
+  await test.step('delete the selected Markdown table and undo', async () => {
+    await chooseMode('Source')
+    await body.locator('.cm-line').filter({ hasText: 'Kyoto' }).click()
+    await page.getByRole('button', { name: 'Table', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete table' }).click()
+    await expect(body).not.toContainText('Kyoto')
+    await expect(body).toContainText('Journal')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(body).toContainText('Osaka')
   })
   const source =
     '## Introduction\n\nThis is **published**. Read [the journal](/) or use `pnpm dev`.\n\n'
   const example =
     source + '### Getting started\n\n```ts\nconst day = 14\n```\n\n'
+  await body.fill('::: tip\nStay in source\n:::')
+  await chooseMode('Visual editor')
+  await expect(page.getByText(/Opened Markdown source/)).toBeVisible()
+  await expect(body).toContainText('::: tip')
   await body.fill('~~~mermaid\ngraph TD\nA-->B\n~~~')
   await chooseMode('Split')
   await expect(page.locator('article img.diagram')).toBeVisible()
@@ -286,20 +372,20 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await page.getByRole('button', { name: 'Outline' }).click()
   await page.getByRole('button', { name: '### Getting started' }).click()
   await expect(body).toBeFocused()
-  await chooseMode('Live preview')
-  await expect(body.locator('.live-heading')).toHaveText([
+  await chooseMode('Visual editor')
+  await expect(body.locator('h2,h3')).toHaveText([
     'Introduction',
     'Getting started',
   ])
-  await expect(body.locator('.live-strong')).toHaveText('published')
-  await expect(body.locator('.live-code')).toHaveText('pnpm dev')
-  await expect(body.locator('.live-link')).toHaveText('the journal')
-  await expect(body.locator('.live-block')).toContainText(['const day = 14'])
+  await expect(body.locator('strong')).toHaveText('published')
+  await expect(body.locator('p code')).toHaveText('pnpm dev')
+  await expect(body.locator('a')).toHaveText('the journal')
+  await expect(body.locator('pre')).toContainText(['const day = 14'])
   await expect(body).not.toContainText('```')
-  await body.locator('.live-strong').click()
-  await expect(body).toContainText('**published**')
+  await body.locator('strong').click()
+  await expect(body).not.toContainText('**published**')
   await page.keyboard.press('ControlOrMeta+End')
-  await expect(body.locator('.live-strong')).toHaveText('published')
+  await expect(body.locator('strong')).toHaveText('published')
   await page.screenshot({ path: testInfo.outputPath('live.png') })
   await chooseMode('Source')
   await expect(body).toContainText('## Introduction')
@@ -319,22 +405,36 @@ test('install, sign in, publish a revision and restrict its image', async ({
   expect(response.status()).toBe(201)
   const image = (await response.json()).url
   expect((await request.get(image)).status()).toBe(404)
-  await chooseMode('Live preview')
-  await expect(body.locator('img.live-image')).toHaveAttribute('src', image)
-  await expect(body.locator('img.live-image')).toHaveJSProperty(
-    'complete',
-    true
-  )
+  await chooseMode('Visual editor')
+  await expect(body.locator('img[src]')).toHaveAttribute('src', image)
+  await expect(body.locator('img[src]')).toHaveJSProperty('complete', true)
   expect(
     await body
-      .locator('img.live-image')
+      .locator('img[src]')
       .evaluate(img => (img as HTMLImageElement).naturalWidth)
   ).toBeGreaterThan(0)
+  await body.locator('img[src]').click()
+  await page.getByLabel('Alt text').fill('Editor')
+  await page.getByLabel('Caption').fill('In the editor')
+  await page.getByLabel('Width (px)').fill('420')
+  await page.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(body.locator('img[src]')).toHaveAttribute('width', '420')
   await chooseMode('Split')
+  await expect(page.locator('article .captioned small')).toHaveText(
+    'In the editor'
+  )
   await expect(page.locator('article strong')).toHaveText('published')
   await page.screenshot({ path: testInfo.outputPath('editor.png') })
   await page.getByRole('button', { name: 'Publish · Public' }).click()
   await expect(page.getByText('View', { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: /Publish changes/ })
+  ).toHaveCount(0)
+  await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    origin + '/posts/a-first-entry'
+  )
   expect((await request.get(image)).status()).toBe(200)
   const first = await page.request.get('/api/v1/posts')
   const [entry] = await first.json()
@@ -369,10 +469,10 @@ test('install, sign in, publish a revision and restrict its image', async ({
     const { site } = await (
       await page.request.get('/api/v1/auth/status')
     ).json()
-    const save = (logo_id: string | null, favicon_id: string | null) =>
+    const save = (logo_id: string | null, avatar_id: string | null) =>
       page.request.put('/api/v1/settings', {
         headers,
-        data: { ...site, logo_id, favicon_id },
+        data: { ...site, logo_id, avatar_id },
       })
     expect((await save(randomUUID(), null)).status()).toBe(409)
     expect((await request.get(url)).status()).toBe(404)
@@ -392,7 +492,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     const refs = await page.request.get(asset + '?library&offset=0')
     expect(await refs.json()).toMatchObject([
       { state: 'logo' },
-      { state: 'favicon' },
+      { state: 'avatar' },
     ])
     expect((await save(null, id)).ok()).toBe(true)
     expect((await request.get(url)).ok()).toBe(true)
@@ -401,7 +501,10 @@ test('install, sign in, publish a revision and restrict its image', async ({
       'src',
       '/heron.svg'
     )
-    await expect(home.locator('link[rel="icon"]')).toHaveAttribute('href', url)
+    await expect(home.locator('link[rel="icon"]')).toHaveAttribute(
+      'href',
+      '/heron.svg'
+    )
     await home.close()
     expect((await save(null, null)).ok()).toBe(true)
     expect((await request.get(url)).status()).toBe(404)
@@ -427,6 +530,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
     ).status()
   ).toBe(409)
   await body.fill('Unpublished changes')
+  await expect(
+    page.getByRole('button', { name: /Publish changes/ })
+  ).toBeVisible()
   await page.keyboard.press('Control+s')
   await expect(page.locator('.editor header small')).toHaveText(
     'Changes saved, not published'
@@ -551,196 +657,6 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await (await request.get('/api/v1/search?locale=en&q=journal')).json()
   ).toEqual([])
   expect((await page.request.delete(imageApi, { headers })).status()).toBe(409)
-  await test.step('protect HTML, old URLs and cached images until the reader unlocks the post', async () => {
-    const id = randomUUID()
-    const post = {
-      ...draft,
-      id,
-      content_id: randomUUID(),
-      version: 0,
-      slug: 'locked',
-      title: 'Sealed letter',
-      description: 'Confidential summary',
-      tags: 'SecretTag',
-      markdown: 'Hidden passage ![Photo](' + image + ')',
-    }
-    expect(
-      (await page.request.put('/api/v1/posts', { headers, data: post })).ok()
-    ).toBeTruthy()
-    const secret = randomUUID()
-    const key = await deriveReaderKey(secret, randomUUID())
-    const publish = (reader_key?: typeof key) =>
-      page.request.post('/api/v1/posts/' + id + '/publish', {
-        headers,
-        data: { version: 1, visibility: 'password', reader_key },
-      })
-    expect((await publish()).status()).toBe(422)
-    expect((await publish(key)).ok()).toBeTruthy()
-    const reader = await browser.newPage({
-      locale: 'en-US',
-      viewport: { width: 390, height: 844 },
-    })
-    for (const url of ['/', '/archive']) {
-      const response = await reader.goto(origin + url)
-      const source = await response!.text()
-      for (const value of [
-        post.description,
-        post.tags,
-        'Hidden passage',
-        image,
-        key.salt,
-        key.proof,
-      ])
-        expect(source).not.toContain(value)
-      await expect(
-        reader.getByRole('link', { name: /Sealed letter.*Password protected/ })
-      ).toHaveAttribute('href', '/posts/locked')
-    }
-    for (const url of ['/feed.xml', '/atom.xml', '/tags', '/sitemap.xml']) {
-      const response = await request.get(url)
-      expect(response.ok()).toBe(true)
-      const source = await response.text()
-      for (const value of [post.title, post.tags, '/posts/locked'])
-        expect(source).not.toContain(value)
-    }
-    expect(
-      await (await request.get('/api/v1/search?locale=en&q=Sealed')).json()
-    ).toEqual([])
-    const [locked] = await Promise.all([
-      reader.waitForResponse(origin + '/posts/locked'),
-      reader.getByRole('link', { name: /Sealed letter/ }).click(),
-    ])
-    const html = await locked.text()
-    for (const value of [post.title, 'Hidden passage', image, key.proof])
-      expect(html).not.toContain(value)
-    await expect(reader.locator('meta[name=robots]')).toHaveAttribute(
-      'content',
-      /noindex/
-    )
-    expect((await reader.request.get(origin + image)).status()).toBe(404)
-    await reader.screenshot({ path: testInfo.outputPath('locked.png') })
-    await reader.getByLabel('Reading password').fill('not correct')
-    await reader.getByRole('button', { name: 'Read article' }).click()
-    await expect(reader.getByRole('alert')).toContainText('Incorrect')
-    await reader.getByLabel('Reading password').fill(secret)
-    await reader.getByRole('button', { name: 'Read article' }).click()
-    await expect(reader.locator('article')).toContainText('Hidden passage')
-    expect((await reader.request.get(origin + image)).status()).toBe(200)
-    const { site } = await (
-      await page.request.get('/api/v1/auth/status')
-    ).json()
-    expect(
-      (
-        await page.request.put('/api/v1/settings', {
-          headers,
-          data: { ...site, post_pattern: '/journal/{year}/{slug}' },
-        })
-      ).ok()
-    ).toBeTruthy()
-    const updated = await publish()
-    const { path } = await updated.json()
-    expect(path).toMatch(/^\/journal\/\d{4}\/locked$/)
-    const alias = await request.get('/posts/locked', { maxRedirects: 0 })
-    expect(alias.status()).toBe(308)
-    expect(new URL(alias.headers().location, origin).pathname).toBe(path)
-    expect((await request.get('/sitemap.xml')).status()).toBe(200)
-    expect(await (await request.get('/feed.xml')).text()).not.toContain(
-      post.title
-    )
-    expect(
-      (await publish(await deriveReaderKey(updatedKey, randomUUID()))).ok()
-    ).toBeTruthy()
-    expect((await reader.request.get(origin + image)).status()).toBe(404)
-    await reader.goto(origin + path)
-    await expect(reader.getByLabel('Reading password')).toBeVisible()
-    await reader.close()
-    await page.request.put('/api/v1/settings', { headers, data: site })
-    const other = { ...post, id: randomUUID(), content_id: randomUUID() }
-    await page.request.put('/api/v1/posts', { headers, data: other })
-    expect(
-      (
-        await page.request.post('/api/v1/posts/' + other.id + '/publish', {
-          headers,
-          data: { version: 1, visibility: 'public' },
-        })
-      ).status()
-    ).toBe(409)
-  })
-  await test.step('publish page navigation separately from draft listing changes', async () => {
-    const id = randomUUID()
-    const entry = {
-      ...draft,
-      id,
-      content_id: randomUUID(),
-      version: 0,
-      kind: 'page',
-      title: 'Family letters',
-      slug: 'letters',
-      markdown: 'Private correspondence',
-      description: 'Family summary',
-      tags: 'FamilyTag',
-    }
-    expect(
-      (await page.request.put('/api/v1/posts', { headers, data: entry })).ok()
-    ).toBe(true)
-    const editor = await page.context().newPage()
-    await editor.goto('/admin?tab=page&edit=' + id)
-    await editor.getByLabel('Page settings').click()
-    const listed = editor.getByLabel('List publicly')
-    await expect(listed).toHaveCount(0)
-    await editor.getByLabel('Visibility').selectOption('password')
-    await expect(listed).toBeChecked()
-    await editor.getByLabel('Reading password').fill(randomUUID())
-    await editor.getByLabel('Close', { exact: true }).click()
-    await editor
-      .getByRole('button', { name: 'Publish · Password protected' })
-      .click()
-    await expect(editor.locator('.editStatus small')).toHaveText('Published')
-    await editor.getByLabel('Page settings').click()
-    await listed.uncheck()
-    await editor.getByRole('button', { name: 'Save draft' }).click()
-    await expect(editor.locator('.editStatus small')).toHaveText(
-      'Changes saved, not published'
-    )
-    await editor.reload()
-    await editor.getByLabel('Page settings').click()
-    await expect(listed).not.toBeChecked()
-    const reader = await browser.newPage()
-    const response = await reader.goto(origin)
-    const source = await response!.text()
-    for (const value of [entry.description, entry.markdown, entry.tags])
-      expect(source).not.toContain(value)
-    const link = reader.getByRole('link', {
-      name: /Family letters.*Password protected/,
-    })
-    await expect(link).toHaveAttribute('href', '/letters')
-    await expect(reader.locator('a.post')).toHaveCount(1)
-    await reader.screenshot({ path: testInfo.outputPath('listed.png') })
-    await reader.setViewportSize({ width: 320, height: 640 })
-    await reader.emulateMedia({ colorScheme: 'dark' })
-    await reader.getByLabel('Navigation menu').click()
-    await expect(link).toBeVisible()
-    await reader.screenshot({
-      path: testInfo.outputPath('listed-mobile.png'),
-      animations: 'disabled',
-    })
-    await link.click()
-    await expect(reader.getByLabel('Reading password')).toBeVisible()
-    await editor.getByLabel('Close', { exact: true }).click()
-    await editor
-      .getByRole('button', { name: 'Publish changes · Password protected' })
-      .click()
-    await expect(editor.locator('.editStatus small')).toHaveText('Published')
-    await reader.goto(origin)
-    await expect(reader.locator('a[href="/letters"]')).toHaveCount(0)
-    expect(await (await request.get('/archive')).text()).not.toContain(
-      '/letters'
-    )
-    await reader.goto(origin + '/letters')
-    await expect(reader.getByLabel('Reading password')).toBeVisible()
-    await reader.close()
-    await editor.close()
-  })
   await test.step('open the dashboard from the footer with and without a session', async () => {
     const guest = await browser.newPage({ locale: 'en-US' })
     await guest.goto(origin)
@@ -784,7 +700,6 @@ test('install, sign in, publish a revision and restrict its image', async ({
       )
   const longPost = {
     draft_visibility: 'public',
-    draft_password_listed: 1,
     draft_publish_at: null,
     ...content,
     slug: '中文长文',
@@ -908,7 +823,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
   await expect(page.locator('.panel')).toContainText('History')
   await page.getByRole('button', { name: 'Use image' }).click()
   await expect(body).toBeFocused()
-  await expect(body.locator('img.live-image')).toHaveAttribute('src', image)
+  await expect(body.locator('img[src]')).toHaveAttribute('src', image)
   await page.context().setOffline(true)
   await page.waitForFunction(() => !navigator.onLine)
   await page.getByLabel('Title', { exact: true }).fill('Offline entry')
@@ -963,8 +878,10 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.reload()
     await expect(body).toHaveText('Local text')
     await body.fill('Local text revised')
-    await page.getByLabel('Post settings').click()
-    await page.getByLabel('Visibility').selectOption('private')
+    await page.getByRole('button', { name: 'Change visibility' }).click()
+    const audience = page.getByRole('combobox', { name: 'Visibility' })
+    await expect(audience).toBeFocused()
+    await audience.selectOption('private')
     await page.getByLabel('Publish at').fill('2042-03-04T17:30')
     await page.goBack()
     await expect(
@@ -980,7 +897,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.getByLabel('Post settings').click()
     await expect(page.getByLabel('Publish at')).toHaveValue('2042-03-04T17:30')
     await page.getByLabel('Publish at').fill('')
-    await page.getByRole('button', { name: 'Save draft' }).click()
+    await page.keyboard.press('ControlOrMeta+s')
     await expect(page.locator('.editor header small')).toHaveText('Draft saved')
     await page.reload()
     await expect(
@@ -1065,7 +982,10 @@ test('install, sign in, publish a revision and restrict its image', async ({
         (
           await page.request.post('/api/v1/posts/' + item.id + '/publish', {
             headers,
-            data: { ...data, published_at: 1000 },
+            data: {
+              ...data,
+              published_at: n === 1 ? Date.UTC(2020, 6) : Date.UTC(2018, 6),
+            },
           })
         ).ok()
       ).toBeTruthy()
@@ -1075,13 +995,24 @@ test('install, sign in, publish a revision and restrict its image', async ({
     const links = reader.locator('a.post')
     await expect(links).toHaveCount(15)
     const titles = await links.locator('h3').allTextContents()
-    expect(titles[0]).toBe('Sealed letter')
+    expect(titles.every(title => title.startsWith('Page '))).toBe(true)
     await reader.getByText('Next page').click()
-    await expect(links).toHaveCount(2)
+    await expect(links).toHaveCount(1)
     for (const title of await links.locator('h3').allTextContents())
       expect(titles).not.toContain(title)
     await reader.getByText('Previous page').click()
     await expect(links.locator('h3')).toHaveText(titles)
+    await reader.goto('/archive')
+    await expect(links).toHaveCount(16)
+    await expect(reader.locator('.archiveYears a')).toHaveText([
+      '2020 (1)',
+      '2018 (15)',
+    ])
+    await reader.getByRole('link', { name: '2018 (15)' }).click()
+    await expect(reader).toHaveURL(/#year-2018$/)
+    await expect(reader.locator('#year-2018')).toBeInViewport()
+    await expect(reader.getByText('A first entry')).toHaveCount(0)
+    await reader.screenshot({ path: testInfo.outputPath('archive.png') })
     await reader.goto('/tags')
     await reader.getByText('风景').click()
     await expect(links).toHaveCount(15)
@@ -1092,7 +1023,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     const map = await (await request.get('/sitemap.xml?part=1')).text()
     expect(map).toContain(new URL(reader.url()).pathname)
     expect(map).toContain('/tags/' + Buffer.from('风景').toString('hex'))
-    expect(map).not.toContain('/locked')
+    expect(map).not.toContain('/posts/a-first-entry')
     await reader.close()
     const url = '/posts/page-0'
     expect(await (await request.get(url)).text()).toContain('Initial sample')
@@ -1123,102 +1054,12 @@ test('install, sign in, publish a revision and restrict its image', async ({
     expect(await (await request.get('/posts/page-1')).text()).not.toContain(
       'Page 0'
     )
-    await test.step('moderate and reply without exposing pending comments', async () => {
-      const api = '/api/v1/comments/' + records[1].id
-      const guest = {
-        name: 'Visitor',
-        body: '<img src=x onerror=alert(1)>',
-        parent_id: null,
-      }
-      expect((await request.post(api, { headers, data: guest })).status()).toBe(
-        409
-      )
-      expect(
-        (await request.get('/api/v1/moderation?filter=inbox')).status()
-      ).toBe(401)
-      await section(page, '设置')
-      await page.locator('.siteTools').getByText('评论').click()
-      await page.getByLabel('开启全站评论').click()
-      await expect(page.getByLabel('开启全站评论')).toBeChecked()
-      await expect(page.locator('#admin-nav a')).toHaveText([
-        '文章',
-        '页面',
-        '媒体库',
-        '评论',
-        '设置',
-      ])
-      const visitor = await browser.newPage()
-      await visitor.goto(origin + '/posts/page-1')
-      await visitor.getByRole('button', { name: 'Write a comment' }).click()
-      await visitor.getByLabel('Name', { exact: true }).fill(guest.name)
-      await visitor.getByLabel('Comment', { exact: true }).fill(guest.body)
-      await visitor.getByText('Submit comment').click()
-      await expect(visitor.getByRole('status')).toContainText(
-        'Awaiting moderation'
-      )
-      expect((await request.post(api, { headers, data: guest })).status()).toBe(
-        409
-      )
-      expect(await (await request.get(api)).json()).toEqual([])
-      await page.getByRole('button', { name: '全部', exact: true }).click()
-      await page.getByText('本页全部已读').click()
-      await expect(page.locator('.lineItem small')).not.toContainText('未读')
-      await page.getByText('批准', { exact: true }).click()
-      await page.getByText('回复', { exact: true }).click()
-      await page.getByLabel('作者回复').fill('Thanks')
-      await page.getByText('发布回复').click()
-      await expect(page.getByLabel('作者回复')).toHaveCount(0)
-      await visitor.reload()
-      await expect(visitor.getByLabel('Name', { exact: true })).toBeHidden()
-      await expect(visitor.locator('.discussion')).toContainText(guest.body)
-      await expect(visitor.locator('.discussion img')).toHaveCount(0)
-      await expect(visitor.getByText('Thanks')).toBeVisible()
-      await visitor
-        .locator('.lineItem')
-        .filter({ hasText: 'Thanks' })
-        .getByText('Reply', { exact: true })
-        .click()
-      await visitor.getByLabel('Name', { exact: true }).fill('Second visitor')
-      await visitor.getByLabel('Comment', { exact: true }).fill('Follow up')
-      await visitor.getByText('Submit comment').click()
-      await expect(visitor.getByRole('status')).toContainText(
-        'Awaiting moderation'
-      )
-      await page.getByRole('button', { name: '待审核', exact: true }).click()
-      await page.getByText('标为垃圾').click()
-      await page.getByRole('button', { name: '垃圾评论', exact: true }).click()
-      await expect(page.locator('.lineItem')).toContainText('Follow up')
-      page.once('dialog', d => d.accept())
-      await page.getByText('删除', { exact: true }).click()
-      await expect(page.locator('.lineItem')).toHaveCount(0)
-      await visitor.close()
-      for (const enabled of [false, true]) {
-        expect(
-          (
-            await page.request.post('/api/v1/moderation', {
-              headers,
-              data: {
-                action: 'configure',
-                translation_id: records[1].id,
-                enabled,
-              },
-            })
-          ).ok()
-        ).toBeTruthy()
-        expect(await (await request.get(api)).json()).toHaveLength(
-          enabled ? 2 : 0
-        )
-        expect(
-          (await (await request.get('/posts/page-1')).text()).includes('Thanks')
-        ).toBe(enabled)
-      }
-      await section(page, '设置')
-    })
+    await section(page, '设置')
     expect(
       await (await request.get('/api/v1/search?locale=en&q=Replacement')).json()
     ).toEqual([])
   })
-  await test.step('paginate posts and hide comments on private posts', async () => {
+  await test.step('paginate posts and check access after changing visibility', async () => {
     await section(page, '文章')
     await expect(page.getByRole('button', { name: '下一页' })).toBeEnabled()
     await fitsScreen(page)
@@ -1253,9 +1094,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
         ).ok()
       ).toBeTruthy()
       const visible = visibility === 'public'
-      expect(
-        await (await request.get('/api/v1/comments/' + record.id)).json()
-      ).toHaveLength(visible ? 2 : 0)
+      expect((await request.get('/posts/page-1')).status()).toBe(
+        visible ? 200 : 404
+      )
     }
     await section(page, '设置')
   })
@@ -1267,7 +1108,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await zip.add(
         'docs/en/posts/2020/01/02-bird.md',
         new TextReader(
-          '---\ntitle: Birdwatching\ntags: [field]\ndate: 2020-01-02\n---\n![Bird](/bird.png)'
+          '---\ntitle: Birdwatching\ntags: [field]\ndate: 2020-01-02\n---\n![Bird](/bird.png#width=320 "Bird")'
         )
       )
       await zip.add(
@@ -1290,6 +1131,13 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await page.getByRole('button', { name: '选择文件' }).click()
       await (await chooseFiles).setFiles(file)
       await expect(page.getByText('导入草稿 · 2')).toBeVisible()
+      await expect(page.locator('.imports [role=status]')).toContainText(
+        '图片 1 张 · 双语配对 1 组 · 发布后跳转 2 条'
+      )
+      await page.locator('summary').filter({ hasText: 'Birdwatching' }).click()
+      await expect(
+        page.getByText('/en/posts/2020/01/02-bird → /posts/02-bird')
+      ).toBeVisible()
       await page.route(
         '**/api/v1/imports',
         route => route.fulfill({ status: 503, json: { error: 'server' } }),
@@ -1346,6 +1194,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await page.locator('.filePicker').dispatchEvent('drop', { dataTransfer })
       await dataTransfer.dispose()
       await page.getByLabel(/导入后公开发布/).check()
+      await expect(page.locator('.imports [role=status]')).toContainText(
+        '需检查排版 1 篇'
+      )
       await expect(page.getByText(/含 HTML 或组件/)).toBeVisible()
       await page.getByText('导入 2 篇，发布 1 篇').click()
       await expect(page.getByText(/已提交发布/)).toBeVisible()
@@ -1357,11 +1208,12 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await section(page, '设置')
       return en.id as string
     })
-  await test.step('preview site icons locally and publish them together', async () => {
-    const logo = page.getByRole('img', { name: '站点 Logo' })
-    const favicon = page.getByRole('img', { name: '浏览器图标' })
+  await test.step('preview one logo for the header and browser tab', async () => {
+    const logo = page.getByRole('img', { name: '站点 Logo 与浏览器图标' })
+    await expect(
+      page.getByRole('group', { name: '浏览器图标', exact: true })
+    ).toHaveCount(0)
     await expect(logo).toHaveAttribute('src', '/heron.svg')
-    await expect(favicon).toHaveAttribute('src', '/heron.svg')
     const file = {
       name: 'site.png',
       mimeType: 'image/png',
@@ -1370,7 +1222,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       }),
     }
     await page
-      .getByRole('group', { name: '站点 Logo' })
+      .getByRole('group', { name: '站点 Logo 与浏览器图标' })
       .locator('input')
       .setInputFiles({
         ...file,
@@ -1379,23 +1231,23 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(page.getByRole('alert')).toContainText('PNG')
     await expect(logo).toHaveAttribute('src', '/heron.svg')
     const choose = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: '上传 站点 Logo' }).press('Enter')
+    await page
+      .getByRole('button', { name: '上传 站点 Logo 与浏览器图标' })
+      .press('Enter')
     await (await choose).setFiles(file)
     await expect(logo).toHaveAttribute('src', /^blob:/)
     await expect(logo).toHaveCSS('height', '32px')
     await expect(page.getByRole('alert')).toHaveCount(0)
+    await page.getByText('首页与页脚').click()
+    await page.getByLabel('首页简介').fill('Field notes')
+    await page.getByLabel('页脚文字').fill('Made by Editor')
     await page
-      .getByRole('group', { name: '浏览器图标' })
+      .getByRole('group', { name: '作者头像' })
       .locator('input')
-      .setInputFiles({
-        ...file,
-        name: 'tab.png',
-        buffer: await page.locator('.dashboard .logo img').screenshot(),
-      })
-    await expect(favicon).toHaveAttribute('src', /^blob:/)
+      .setInputFiles({ ...file, name: 'profile.png' })
     const status = async () =>
       (await (await page.request.get('/api/v1/auth/status')).json()).site
-    expect(await status()).toMatchObject({ logo_id: null, favicon_id: null })
+    expect(await status()).toMatchObject({ logo_id: null, avatar_id: null })
     const attribution = page.getByRole('checkbox', {
       name: '在页脚显示「使用 InkHeron 构建」',
     })
@@ -1416,9 +1268,8 @@ test('install, sign in, publish a revision and restrict its image', async ({
       ).ok()
     ).toBe(true)
     expect((await status()).show_attribution).toBe(0)
-    expect(saved.logo_id).not.toBe(saved.favicon_id)
+    expect(saved.logo_id).not.toBe(saved.avatar_id)
     await expect(logo).toHaveAttribute('src', '/media/' + saved.logo_id)
-    await expect(favicon).toHaveAttribute('src', '/media/' + saved.favicon_id)
     await expect(page.locator('.dashboard .logo img')).toHaveAttribute(
       'src',
       '/heron.svg'
@@ -1434,7 +1285,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     expect(before.format).toBe('inkheron-1')
     expect(before.site.show_attribution).toBe(0)
     expect(before.features).toMatchObject({
-      comments: 2,
+      comments: 0,
     })
     expect((await request.get('/api/v1/backup')).status()).toBe(401)
     expect(
@@ -1446,7 +1297,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       ).status()
     ).toBe(409)
     await page.getByRole('link', { name: '数据', exact: true }).click()
-    const portable = page.getByRole('button', { name: '导出 Markdown 和图片' })
+    const portable = page.getByRole('button', { name: '导出文稿和图片' })
     await portable.click()
     await expect(page.getByText(/ZIP 未加密/)).toBeVisible()
     const exported = page.waitForEvent('download')
@@ -1467,15 +1318,16 @@ test('install, sign in, publish a revision and restrict its image', async ({
     const text = await bird.getData(new TextWriter())
     expect(text).toContain('title: Birdwatching')
     expect(text).toContain('draft: true')
-    const imageRef = /!\[Bird\]\(\.\.\/(media\/[\w-]+\.png)\)/.exec(text)
+    const imageRef =
+      /!\[Bird\]\(\.\.\/(media\/[\w-]+\.png)#width=320 "Bird"\)/.exec(text)
     expect(files.some(file => file.filename === imageRef?.[1])).toBe(true)
     expect(files.some(file => file.filename === 'manifest.json')).toBe(false)
     await archive.close()
-    await page.getByRole('button', { name: '导出备份' }).click()
+    await page.getByRole('button', { name: '下载加密备份' }).click()
     await page.getByLabel('备份密码', { exact: true }).fill(archivePassword)
     await page.getByLabel('确认备份密码').fill(archivePassword)
     const download = page.waitForEvent('download', { timeout: 30000 })
-    await page.getByRole('button', { name: '导出备份' }).click()
+    await page.getByRole('button', { name: '下载加密备份' }).click()
     const zip = await download
     const buffer = readFileSync(await zip.path())
     expect(buffer.includes(Buffer.from('Hidden passage'))).toBe(false)
@@ -1559,12 +1411,6 @@ test('install, sign in, publish a revision and restrict its image', async ({
       await destination.request.get(target + '/api/v1/backup')
     ).json()
     expect(after).toEqual(before)
-    {
-      const path = '/api/v1/backup/records?offset=0&kind=comments'
-      expect(
-        await (await destination.request.get(target + path)).json()
-      ).toEqual(await (await page.request.get(path)).json())
-    }
     expect(
       await (await destination.request.get(target + '/posts/page-1')).text()
     ).toContain('Page 1')
@@ -1592,27 +1438,35 @@ test('install, sign in, publish a revision and restrict its image', async ({
       ).length
     ).toBe(15)
     const visitor = await browser.newPage({ locale: 'en-US' })
-    await visitor.goto(target + '/posts/locked')
+    await visitor.goto(target + '/')
+    await expect(visitor.locator('.byline')).toContainText('Field notes')
+    await expect(visitor.locator('.byline img')).toHaveAttribute(
+      'src',
+      '/media/' + before.site.avatar_id
+    )
+    expect(
+      (
+        await visitor.request.get(target + '/media/' + before.site.avatar_id)
+      ).ok()
+    ).toBe(true)
+    await expect(visitor.locator('footer')).toContainText('Made by Editor')
+    await visitor.goto(target + '/posts/page-1')
     const logoUrl = '/media/' + before.site.logo_id
-    const faviconUrl = '/media/' + before.site.favicon_id
     await expect(visitor.locator('.logo img')).toHaveAttribute('src', logoUrl)
-    await expect(visitor.locator('.logo img')).toHaveCSS('height', '28px')
+    await expect(visitor.locator('.logo img')).toHaveCSS('height', '26px')
     await expect(visitor.locator('link[rel="icon"]')).toHaveAttribute(
       'href',
-      faviconUrl
+      logoUrl
     )
-    expect((await visitor.request.get(target + faviconUrl)).ok()).toBe(true)
+    expect((await visitor.request.get(target + logoUrl)).ok()).toBe(true)
     expect(
       await visitor
         .locator('.logo img')
         .evaluate((img: HTMLImageElement) => img.naturalWidth)
     ).toBeGreaterThan(0)
-    await visitor.getByLabel('Reading password').fill(updatedKey)
-    await visitor.getByRole('button', { name: 'Read article' }).click()
-    await expect(visitor.locator('article')).toContainText('Hidden passage')
-    await expect(visitor.locator('footer')).toHaveText('© Editor')
+    await expect(visitor.locator('footer')).toContainText('Made by Editor')
     await expect(visitor.locator('footer a[href*="github.com"]')).toHaveCount(0)
-    expect((await visitor.request.get(target + image)).status()).toBe(200)
+    expect((await visitor.request.get(target + image)).status()).toBe(404)
     await destination.screenshot({
       path: testInfo.outputPath('site-icons.png'),
     })
@@ -1622,31 +1476,16 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(credit).not.toBeChecked()
     await credit.check()
     await destination
-      .getByRole('button', { name: 'Restore default Site logo' })
+      .getByRole('button', { name: 'Restore default Site logo and favicon' })
       .click()
     await expect(
-      destination.getByRole('img', { name: 'Site logo' })
+      destination.getByRole('img', { name: 'Site logo and favicon' })
     ).toHaveAttribute('src', '/heron.svg')
     await destination.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(
       destination.getByRole('button', { name: 'Saved', exact: true })
     ).toBeDisabled()
     expect((await visitor.request.get(target + logoUrl)).status()).toBe(404)
-    expect((await visitor.request.get(target + faviconUrl)).ok()).toBe(true)
-    const replace = destination.waitForEvent('filechooser')
-    await destination.getByRole('button', { name: 'Replace Favicon' }).click()
-    await (
-      await replace
-    ).setFiles({
-      name: 'new.png',
-      mimeType: 'image/png',
-      buffer: await destination.locator('.dashboard .logo img').screenshot(),
-    })
-    await destination.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(
-      destination.getByRole('button', { name: 'Saved', exact: true })
-    ).toBeDisabled()
-    expect((await visitor.request.get(target + faviconUrl)).status()).toBe(404)
     await visitor.reload()
     await expect(visitor.locator('footer')).toContainText('Built with InkHeron')
     await expect(visitor.locator('.logo img')).toHaveAttribute(
@@ -1655,7 +1494,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     )
     await expect(visitor.locator('link[rel="icon"]')).toHaveAttribute(
       'href',
-      /^\/media\//
+      '/heron.svg'
     )
     await visitor.close()
     await destination.close()

@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Comments from './client/comments'
-import type { CommentRow } from './shared/comments'
 import { ArticleTools } from './article-tools'
 import {
   ArrowLeft,
@@ -10,20 +8,23 @@ import {
   Languages,
   LayoutDashboard,
   LoaderCircle,
-  LockKeyhole,
   Menu,
   Rss,
   Search,
   X,
 } from 'lucide-react'
 import type { Article, PublicItem, ReaderSite, Locale } from './shared/content'
-import { prefix, splitTags, groupKey, siteIcon } from './shared/paths'
+import {
+  prefix,
+  splitTags,
+  groupKey,
+  siteIcon,
+  orderedMenu,
+} from './shared/paths'
 import { Theme, words, Logo, useNavigationMenu } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
 import 'katex/dist/katex.min.css'
-import { deriveReaderKey } from './shared/reader-key'
 export type SiteData = {
-  locked?: string
   next?: string
   before?: string
   previous?: string
@@ -31,6 +32,7 @@ export type SiteData = {
   lang: Locale
   path: string
   items: PublicItem[]
+  archive?: Pick<PublicItem, 'path' | 'published_at' | 'title'>[]
   group?: {
     title: string
     entries?: { name: string; total: number }[]
@@ -39,8 +41,6 @@ export type SiteData = {
   article:
     | (Article & {
         html: string
-        comments?: CommentRow[]
-        turnstile?: string
       })
     | null
 }
@@ -62,64 +62,7 @@ export function PublicSite({ data }: { data: SiteData | null }) {
         </div>
       </main>
     )
-  if (data.locked)
-    return <PasswordGate salt={data.locked} lang={data.lang} site={data.site} />
   return <Paper {...data} />
-}
-function PasswordGate({
-  salt,
-  lang,
-  site,
-}: {
-  salt: string
-  lang: Locale
-  site: ReaderSite
-}) {
-  const t = words(lang)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  return (
-    <main className='login' lang={lang}>
-      <form
-        className='stack'
-        onSubmit={async e => {
-          e.preventDefault()
-          const password = String(new FormData(e.currentTarget).get('password'))
-          setBusy(true)
-          setError('')
-          try {
-            const { api } = await import('./client/api')
-            const key = await deriveReaderKey(password, salt)
-            await api('unlock', 'POST', key)
-            location.reload()
-          } catch (error) {
-            const { explain } = await import('./client/api')
-            setError(explain(lang, error))
-            setBusy(false)
-          }
-        }}
-      >
-        <a className='logo' href='/'>
-          <img src={siteIcon(site.logo_id)} alt='' width='28' height='28' />
-          {site.name}
-        </a>
-        <h1>{t('密码保护', 'Password protected')}</h1>
-        <label>
-          {t('阅读密码', 'Reading password')}
-          <input
-            type='password'
-            required
-            name='password'
-            autoComplete='current-password'
-          />
-        </label>
-        {error && <p role='alert'>{error}</p>}
-        <button className='primary' disabled={busy}>
-          {t('阅读文章', 'Read article')}
-        </button>
-      </form>
-    </main>
-  )
 }
 type Result = { id: string; path: string; title: string; excerpt: string }
 function Highlight({ text, query }: { text: string; query: string }) {
@@ -143,6 +86,7 @@ function Paper({
   next,
   before,
   previous,
+  archive,
   group,
 }: SiteData) {
   const t = words(lang)
@@ -174,8 +118,17 @@ function Paper({
   const [zoom, show] = useState<HTMLImageElement>()
   const [top, back] = useState(false)
   const [reading, setReading] = useState(defaultReading)
-  const archive = path === '/archive'
   const home = path === '/'
+  const pages = items.filter(d => d.kind === 'page' && d.locale === lang)
+  const byId = new Map(pages.map(p => [p.id, p]))
+  const links = orderedMenu(site.navigation, pages).flatMap(item => {
+    if ('url' in item)
+      return item.location === 'header'
+        ? [{ title: item.label, path: item.url }]
+        : []
+    const page = byId.get(item.page_id)
+    return page && !item.hidden ? [{ title: page.title, path: page.path }] : []
+  })
   const adminLabel = t('管理后台', 'Admin dashboard')
   const page = before?.startsWith('p') ? Number(before.slice(1)) : 0
   const prev = page > 1 ? 'p' + (page - 1) : previous
@@ -185,32 +138,24 @@ function Paper({
       : href === '/tags' && path.startsWith(href + '/')
         ? 'location'
         : undefined
-  const list = group?.posts ?? items.filter(x => x.kind === 'post')
-  const linkedTitle = (item: PublicItem) => (
-    <>
-      {item.title}
-      {item.visibility === 'password' && (
-        <LockKeyhole
-          className='titleLock'
-          size={14}
-          role='img'
-          aria-label={t('密码保护', 'Password protected')}
-        />
-      )}
-    </>
-  )
-  const date = (v: number, withYear = true) =>
-    new Intl.DateTimeFormat(lang, {
-      timeZone: site.timezone,
-      year: withYear ? 'numeric' : undefined,
-      month: 'short',
-      day: 'numeric',
-    }).format(v)
-  const year = (v: number) =>
-    new Intl.DateTimeFormat('en', {
-      timeZone: site.timezone,
-      year: 'numeric',
-    }).format(v)
+  const list: (Pick<PublicItem, 'path' | 'published_at' | 'title'> & {
+    tags?: string | null
+  })[] = archive ?? group?.posts ?? items.filter(x => x.kind === 'post')
+  const date = new Intl.DateTimeFormat(lang, {
+    timeZone: site.timezone,
+    year: article || group ? 'numeric' : undefined,
+    month: 'short',
+    day: 'numeric',
+  }).format
+  const year = new Intl.DateTimeFormat('en', {
+    timeZone: site.timezone,
+    year: 'numeric',
+  }).format
+  const years = new Map<string, number>()
+  for (const post of archive ?? []) {
+    const key = year(post.published_at)
+    years.set(key, (years.get(key) ?? 0) + 1)
+  }
   function open() {
     setMenu(false)
     if (dialog.current?.open) dialog.current.querySelector('input')?.select()
@@ -307,18 +252,15 @@ function Paper({
                   {t('标签', 'Tags')}
                 </a>
               )}
-              {items
-                .filter(d => d.kind === 'page' && d.locale === lang)
-                .slice(0, 24)
-                .map(d => (
-                  <a
-                    key={d.id}
-                    href={d.path}
-                    aria-current={d.path === base + path ? 'page' : undefined}
-                  >
-                    {linkedTitle(d)}
-                  </a>
-                ))}
+              {links.map((d, i) => (
+                <a
+                  key={i}
+                  href={d.path}
+                  aria-current={d.path === base + path ? 'page' : undefined}
+                >
+                  {d.title}
+                </a>
+              ))}
             </div>
             <div className='siteOptions row'>
               {switchTo && (
@@ -380,22 +322,40 @@ function Paper({
               dangerouslySetInnerHTML={markup}
             />
             <ResumeReading key={article.id} id={article.id} lang={lang} />
-            {article.comments && (
-              <Comments
-                key={article.id}
-                timezone={site.timezone}
-                id={article.id}
-                lang={lang}
-                siteKey={article.turnstile}
-                initial={article.comments}
-              />
-            )}
           </>
         ) : (
           <>
             <h1 className={home && list.length ? 'sr-only' : undefined}>
               {group?.title ?? (archive ? t('归档', 'Archive') : site.name)}
             </h1>
+            {home && !before && (site.bio || site.avatar_id) && (
+              <section className='byline row'>
+                {site.avatar_id && (
+                  <img
+                    src={siteIcon(site.avatar_id)}
+                    width={56}
+                    height={56}
+                    alt=''
+                  />
+                )}
+                <div>
+                  <strong>{site.author}</strong>
+                  {site.bio && <p>{site.bio}</p>}
+                </div>
+              </section>
+            )}
+            {years.size > 1 && (
+              <nav
+                className='archiveYears row'
+                aria-label={t('按年份跳转', 'Jump to year')}
+              >
+                {Array.from(years, ([key, count]) => (
+                  <a href={'#year-' + key} key={key}>
+                    {key} <small>({count})</small>
+                  </a>
+                ))}
+              </nav>
+            )}
             {group?.entries?.map(item => (
               <a
                 key={item.name}
@@ -418,16 +378,21 @@ function Paper({
                 (!previousItem ||
                   year(previousItem.published_at) !== year(item.published_at))
               return (
-                <div key={item.id}>
+                <div key={item.path}>
                   {showYear && (
-                    <h2 className='year'>{year(item.published_at)}</h2>
+                    <h2 className='year' id={'year-' + year(item.published_at)}>
+                      {year(item.published_at)}
+                      {archive && (
+                        <small>{years.get(year(item.published_at))}</small>
+                      )}
+                    </h2>
                   )}
                   <a href={item.path} className='post index'>
                     {archive ? (
-                      <h3>{linkedTitle(item)}</h3>
+                      <h3>{item.title}</h3>
                     ) : (
                       <div>
-                        <h3>{linkedTitle(item)}</h3>
+                        <h3>{item.title}</h3>
                         {home && item.tags && (
                           <small className='postTags'>
                             {splitTags(item.tags)
@@ -439,7 +404,7 @@ function Paper({
                       </div>
                     )}
                     <time dateTime={new Date(item.published_at).toISOString()}>
-                      {date(item.published_at, !!group)}
+                      {date(item.published_at)}
                     </time>
                   </a>
                 </div>
@@ -467,16 +432,25 @@ function Paper({
           </>
         )}
         <footer className='row between'>
-          <span>
-            © {site.author}
-            {site.show_attribution === 1 && (
-              <span className='attribution'>
-                {t(' · 使用 ', ' · Built with ')}
-                <a href='https://github.com/Sanjeever/inkheron'>InkHeron</a>
-                {t(' 构建', '')}
-              </span>
+          <div className='row wrap'>
+            <span>
+              {site.footer || '© ' + site.author}
+              {site.show_attribution === 1 && (
+                <span className='attribution'>
+                  {t(' · 使用 ', ' · Built with ')}
+                  <a href='https://github.com/Sanjeever/inkheron'>InkHeron</a>
+                  {t(' 构建', '')}
+                </span>
+              )}
+            </span>
+            {site.navigation.map((item, i) =>
+              'url' in item && item.location === 'footer' ? (
+                <a href={item.url} key={i}>
+                  {item.label}
+                </a>
+              ) : null
             )}
-          </span>
+          </div>
           <div className='row'>
             <a
               className='icon'

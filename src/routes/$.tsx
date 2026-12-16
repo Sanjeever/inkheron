@@ -26,6 +26,7 @@ const loadSite = createServerFn({ method: 'GET' })
       readReaderSite,
       readPublic,
       listPosts,
+      archivePosts,
       articleLinks,
       previousCursor,
     } = await import('../server/content')
@@ -39,16 +40,6 @@ const loadSite = createServerFn({ method: 'GET' })
           statusCode: 308,
           headers: { 'Cache-Control': 'private, no-store' },
         })
-      if (result.locked)
-        return {
-          site: result.site,
-          article: null,
-          items: [],
-          path: data,
-          lang: result.locked.lang,
-          locked: result.locked.salt,
-          origin,
-        }
       const { site, article, items } = result
       if (!article) throw notFound()
       return {
@@ -91,7 +82,14 @@ const loadSite = createServerFn({ method: 'GET' })
         next: result.more ? 'p' + (n + 1) : undefined,
       }
     }
-    if (path === '/' || path === '/archive') {
+    if (path === '/archive') {
+      const [archive, items] = await Promise.all([
+        archivePosts(lang),
+        articleLinks(lang),
+      ])
+      return { origin, site, lang, path, items, article: null, archive }
+    }
+    if (path === '/') {
       const [items, pages, previous] = await Promise.all([
         listPosts(lang, 16, before),
         articleLinks(lang),
@@ -136,7 +134,7 @@ export const Route = createFileRoute('/$')({
       canonical: canonical.href,
       heading: data.group?.title,
       origin,
-      hidden: !!data.locked || (!!article && article.visibility !== 'public'),
+      hidden: !!article && article.visibility !== 'public',
       article:
         article?.visibility === 'public'
           ? {

@@ -40,10 +40,7 @@ export const Route = createRootRouteWithContext<{
     return (
       <html lang={data?.lang} suppressHydrationWarning>
         <head>
-          <link
-            rel='icon'
-            href={siteIcon(data ? data.site.favicon_id : null)}
-          />
+          <link rel='icon' href={siteIcon(data?.site.logo_id ?? null)} />
           <script dangerouslySetInnerHTML={{ __html: theme }} />
           {reading ? <ReadingHead /> : <HeadContent />}
         </head>

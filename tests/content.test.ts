@@ -1,15 +1,70 @@
 import { describe, it, expect } from 'vitest'
-import { makeDraft, pathFor, slugify, pattern } from '../src/shared/content'
+import { makeDraft, pathFor, slugify } from '../src/shared/content'
 import { render, excerptText } from '../src/shared/markdown'
 import { fromMarkdown, toMarkdown } from '../src/client/files'
 import { prepare } from '../src/client/import-files'
+import { toSource, visualDocument } from '../src/client/visual-document'
+import { samplePosts } from '../src/shared/samples'
+
+it.each(['en', 'zh-CN'] as const)(
+  'renders the complete %s sample with the publication renderer',
+  locale => {
+    const post = samplePosts[locale]
+    const html = render(post.markdown)
+    expect(post.description.length).toBeGreaterThan(0)
+    expect(post.tags.split(',')).toHaveLength(3)
+    for (const tag of [
+      'h2',
+      'h3',
+      'strong',
+      'em',
+      's',
+      'a',
+      'blockquote',
+      'br',
+      'ul',
+      'ol',
+      'li',
+      'table',
+      'hr',
+      'details',
+      'summary',
+    ]) {
+      expect(html).toMatch(new RegExp('<' + tag + '[ >]'))
+    }
+    expect(html).toContain('src="/rain-window.svg"')
+    expect(html).toContain('width="640"')
+    expect(html).toContain('class="captioned"')
+    expect(html).toContain('class="tip"')
+    expect(html).toContain('<code>radius</code>')
+    expect(html).toContain('hljs-keyword')
+    expect(html).toContain('language-mermaid')
+    expect(html.match(/class="katex"/g)).toHaveLength(3)
+    expect(html).toContain('class="katex-display"')
+    expect(html).not.toContain('katex-error')
+  }
+)
+
+it('preserves formatted cells, image captions and ordinary lists in visual mode', () => {
+  const source =
+    '## Week\n\n1. A\n2. B\n\n| **Area** | Day |\n| --- | --- |\n| A\\|B | ~~Monday~~ |\n\n![Day](/media/abc#width=420 "A <day>")'
+  const doc = visualDocument(source)
+  expect(doc).not.toBeNull()
+  const html = render(toSource(doc!))
+  expect(html).toBe(render(source))
+  expect(html).toContain('src="/media/abc"')
+  expect(html).toContain('width="420"')
+  expect(html).toContain('<small>A &lt;day&gt;</small>')
+  expect(visualDocument('::: tip\nText\n:::')).toBeNull()
+  expect(visualDocument('Math $x+y$')).toBeNull()
+})
 it('pairs localized VitePress paths and preserves old URLs without publishing drafts', () => {
   const groups = new Map<string, string>()
   const picture = new File(['img'], 'lake.png', { type: 'image/png' })
   const assets = new Map([['docs/public/lake.png', picture]])
   const zh = prepare(
     'docs/posts/2025/03/04-lake.md',
-    '# 湖\n\n![湖](/lake.png)',
+    '# 湖\n\n![湖](/lake.png#width=320 "春天")',
     'zh-CN',
     groups,
     assets
@@ -23,6 +78,7 @@ it('pairs localized VitePress paths and preserves old URLs without publishing dr
   )
   expect(zh.entry.content_id).toBe(en.entry.content_id)
   expect(zh.links[0].file).toBe(picture)
+  expect(zh.links[0].suffix).toBe('#width=320')
   expect(zh.original_path).toBe('/posts/2025/03/04-lake')
   expect(en.original_path).toBe('/en/posts/2025/03/04-lake')
   expect(en.entry.locale).toBe('en')
@@ -61,15 +117,8 @@ it('keeps exported drafts and restricted imports out of public batch publishing'
     markdown: 'Work in progress',
   }
   expect(load(toMarkdown(draft)).canPublish).toBe(false)
-  const hidden = toMarkdown({
-    ...draft,
-    draft_visibility: 'password',
-    draft_password_listed: 0,
-  })
-  expect(load(hidden).entry.draft_password_listed).toBe(0)
-  expect(load('Letter').entry.draft_password_listed).toBe(1)
-  expect(() => load('---\npassword_listed: 2\n---\nLetter')).toThrow()
-  for (const access of ['private', 'password', 'unlisted'] as const) {
+  expect(() => load('---\nvisibility: unknown\n---\nLetter')).toThrow()
+  for (const access of ['private', 'unlisted'] as const) {
     const exported = toMarkdown({ ...draft, draft_visibility: access })
     expect(load(exported).entry.draft_visibility).toBe(access)
     expect(
@@ -100,23 +149,24 @@ it('groups translations and rewrites image links outside code', () => {
     prepare('c.md', '![broken](missing.png)', 'en', groups, files)
   ).toThrow('missing_image')
 })
-import { guest } from '../src/shared/comments'
 import { catalog, restorePlan } from '../src/shared/archive'
 it('requires complete backup settings and counts and strips credentials', () => {
   const data = {
     format: 'inkheron-1',
-    features: {
-      comments_enabled: 0,
-      comments: 0,
-    },
+    features: { comments_enabled: 0, comments: 0 },
     site: {
       name: 'Site',
       author: 'Writer',
       timezone: 'UTC',
       locale: 'en',
-      post_pattern: '/posts/{slug}',
       logo_id: null,
       favicon_id: null,
+      post_pattern: '/posts/{slug}',
+      show_attribution: 0,
+      avatar_id: null,
+      bio: '',
+      footer: '',
+      navigation: [],
       credential: 'sensitive',
     },
     drafts: [],
@@ -125,7 +175,23 @@ it('requires complete backup settings and counts and strips credentials', () => 
     media: [],
   }
   expect(JSON.stringify(catalog.parse(data))).not.toContain('sensitive')
-  expect(catalog.parse(data).site.show_attribution).toBe(1)
+  const legacy = {
+    name: 'Site',
+    author: 'Writer',
+    timezone: 'UTC',
+    locale: 'en',
+    logo_id: null,
+    favicon_id: null,
+    post_pattern: '/posts/{slug}',
+  }
+  expect(catalog.parse({ ...data, site: legacy }).site).toEqual({
+    ...legacy,
+    show_attribution: 1,
+    bio: '',
+    footer: '',
+    avatar_id: null,
+    navigation: [],
+  })
   expect(
     catalog.safeParse({ ...data, site: { ...data.site, show_attribution: 2 } })
       .success
@@ -133,7 +199,7 @@ it('requires complete backup settings and counts and strips credentials', () => 
   expect(catalog.safeParse({ ...data, features: undefined }).success).toBe(
     false
   )
-  for (const field of ['post_pattern', 'logo_id', 'favicon_id'])
+  for (const field of ['logo_id', 'avatar_id', 'bio', 'footer', 'navigation'])
     expect(
       catalog.safeParse({
         ...data,
@@ -141,15 +207,16 @@ it('requires complete backup settings and counts and strips credentials', () => 
       }).success
     ).toBe(false)
   const plan = {
-    site: catalog.parse(data).site,
+    site: data.site,
+    features: data.features,
     drafts: 0,
     revisions: 0,
     media: 0,
   }
-  expect(restorePlan.safeParse(plan).success).toBe(false)
-  expect(
-    restorePlan.safeParse({ ...plan, features: data.features }).success
-  ).toBe(true)
+  expect(restorePlan.safeParse(plan).success).toBe(true)
+  expect(restorePlan.safeParse({ ...plan, media: undefined }).success).toBe(
+    false
+  )
   expect(catalog.safeParse({ ...data, format: 'inkheron-9' }).success).toBe(
     false
   )
@@ -165,10 +232,10 @@ it('distinguishes missing draft metadata from explicit nulls in backups', () => 
     path: null,
     visibility: 'public',
     password_listed: 0,
-    trashed_at: null,
+    comments_open: 1,
     reader_salt: null,
     reader_digest: null,
-    comments_open: 0,
+    trashed_at: null,
     import_key: null,
   }
   const drafts = catalog.shape.drafts
@@ -177,17 +244,6 @@ it('distinguishes missing draft metadata from explicit nulls in backups', () => 
     expect(drafts.safeParse([{ ...meta, [key]: undefined }]).success, key).toBe(
       false
     )
-})
-it('rejects forged moderation fields and empty or oversized guest comments', () => {
-  const ok = { name: 'Reader', body: 'Question', parent_id: null }
-  expect(guest.parse(ok)).toEqual(ok)
-  for (const patch of [
-    { author: 1 },
-    { state: 'approved' },
-    { name: ' ' },
-    { body: 'x'.repeat(2001) },
-  ])
-    expect(guest.safeParse({ ...ok, ...patch }).success).toBe(false)
 })
 describe('publishing', () => {
   it('keeps diagrams inert and renders GFM tables and highlighted Python', () => {
@@ -199,25 +255,10 @@ describe('publishing', () => {
     expect(html).toContain('<td>2</td>')
     expect(html).toContain('hljs-keyword')
   })
-  it('uses site time and reserves application routes in permalinks', () => {
+  it('keeps translated article addresses separate from reserved pages', () => {
     const post = { ...makeDraft('en'), title: 'Winter' }
-    expect(
-      pathFor(
-        post,
-        'zh-CN',
-        '/blog/{year}/{month}/{day}/{slug}',
-        Date.parse('2026-12-31T23:00Z'),
-        'Asia/Shanghai'
-      )
-    ).toBe('/en/blog/2027/01/01/winter')
-    for (const value of [
-      '/admin/{slug}',
-      '//other/{slug}',
-      '/{slug}/x',
-      '/../{slug}',
-      '/posts/{bad}/{slug}',
-    ])
-      expect(pattern.safeParse(value).success).toBe(false)
+    expect(pathFor(post, 'zh-CN')).toBe('/en/posts/winter')
+    expect(pathFor({ ...post, kind: 'page', slug: 'admin' }, 'en')).toBeNull()
   })
   it('presents readable search excerpts without formatting or link targets', () => {
     expect(

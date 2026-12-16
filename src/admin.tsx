@@ -2,12 +2,12 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { entries, get } from 'idb-keyval'
 import { Account, UnusedImages } from './client/account'
-import { Moderation } from './client/moderation'
 import Library from './client/library'
 import { Pager, usePager } from './client/pager'
 import { BackupPanel } from './client/backup-panel'
+import { NavigationFields } from './client/navigation'
+import { orderedMenu } from './shared/paths'
 import {
-  iconFields,
   SiteIconField,
   uploadIcons,
   type IconChanges,
@@ -25,12 +25,11 @@ import {
   Settings2,
   Trash2,
   Images,
-  MessagesSquare,
   Menu,
   X,
 } from 'lucide-react'
 import { api, explain } from './client/api'
-import { Login, type SetupSecret } from './client/login'
+import { Login } from './client/login'
 import {
   Logo,
   Select,
@@ -46,6 +45,8 @@ import {
   type EntrySummary,
   type Locale,
   type SiteInfo,
+  type MenuItem,
+  type MenuPage,
 } from './shared/content'
 
 const Editor = lazy(() => import('./client/editor'))
@@ -55,9 +56,9 @@ const build = import.meta.env.INKHERON_BUILD as {
   time: string
 } | null
 type Status = {
-  site: (SiteInfo & { comments_enabled: number }) | null
+  site: SiteInfo | null
   authenticated: boolean
-  missing_secrets: SetupSecret[]
+  needs_secret: boolean
 }
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -68,6 +69,8 @@ declare module '@tanstack/react-router' {
 export function Admin() {
   const [lang, setLang] = useState<Locale>('en')
   const [status, setStatus] = useState<Status>()
+  const [menuPages, setMenuPages] = useState<MenuPage[]>()
+  const [menuItems, setMenuItems] = useState<MenuItem[]>()
   const [bilingual, setBilingual] = useState(false)
   const [icons, setIcons] = useState<IconChanges>({})
   const [items, setItems] = useState<EntrySummary[]>([])
@@ -179,6 +182,8 @@ export function Admin() {
     setError('')
     setSaveState('idle')
     setIcons({})
+    setMenuPages(undefined)
+    setMenuItems(undefined)
   }, [tab, section])
   useEffect(() => {
     if (!status?.authenticated || !editorId) {
@@ -230,11 +235,16 @@ export function Admin() {
     let current = true
     if (tab === 'settings') {
       isEmpty(false)
-      if (section !== 'data') return
-      run(async () => {
-        const rows = await api<EntrySummary[]>('posts')
-        if (current) isEmpty(!rows.length)
-      })
+      if (section === 'navigation')
+        run(async () => {
+          const rows = await api<MenuPage[]>('settings/pages')
+          if (current) setMenuPages(rows)
+        })
+      if (section === 'data')
+        run(async () => {
+          const rows = await api<EntrySummary[]>('posts')
+          if (current) isEmpty(!rows.length)
+        })
       return () => {
         current = false
       }
@@ -284,18 +294,50 @@ export function Admin() {
     editorId,
     section,
   ])
-  if (!status) return <main className='center'>{error || 'InkHeron'}</main>
+  if (!status)
+    return (
+      <main className='center'>
+        {error ? (
+          <p role='alert'>{error}</p>
+        ) : (
+          <div className='startup logo' role='status'>
+            <span aria-hidden='true'>
+              <img src='/heron.svg' width='44' height='44' alt='' />
+            </span>
+            InkHeron
+            <span className='sr-only'>{t('加载中…', 'Loading…')}</span>
+          </div>
+        )}
+      </main>
+    )
   if (!status.site || !status.authenticated)
     return (
       <Login
         lang={lang}
         setup={!status.site}
-        missing={status.missing_secrets}
+        missing={status.needs_secret}
         toggle={toggle}
         done={refresh}
       />
     )
   const site = status.site
+  const imageField = (field: keyof IconChanges) => (
+    <SiteIconField
+      key={field}
+      lang={lang}
+      field={field}
+      saved={site[field]}
+      value={icons[field]}
+      change={value => {
+        setError('')
+        setSaveState('idle')
+        setIcons(current => ({
+          ...current,
+          [field]: value,
+        }))
+      }}
+    />
+  )
   const showLanguages =
     bilingual ||
     items.some(d => d.locale !== site.locale || d.translated) ||
@@ -328,7 +370,6 @@ export function Admin() {
           lang={lang}
           showLanguage={bilingual || active.initial.locale !== site.locale}
           initial={active.initial}
-          commentsEnabled={!!site.comments_enabled}
           local={active.local}
           close={closeEditor}
         />
@@ -338,15 +379,9 @@ export function Admin() {
     ['post', label('post'), BookOpen],
     ['page', label('page'), FileText],
     ['media', t('媒体库', 'Media'), Images],
-    ['comments', t('评论', 'Comments'), MessagesSquare],
     ['settings', label('settings'), Settings2],
   ] as const
-  const parent =
-    tab === 'trash'
-      ? 'post'
-      : tab === 'imports' || (tab === 'comments' && !site.comments_enabled)
-        ? 'settings'
-        : tab
+  const parent = tab === 'trash' ? 'post' : tab === 'imports' ? 'settings' : tab
   const title =
     tab === 'trash'
       ? label('trash')
@@ -402,23 +437,21 @@ export function Admin() {
           id='admin-nav'
           aria-label={t('后台导航', 'Admin navigation')}
         >
-          {primary
-            .filter(([key]) => key !== 'comments' || site.comments_enabled)
-            .map(([key, label, Icon]) => (
-              <Link
-                key={key}
-                to='/admin'
-                search={{ tab: key }}
-                activeOptions={{ exact: true }}
-                aria-current={
-                  tab === key ? 'page' : parent === key ? 'location' : undefined
-                }
-                onClick={closeMenu}
-              >
-                <Icon size={16} />
-                {label}
-              </Link>
-            ))}
+          {primary.map(([key, label, Icon]) => (
+            <Link
+              key={key}
+              to='/admin'
+              search={{ tab: key }}
+              activeOptions={{ exact: true }}
+              aria-current={
+                tab === key ? 'page' : parent === key ? 'location' : undefined
+              }
+              onClick={closeMenu}
+            >
+              <Icon size={16} />
+              {label}
+            </Link>
+          ))}
         </nav>
         <div className='bottom'>
           <a href='/' target='_blank' rel='noreferrer'>
@@ -496,8 +529,6 @@ export function Admin() {
           <Suspense fallback='…'>
             <Imports lang={lang} site={site} />
           </Suspense>
-        ) : tab === 'comments' ? (
-          <Moderation lang={lang} configured={refresh} />
         ) : tab === 'media' ? (
           section === 'images' ? (
             <UnusedImages lang={lang} />
@@ -514,6 +545,7 @@ export function Admin() {
               {(
                 [
                   ['site', t('站点', 'Site')],
+                  ['navigation', t('导航', 'Navigation')],
                   ['account', t('账户', 'Account')],
                   ['data', t('数据', 'Data')],
                   ['advanced', t('高级', 'Advanced')],
@@ -530,7 +562,9 @@ export function Admin() {
               ))}
             </div>
             <div className='settingsBody' key={section}>
-              {section === 'site' || section === 'advanced' ? (
+              {section === 'site' ||
+              section === 'navigation' ||
+              section === 'advanced' ? (
                 <form
                   key={JSON.stringify(site)}
                   onChange={() => setSaveState('idle')}
@@ -553,6 +587,9 @@ export function Admin() {
                             section === 'site'
                               ? Number(!!show_attribution)
                               : site.show_attribution,
+                          ...(section === 'navigation' && menuItems
+                            ? { navigation: menuItems }
+                            : {}),
                         })
                         setIcons({})
                         setStatus(
@@ -600,23 +637,7 @@ export function Admin() {
                             />
                           </label>
                         </div>
-                        {iconFields.map(field => (
-                          <SiteIconField
-                            key={field}
-                            lang={lang}
-                            field={field}
-                            saved={site[field]}
-                            value={icons[field]}
-                            change={value => {
-                              setError('')
-                              setSaveState('idle')
-                              setIcons(current => ({
-                                ...current,
-                                [field]: value,
-                              }))
-                            }}
-                          />
-                        ))}
+                        {imageField('logo_id')}
                         <label className='row'>
                           <input
                             type='checkbox'
@@ -628,7 +649,47 @@ export function Admin() {
                             'Show “Built with InkHeron” in the footer'
                           )}
                         </label>
+                        <details>
+                          <summary>
+                            {t('首页与页脚', 'Homepage and footer')}
+                          </summary>
+                          <div className='stack'>
+                            {imageField('avatar_id')}
+                            <label>
+                              {t('首页简介', 'Homepage bio')}
+                              <textarea
+                                rows={2}
+                                name='bio'
+                                maxLength={280}
+                                defaultValue={site.bio}
+                              />
+                            </label>
+                            <label>
+                              {t('页脚文字', 'Footer text')}
+                              <input
+                                name='footer'
+                                maxLength={160}
+                                defaultValue={site.footer}
+                                placeholder={'© ' + site.author}
+                              />
+                            </label>
+                          </div>
+                        </details>
                       </>
+                    ) : section === 'navigation' ? (
+                      menuPages && (
+                        <NavigationFields
+                          lang={lang}
+                          pages={menuPages}
+                          items={
+                            menuItems ?? orderedMenu(site.navigation, menuPages)
+                          }
+                          change={value => {
+                            setSaveState('idle')
+                            setMenuItems(value)
+                          }}
+                        />
+                      )
                     ) : (
                       <>
                         <label className='row'>
@@ -642,27 +703,15 @@ export function Admin() {
                             'Show translation tools on this device'
                           )}
                         </label>
-                        <label>
-                          {t('文章链接模板', 'Post permalink pattern')}
-                          <input
-                            name='post_pattern'
-                            defaultValue={site.post_pattern}
-                            required
-                            maxLength={120}
-                          />
-                          <small>
-                            {t(
-                              '发布时生效，末尾使用 {slug}，可选 {year}、{month}、{day}。',
-                              'Applied on publication. End with {slug}. Optional segments include {year}, {month} and {day}.'
-                            )}
-                          </small>
-                        </label>
                       </>
                     )}
                     <div className='row'>
                       <button
                         className='primary'
-                        disabled={saveState === 'saved'}
+                        disabled={
+                          saveState === 'saved' ||
+                          (section === 'navigation' && !menuItems)
+                        }
                         aria-live='polite'
                       >
                         {saveState === 'saving'
@@ -685,14 +734,6 @@ export function Admin() {
                       </time>
                     </small>
                   )}
-                  {section === 'site' && !site.comments_enabled && (
-                    <div className='siteTools'>
-                      <Link to='/admin' search={{ tab: 'comments' }}>
-                        {t('评论', 'Comments')}
-                        <ArrowUpRight size={14} />
-                      </Link>
-                    </div>
-                  )}
                 </form>
               ) : section === 'account' ? (
                 <Account lang={lang} signedOut={() => run(refresh)} />
@@ -713,95 +754,104 @@ export function Admin() {
           </>
         ) : (
           <>
-            <div className='listTools'>
-              <div className='row filters'>
-                <div className='searchField'>
-                  <Search size={16} aria-hidden />
-                  <input
-                    maxLength={220}
-                    type='search'
-                    aria-label={label('search')}
-                    placeholder={label('search')}
-                    value={query}
+            {(items.length > 0 ||
+              localItems.length > 0 ||
+              query ||
+              filter !== 'all' ||
+              offset > 0) && (
+              <div className='listTools'>
+                <div className='row filters'>
+                  <div className='searchField'>
+                    <Search size={16} aria-hidden />
+                    <input
+                      maxLength={220}
+                      type='search'
+                      aria-label={label('search')}
+                      placeholder={label('search')}
+                      value={query}
+                      onChange={e => {
+                        page(0)
+                        setQuery(e.target.value)
+                      }}
+                    />
+                  </div>
+                  <Select
+                    aria-label={t('筛选', 'Filter')}
+                    value={filter}
                     onChange={e => {
                       page(0)
-                      setQuery(e.target.value)
+                      filterBy(e.target.value)
                     }}
-                  />
-                </div>
-                <Select
-                  aria-label={t('筛选', 'Filter')}
-                  value={filter}
-                  onChange={e => {
-                    page(0)
-                    filterBy(e.target.value)
-                  }}
-                >
-                  <option value='all'>{t('全部', 'All')}</option>
-                  {(['draft', 'published', 'scheduled', 'edited'] as const).map(
-                    k => (
+                  >
+                    <option value='all'>{t('全部', 'All')}</option>
+                    {(
+                      ['draft', 'published', 'scheduled', 'edited'] as const
+                    ).map(k => (
                       <option key={k} value={k}>
                         {label(k)}
                       </option>
-                    )
-                  )}
-                  <optgroup label={t('访问权限', 'Visibility')}>
-                    {Object.entries(access).map(([key, title]) => (
-                      <option value={key} key={key}>
-                        {title}
-                      </option>
                     ))}
-                  </optgroup>
-                  {showLanguages && (
-                    <>
-                      {' '}
-                      <option value='en'>English</option>
-                      <option value='zh-CN'>简体中文</option>
-                    </>
-                  )}
-                </Select>
-                <Select
-                  aria-label={t('排序', 'Sort')}
-                  value={sort}
-                  onChange={e => {
-                    page(0)
-                    order(e.target.value)
-                  }}
-                >
-                  <option value='updated'>
-                    {t('最近修改', 'Last edited')}
-                  </option>
-                  <option value='title'>{t('标题', 'Title')}</option>
-                  <option value='published'>
-                    {t('发布时间', 'Published')}
-                  </option>
-                </Select>
-              </div>
-              {!!selected.length && (
-                <div className='row wrap bulkActions'>
-                  <button onClick={() => select(visible.map(v => v.id))}>
-                    {t('全选本页', 'Select page')} · {selected.length}
-                  </button>
-                  <button onClick={() => select([])}>
-                    {t('取消', 'Clear')}
-                  </button>
-                  {tab === 'trash' ? (
-                    <>
-                      <button onClick={() => batch('restore')}>
-                        {label('restore')}
-                      </button>
-                      <button className='danger' onClick={() => batch('purge')}>
-                        {t('永久删除', 'Delete permanently')}
-                      </button>
-                    </>
-                  ) : (
-                    <button className='danger' onClick={() => batch('trash')}>
-                      {label('remove')}
-                    </button>
-                  )}
+                    <optgroup label={t('访问权限', 'Visibility')}>
+                      {Object.entries(access).map(([key, title]) => (
+                        <option value={key} key={key}>
+                          {title}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {showLanguages && (
+                      <>
+                        {' '}
+                        <option value='en'>English</option>
+                        <option value='zh-CN'>简体中文</option>
+                      </>
+                    )}
+                  </Select>
+                  <Select
+                    aria-label={t('排序', 'Sort')}
+                    value={sort}
+                    onChange={e => {
+                      page(0)
+                      order(e.target.value)
+                    }}
+                  >
+                    <option value='updated'>
+                      {t('最近修改', 'Last edited')}
+                    </option>
+                    <option value='title'>{t('标题', 'Title')}</option>
+                    <option value='published'>
+                      {t('发布时间', 'Published')}
+                    </option>
+                  </Select>
                 </div>
-              )}
-            </div>
+                {!!selected.length && (
+                  <div className='row wrap bulkActions'>
+                    <button onClick={() => select(visible.map(v => v.id))}>
+                      {t('全选本页', 'Select page')} · {selected.length}
+                    </button>
+                    <button onClick={() => select([])}>
+                      {t('取消', 'Clear')}
+                    </button>
+                    {tab === 'trash' ? (
+                      <>
+                        <button onClick={() => batch('restore')}>
+                          {label('restore')}
+                        </button>
+                        <button
+                          className='danger'
+                          onClick={() => batch('purge')}
+                        >
+                          {t('永久删除', 'Delete permanently')}
+                        </button>
+                      </>
+                    ) : (
+                      <button className='danger' onClick={() => batch('trash')}>
+                        {label('remove')}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             {localItems.map(d => (
               <div className='entry' key={d.id}>
                 <button className='entryTitle' onClick={() => openDraft(d.id)}>

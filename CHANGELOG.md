@@ -8,10 +8,18 @@
 
 - Reading pages credit InkHeron by default. Hide the link in Settings → Site. Backups preserve this choice.
 - Settings → Advanced shows the commit and build time on Workers Builds.
+- Customize the homepage with an avatar and bio, edit footer text, arrange pages and add external links. The archive groups posts by year.
+- Edit formatted text, tables and captioned images visually. Try an illustrated sample post, restore previous revisions and copy links after publishing.
+- Preview batch import results and choose between an unencrypted writing export and an encrypted site backup.
 
 ### Changed
 
 - InkHeron now delivers rolling updates through `main`. [Sync your fork](README.md#update-your-blog) when ready to upgrade.
+- New installations need one Worker secret. Keep your existing `OPAQUE_SERVER_SETUP` when upgrading. Migration `0003` adds site settings. The site logo now doubles as the favicon.
+
+### Removed
+
+- **Breaking change.** Comments, reading passwords and custom path templates have been retired. Existing protected entries stay hidden until you choose visibility and republish. Posts use `/posts/{slug}` on their next publication and retain redirects. Back up before updating. Existing comments remain in storage and encrypted backups.
 
 ## [2026-12-15] · Rolling baseline
 

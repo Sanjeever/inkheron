@@ -3,6 +3,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { ready, server } from 'opaque-worker'
 import { siteProfile } from '../shared/content'
+import { samplePosts } from '../shared/samples'
+import { siteQuery, decodeSite, type SiteRow } from './site'
 
 export class HttpError extends Error {
   constructor(
@@ -59,7 +61,9 @@ const credentials = z.object({
   username: z.string().trim().min(1).max(72),
   message: token,
 })
-const init = credentials.extend({ setup_key: token })
+const init = credentials.extend({
+  setup_key: z.string().regex(/^[a-f0-9]{64}$/),
+})
 const recoveryCode = z
   .string()
   .trim()
@@ -75,18 +79,14 @@ function browser(request: Request) {
 export async function auth(request: Request, action: string) {
   const db = env.DB
   if (action === 'status' && request.method === 'GET') {
-    const site = await db
-      .prepare(
-        'select name,author,locale,timezone,post_pattern,logo_id,favicon_id,show_attribution,comments_enabled from site'
-      )
-      .first()
+    const site = await db.prepare(siteQuery).first<SiteRow>()
     const authenticated = !!site && (await signedIn(request))
-    const missing_secrets = []
-    if (!site) {
-      if (!env.INKHERON_SETUP_KEY) missing_secrets.push('INKHERON_SETUP_KEY')
-      if (!env.OPAQUE_SERVER_SETUP) missing_secrets.push('OPAQUE_SERVER_SETUP')
-    }
-    return json({ site, authenticated, missing_secrets })
+    return json({
+      site:
+        site && authenticated ? decodeSite(site) : site && { name: site.name },
+      authenticated,
+      needs_secret: !site && !env.OPAQUE_SERVER_SETUP,
+    })
   }
   if (action === 'account' || action === 'revoke') {
     if (!(await signedIn(request))) throw new HttpError(401, 'credentials')
@@ -164,16 +164,15 @@ export async function auth(request: Request, action: string) {
   }
   if (action === 'register' || action === 'setup') {
     const { username, setup_key, message } = init.parse(input)
+    if (await db.prepare('select 1 from site').first())
+      throw new HttpError(409, 'initialized')
     if (
-      !env.INKHERON_SETUP_KEY ||
       !timingSafeEqual(
-        Buffer.from(hash(setup_key)),
-        Buffer.from(hash(env.INKHERON_SETUP_KEY))
+        Buffer.from(setup_key),
+        Buffer.from(hash('inkheron/setup/' + serverSetup))
       )
     )
       throw new HttpError(403, 'key')
-    if (await db.prepare('select 1 from site').first())
-      throw new HttpError(409, 'initialized')
     if (action === 'register') {
       const result = server.createRegistrationResponse({
         serverSetup,
@@ -201,7 +200,7 @@ export async function auth(request: Request, action: string) {
       const id = crypto.randomUUID()
       const translation = crypto.randomUUID()
       const now = Date.now()
-      const zh = info.locale === 'zh-CN'
+      const sample = samplePosts[info.locale]
       await db.batch([
         create,
         db
@@ -216,14 +215,14 @@ export async function auth(request: Request, action: string) {
           .bind(translation, id, info.locale),
         db
           .prepare(
-            "insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_password_listed,updated_at) values (?,1,?,'','','',?,'public',1,?)"
+            "insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_password_listed,updated_at) values (?,1,?,'',?,?,?,'public',1,?)"
           )
           .bind(
             translation,
-            zh ? '窗边的第一场雨' : 'Rain at the window',
-            zh
-              ? '## 清晨\n\n昨晚忘了关窗。醒来时，窗台上多了一排**小水珠**。\n\n> 今天的第一件事，给薄荷换个盆。'
-              : '## Morning\n\nI left the window open last night. By morning the sill held a row of **tiny drops**.\n\n> First thing today, repot the mint.',
+            sample.title,
+            sample.description,
+            sample.tags,
+            sample.markdown,
             now
           ),
       ])

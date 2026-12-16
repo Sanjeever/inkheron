@@ -54,6 +54,33 @@ it('upgrades a populated rolling baseline without losing the site or its content
   expect(db.prepare('pragma foreign_key_check').all()).toEqual([])
 })
 
+it('keeps the administrator and footer preference when adding the site profile', () => {
+  const db = freshDatabase((db, file) => {
+    if (file !== '0003_site_profile.sql') return
+    db.exec(`insert into site(id,name,author,locale,timezone,username,credential,show_attribution)
+      values(1,'Journal','Writer','en','UTC','writer','test',0)`)
+  })
+  expect(
+    db
+      .prepare(
+        'select username,credential,show_attribution,avatar_id,bio,footer,navigation from site'
+      )
+      .get()
+  ).toEqual({
+    username: 'writer',
+    credential: 'test',
+    show_attribution: 0,
+    avatar_id: null,
+    bio: '',
+    footer: '',
+    navigation: '[]',
+  })
+  expect(() => db.exec("update site set avatar_id='missing'")).toThrow(
+    /foreign key/i
+  )
+  expect(db.prepare('pragma foreign_key_check').all()).toEqual([])
+})
+
 it('indexes published content and protects referenced media on a fresh site', () => {
   const db = freshDatabase()
   db.exec(`

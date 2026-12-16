@@ -33,7 +33,6 @@ export function toMarkdown(d: Draft, publishedAt?: number | null) {
     type: kind,
     draft: true,
     visibility: d.draft_visibility,
-    password_listed: d.draft_password_listed,
     title,
     slug,
     language: locale,

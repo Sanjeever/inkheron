@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { draft, flag, siteInfo, visibility } from './content'
-import { moderation, commentBody } from './comments'
 
 const stamp = z.number().int().min(0).max(253402300799999)
 const count = z.number().int().min(0).max(5000000)
@@ -20,8 +19,8 @@ export const chunk = z.object({
         translation_id: z.uuid(),
         parent_id: z.uuid().nullable(),
         name: z.string().min(1).max(80),
-        body: commentBody,
-        state: moderation,
+        body: z.string().trim().min(1).max(2000),
+        state: z.enum(['pending', 'approved', 'spam']),
         author: flag,
         created_at: stamp,
         read_at: stamp.nullable(),
@@ -43,7 +42,7 @@ const translation = z
     current_revision: z.uuid().nullable(),
     published_at: stamp.nullable(),
     path: path.nullable(),
-    visibility,
+    visibility: visibility.or(z.literal('password')),
     password_listed: flag,
     trashed_at: stamp.nullable(),
     comments_open: flag,
@@ -74,18 +73,44 @@ export const archiveImage = z.object({
   mime: z.string(),
   created_at: stamp,
 })
+// 旧站的独立图标、路径规则与评论仍参与加密备份，供回退时使用。
+const archiveSite = siteInfo.extend({
+  post_pattern: z
+    .string()
+    .max(120)
+    .regex(/^\/(?:[\p{L}\p{N}-]+\/|\{(?:year|month|day)\}\/)*\{slug\}$/u),
+  favicon_id: z.uuid().nullable(),
+})
+const previousSite = archiveSite
+  .omit({ avatar_id: true, bio: true, footer: true, navigation: true })
+  .extend({ show_attribution: flag.default(1) })
+  .strict()
+  .transform(site => ({
+    ...site,
+    avatar_id: null,
+    bio: '',
+    footer: '',
+    navigation: [],
+  }))
+const backupSite = archiveSite.or(previousSite)
 export const catalog = z.object({
   format: z.literal('inkheron-1'),
   features,
-  // 署名开关加入前导出的 inkheron-1 备份沿用新站默认值。
-  site: siteInfo.extend({ show_attribution: flag.default(1) }),
+  site: backupSite,
   drafts: translation.array(),
   revisions: revision.array(),
   aliases: z.object({ path, translation_id: z.uuid() }).array(),
   media: archiveImage.array(),
 })
 export const draftBackup = z
-  .object({ entry: draft, meta: translation, aliases: path.array() })
+  .object({
+    entry: draft.extend({
+      draft_visibility: visibility.or(z.literal('password')),
+      draft_password_listed: flag,
+    }),
+    meta: translation,
+    aliases: path.array(),
+  })
   .refine(
     row =>
       row.entry.id === row.meta.id && row.entry.version === row.meta.version
@@ -98,7 +123,7 @@ export const revisionBackup = revision.extend({
 })
 export const restorePlan = z.object({
   features,
-  site: siteInfo,
+  site: backupSite,
   drafts: z.number().int().nonnegative(),
   revisions: z.number().int().nonnegative(),
   media: z.number().int().nonnegative(),

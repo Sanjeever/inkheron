@@ -11,14 +11,17 @@ import {
   restorePlan,
 } from '../shared/archive'
 import { HttpError, json } from './auth'
-import { publicSite, renderRevision } from './content'
+import { renderRevision } from './content'
+import { profileColumns, decodeSite, type SiteRow } from './site'
 import { readImage } from './media'
 
 async function index() {
   const db = env.DB
   const [settings, translations, history, paths, images, features] =
     await db.batch([
-      db.prepare(publicSite),
+      db.prepare(
+        `select ${profileColumns},navigation,post_pattern,favicon_id from site`
+      ),
       db.prepare(`select t.id,t.path,t.published_at,t.current_revision,t.trashed_at,t.visibility,t.reader_salt,t.reader_digest,
       t.password_listed,t.comments_open,t.import_key,
       c.created_at,d.updated_at,d.version from content_translations t join contents c on c.id=t.content_id
@@ -38,7 +41,7 @@ async function index() {
     catalog.parse({
       format: catalog.shape.format.value,
       features: features.results[0],
-      site: settings.results[0],
+      site: decodeSite(settings.results[0] as SiteRow),
       drafts: translations.results,
       revisions: history.results,
       aliases: paths.results,
@@ -80,7 +83,7 @@ export function restoreStatements(batch: string, input: unknown) {
         from restore_stage where batch=? and kind='media'`),
     db
       .prepare(
-        'update site set name=?,author=?,timezone=?,locale=?,post_pattern=?,logo_id=?,favicon_id=?,show_attribution=?,comments_enabled=? where id=1'
+        'update site set name=?,author=?,timezone=?,locale=?,post_pattern=?,logo_id=?,favicon_id=?,show_attribution=?,avatar_id=?,bio=?,footer=?,navigation=?,comments_enabled=? where id=1'
       )
       .bind(
         s.name,
@@ -91,6 +94,10 @@ export function restoreStatements(batch: string, input: unknown) {
         s.logo_id,
         s.favicon_id,
         s.show_attribution,
+        s.avatar_id,
+        s.bio,
+        s.footer,
+        JSON.stringify(s.navigation),
         f.comments_enabled
       ),
     apply(`insert into content_revisions(id,translation_id,version,title,description,tags,markdown,created_at)

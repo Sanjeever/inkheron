@@ -29,11 +29,6 @@ export function explain(lang: Locale, error: unknown) {
       '找不到内容，可能已移到回收站。',
       'Content not found. Check the trash.'
     ),
-    duplicate: t(
-      '内容重复或评论已关闭。',
-      'Duplicate comment or discussion closed.'
-    ),
-    challenge: t('人机验证失败，请重试。', 'Verification failed. Try again.'),
     archive: t(
       '无法读取备份，请检查文件和备份密码。',
       'Cannot read the backup. Check the file and password.'
@@ -43,7 +38,7 @@ export function explain(lang: Locale, error: unknown) {
       '导出期间内容发生变化，请重新导出。',
       'Content changed during export. Start a new export.'
     ),
-    key: t('初始化密钥不正确。', 'Incorrect setup key.'),
+    key: t('建站密钥不正确。', 'Incorrect setup key.'),
     config: t(
       '缺少认证密钥，请检查 Worker 配置。',
       'Check the Worker authentication secrets.'
@@ -62,14 +57,6 @@ export function explain(lang: Locale, error: unknown) {
       'Check your fields and file format.'
     ),
     path: t('此地址已被占用。', 'This URL is already in use.'),
-    reader_required: t(
-      '请输入至少 8 个字符的阅读密码。',
-      'Use a reading password of at least 8 characters.'
-    ),
-    reader: t(
-      '阅读密码错误或文章已更改。',
-      'Incorrect reading password or the post has changed.'
-    ),
     scheduled: t(
       '已发布的文章暂不支持定时替换。',
       'Scheduling a replacement for a live post is not available yet.'

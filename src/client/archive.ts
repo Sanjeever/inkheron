@@ -104,9 +104,13 @@ export async function exportMarkdown(progress: Progress) {
         const url = draft.markdown
           .slice(node.from, node.to)
           .replace(/^<|>$/g, '')
-        const path = paths.get(url)
+        const base = url.split('#')[0]
+        const path = paths.get(base)
         if (!path) return
-        parts.push(draft.markdown.slice(start, node.from), '../' + path)
+        parts.push(
+          draft.markdown.slice(start, node.from),
+          '../' + path + url.slice(base.length)
+        )
         start = node.to
       },
     })

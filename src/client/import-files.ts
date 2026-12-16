@@ -143,9 +143,6 @@ export function prepare(
     ...makeDraft(lang, kind, groups.get(key)),
     ...data,
     draft_visibility: visibility.parse(meta?.visibility ?? 'public'),
-    ...(meta?.password_listed !== undefined
-      ? { draft_password_listed: meta.password_listed }
-      : {}),
     title,
     slug,
   })
@@ -158,7 +155,7 @@ export function prepare(
     (!Number.isSafeInteger(date) || date < 0 || date > 253402300799999)
   )
     throw new Error('invalid')
-  const links: { from: number; to: number; file: File }[] = []
+  const links: { from: number; to: number; file: File; suffix: string }[] = []
   let hasHtml = false
   markdownLanguage.parser.parse(data.markdown).iterate({
     enter(node) {
@@ -176,7 +173,12 @@ export function prepare(
           : undefined)
       if (!file || !file.type.startsWith('image/'))
         throw new Error('missing_image')
-      links.push({ from: node.from, to: node.to, file })
+      links.push({
+        from: node.from,
+        to: node.to,
+        file,
+        suffix: ref.slice(ref.split('#')[0].length),
+      })
     },
   })
   const canPublish =

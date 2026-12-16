@@ -6,12 +6,12 @@ import {
   useRef,
   useState,
 } from 'react'
+import { TextSelection } from 'prosemirror-state'
 import { set, del } from 'idb-keyval'
 import { useBlocker } from '@tanstack/react-router'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { syntaxHighlighting } from '@codemirror/language'
 import { classHighlighter } from '@lezer/highlight'
-import { Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { cursorDocEnd, cursorDocStart, undo, redo } from '@codemirror/commands'
 import { minimalSetup } from 'codemirror'
@@ -19,8 +19,10 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Columns2,
+  ChevronDown,
   Download,
   Eye,
+  BookOpen,
   FileInput,
   ImagePlus,
   Ellipsis,
@@ -32,6 +34,7 @@ import {
   Italic,
   Link,
   Code,
+  Heading,
   Heading2,
   Heading3,
   List,
@@ -51,14 +54,17 @@ import {
   type Locale,
 } from '../shared/content'
 import { Select, words, visibilityLabels } from '../shared/ui'
+import { samplePosts } from '../shared/samples'
 import { MarkdownPreview } from './markdown-preview'
 import Library from './library'
 import { api, explain } from './api'
 import { downloadDraft, fromMarkdown } from './files'
-import { liveMarkdown, formatLines } from './live-markdown'
+import { formatLines } from './source-format'
+import { visualDocument, visualSchema } from './visual-document'
+import { openVisual, formatVisual } from './visual-editor'
+import { ImageDetails } from './image-details'
 import { Insert } from './insert'
 import { RevisionPreview, type Revision } from './revision'
-import { deriveReaderKey } from '../shared/reader-key'
 import 'katex/dist/katex.min.css'
 
 type Snapshot = {
@@ -72,7 +78,6 @@ type Props = {
   local?: Draft
   lang: Locale
   close: () => void
-  commentsEnabled: boolean
   showLanguage: boolean
 }
 type Mode = 'write' | 'live' | 'split' | 'preview'
@@ -81,7 +86,6 @@ export default function Editor({
   local,
   lang,
   close,
-  commentsEnabled,
   showLanguage,
 }: Props) {
   const t = words(lang)
@@ -92,7 +96,6 @@ export default function Editor({
       : t('文章设置', 'Post settings')
   const [meta, setMeta] = useState(initial as Partial<Entry>)
   const visibility = data.draft_visibility
-  const [password, setPassword] = useState('')
   const date = useMemo(() => {
     if (data.draft_publish_at === null) return ''
     const when = new Date(data.draft_publish_at)
@@ -105,26 +108,40 @@ export default function Editor({
     version: number
     revision: Revision
   }>()
-  const [preferredMode, setMode] = useState<Mode>(() =>
-    localStorage.getItem('inkheron.editor') === 'write' ? 'write' : 'live'
-  )
+  const [preferredMode, setMode] = useState<Mode>(() => {
+    if (
+      !local &&
+      !meta.path &&
+      initial.version === 1 &&
+      initial.markdown === samplePosts[initial.locale].markdown
+    )
+      return 'preview'
+    return localStorage.getItem('inkheron.editor') === 'write'
+      ? 'write'
+      : 'live'
+  })
   const sheet = useRef<HTMLDivElement>(null)
+  const [compact, setCompact] = useState(false)
   const [canSplit, allowSplit] = useState(false)
   const mode = preferredMode === 'split' && !canSplit ? 'write' : preferredMode
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
+      setCompact(entry.contentRect.width <= 610)
       allowSplit(entry.borderBoxSize[0].inlineSize > 760)
     })
     observer.observe(sheet.current!, { box: 'border-box' })
     return () => observer.disconnect()
   }, [])
-  const [formatting] = useState(() => new Compartment())
+  const visual = useRef<ReturnType<typeof openVisual> | null>(null)
+  const [imagePosition, editImage] = useState<number>()
+  const [sourceOnly, setSourceOnly] = useState(preferredMode === 'preview')
   const [panel, showPanel] = useState(false)
   const [media, browse] = useState(false)
   const closePanel = useRef<HTMLButtonElement>(null)
   const panelButton = useRef<HTMLButtonElement>(null)
+  const audience = useRef<HTMLSelectElement>(null)
   const mediaButton = useRef<HTMLButtonElement>(null)
-  const returnFocus = useRef<HTMLButtonElement | EditorView | null>(null)
+  const returnFocus = useRef<{ focus: () => void } | null>(null)
   useLayoutEffect(() => {
     if (panel || media) closePanel.current?.focus()
     else returnFocus.current?.focus()
@@ -143,6 +160,20 @@ export default function Editor({
     initial.version === 0 && !!(local || initial.markdown)
   )
   const [onDevice, markOnDevice] = useState(!!local)
+  const [copied, setCopied] = useState(false)
+  const published =
+    !changed && !!meta.path && meta.published_version === data.version
+  const livePath =
+    meta.path &&
+    meta.published_at! <= Date.now() &&
+    meta.visibility !== 'private'
+      ? meta.path
+      : null
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1800)
+    return () => clearTimeout(timer)
+  }, [copied])
   async function storeLocal(value: Draft) {
     await set(key, value)
     if (current.current === value) markOnDevice(true)
@@ -157,7 +188,11 @@ export default function Editor({
   const lastStored = useRef(data)
   const file = useRef<HTMLInputElement>(null)
   const more = useRef<HTMLDivElement>(null)
-  const previousMode = useRef<Mode>('live')
+  const previousMode = useRef<Mode>(
+    preferredMode === 'preview' ? 'write' : 'live'
+  )
+  const visualMode =
+    mode === 'live' || (mode === 'preview' && previousMode.current === 'live')
   const [outline, expand] = useState<{ line: number; text: string }[]>([])
   useBlocker({
     enableBeforeUnload: false,
@@ -174,11 +209,16 @@ export default function Editor({
     },
   })
   const [insert, setInsert] = useState<'link' | 'table'>()
-  function wrap(view: EditorView, left: string, right: string) {
+  function wrap(left: string, right: string) {
     if (left === 'link' || left === 'table') {
       setInsert(left)
       return true
     }
+    if (visual.current) {
+      formatVisual(visual.current, left)
+      return true
+    }
+    const view = cm.current!
     const range = view.state.selection.main
     if (!right) return formatLines(view, left)
     const { from, to } = range
@@ -214,6 +254,69 @@ export default function Editor({
     [Code, t('代码', 'Code'), 'Mod-e', '`', '`'],
     [Sigma, t('公式', 'Math'), 'Mod-Shift-m', '$', '$'],
   ] as const
+  function formatButton([
+    Icon,
+    name,
+    key,
+    left,
+    right,
+  ]: (typeof formats)[number]) {
+    return (
+      <button
+        key={key}
+        className='icon'
+        title={name + ' · ' + key.replace('Mod', 'Ctrl/⌘')}
+        aria-label={name}
+        onClick={event => {
+          event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
+          wrap(left, right)
+        }}
+      >
+        <Icon size={16} />
+        {compact || Icon === Heading2 || Icon === Heading3 ? (
+          <span>{name}</span>
+        ) : null}
+      </button>
+    )
+  }
+  function formatMenu(
+    id: string,
+    label: string,
+    Icon: typeof Heading,
+    children: React.ReactNode
+  ) {
+    return (
+      <>
+        <button
+          className='icon'
+          popoverTarget={id}
+          aria-label={label}
+          title={label}
+          onClick={event => {
+            const menu = document.getElementById(id)!
+            const rect = event.currentTarget.getBoundingClientRect()
+            menu.style.left =
+              Math.max(8, Math.min(rect.left, window.innerWidth - 190)) + 'px'
+            menu.style.top =
+              Math.min(rect.bottom + 4, window.innerHeight / 2) + 'px'
+          }}
+        >
+          <Icon size={16} />
+        </button>
+        <div
+          popover='auto'
+          className='editorOptions'
+          id={id}
+          onClick={e => {
+            if ((e.target as Element).closest('button'))
+              e.currentTarget.hidePopover()
+          }}
+        >
+          {children}
+        </div>
+      </>
+    )
+  }
   const path = 'posts/' + data.id
   const savedDraft = data.version > 0
   useEffect(() => {
@@ -237,18 +340,27 @@ export default function Editor({
     update(next)
     markOnDevice(false)
     dirty(true)
-    if (
-      !fromView &&
-      patch.markdown !== undefined &&
-      cm.current &&
-      cm.current.state.doc.toString() !== patch.markdown
-    ) {
+    if (!fromView && patch.markdown !== undefined) replaceBody(patch.markdown)
+  }
+  function replaceBody(markdown: string) {
+    const editor = visual.current
+    if (editor) {
+      const doc = visualDocument(markdown)
+      if (!doc) {
+        setSourceOnly(true)
+        setMode('write')
+        return
+      }
+      editor.updateState(
+        editor.state.apply(
+          editor.state.tr
+            .replaceWith(0, editor.state.doc.content.size, doc.content)
+            .setMeta('addToHistory', false)
+        )
+      )
+    } else if (cm.current && cm.current.state.doc.toString() !== markdown) {
       cm.current.dispatch({
-        changes: {
-          from: 0,
-          to: cm.current.state.doc.length,
-          insert: patch.markdown,
-        },
+        changes: { from: 0, to: cm.current.state.doc.length, insert: markdown },
       })
     }
   }
@@ -263,13 +375,9 @@ export default function Editor({
     update(server)
     dirty(false)
     setMeta(latest)
-    setPassword('')
     resolve(false)
     showPanel(false)
-    const view = cm.current!
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: server.markdown },
-    })
+    replaceBody(server.markdown)
   }
   function save() {
     const pending = queue.current.then(async () => {
@@ -321,15 +429,22 @@ export default function Editor({
       'POST',
       blob
     )
-    const view = cm.current
-    if (view)
-      view.dispatch(
-        view.state.replaceSelection(
-          '![' +
-            blob.name.replaceAll('[', '').replaceAll(']', '') +
-            '](' +
-            url +
-            ')'
+    insertImage(url, blob.name)
+  }
+  function insertImage(url: string, alt: string) {
+    const editor = visual.current
+    if (editor)
+      editor.dispatch(
+        editor.state.tr
+          .replaceSelectionWith(
+            visualSchema.nodes.image.create({ src: url, alt })
+          )
+          .scrollIntoView()
+      )
+    else if (cm.current)
+      cm.current.dispatch(
+        cm.current.state.replaceSelection(
+          '![' + alt.replace(/[[\]]/g, '') + '](' + url + ')'
         )
       )
   }
@@ -339,18 +454,42 @@ export default function Editor({
     })
   }
   const pasteImage = useEffectEvent(upload)
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (visualMode) {
+      const doc = visualDocument(current.current.markdown)
+      if (!doc) {
+        setSourceOnly(true)
+        setMode('write')
+        return
+      }
+      setSourceOnly(false)
+      const view = openVisual(
+        host.current!,
+        doc,
+        t('正文', 'Body'),
+        markdown => {
+          if (markdown !== current.current.markdown) change({ markdown }, true)
+        },
+        pasteImage,
+        setInsert,
+        editImage
+      )
+      visual.current = view
+      return () => {
+        view.destroy()
+        visual.current = null
+      }
+    }
     const view = new EditorView({
       parent: host.current!,
-      doc: data.markdown,
+      doc: current.current.markdown,
       extensions: [
-        formatting.of(mode === 'live' ? liveMarkdown : []),
         keymap.of([
           { key: 'Ctrl-End', run: cursorDocEnd },
           { key: 'Ctrl-Home', run: cursorDocStart },
           ...[...formats, ...advancedFormats].map(([, , key, left, right]) => ({
             key,
-            run: (view: EditorView) => wrap(view, left, right),
+            run: () => wrap(left, right),
           })),
         ]),
         minimalSetup,
@@ -366,13 +505,6 @@ export default function Editor({
           }
         }),
         EditorView.domEventHandlers({
-          click(event, editor) {
-            const row = (event.target as HTMLElement).closest('.live-row')
-            if (!row) return false
-            editor.dispatch({ selection: { anchor: editor.posAtDOM(row) } })
-            setInsert('table')
-            return true
-          },
           paste(e) {
             if (!e.clipboardData?.files.length) return false
             e.preventDefault()
@@ -404,7 +536,7 @@ export default function Editor({
       view.destroy()
       cm.current = null
     }
-  }, [])
+  }, [visualMode])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -448,35 +580,19 @@ export default function Editor({
   function switchMode(next: Mode) {
     more.current?.hidePopover()
     if (next === 'preview') previousMode.current = mode
-    if (next === 'live' || next === 'write')
-      localStorage.setItem('inkheron.editor', next)
-    cm.current?.dispatch({
-      effects: formatting.reconfigure(next === 'live' ? liveMarkdown : []),
-    })
+    expand([])
     setMode(next)
     if (next !== 'preview')
       requestAnimationFrame(() => cm.current?.requestMeasure())
   }
   async function publish() {
-    if (
-      visibility === 'password' &&
-      ((password && password.length < 8) ||
-        (!password && meta.visibility !== 'password'))
-    ) {
-      browse(false)
-      showPanel(true)
-      throw new Error('reader_required')
-    }
+    setCopied(false)
     await save()
     const saved = current.current
     if (saved !== lastStored.current) throw new Error('conflict')
     await api(path + '/publish', 'POST', {
       version: saved.version,
       visibility: saved.draft_visibility,
-      reader_key:
-        saved.draft_visibility === 'password' && password
-          ? await deriveReaderKey(password, crypto.randomUUID())
-          : undefined,
       published_at: saved.draft_publish_at ?? undefined,
     })
     const latest = await api<Entry>(path)
@@ -486,14 +602,83 @@ export default function Editor({
       current.current = lastStored.current = published
       update(published)
     }
-    setPassword('')
     showPanel(false)
   }
+  const extras = (
+    <>
+      {formats.slice(6).map(formatButton)}
+      <button
+        className='icon undo'
+        aria-label={t('撤销', 'Undo')}
+        title={t('撤销', 'Undo') + ' · Ctrl/⌘ Z'}
+        onClick={() =>
+          visual.current
+            ? formatVisual(visual.current, 'undo')
+            : undo(cm.current!)
+        }
+      >
+        <Undo size={16} />
+      </button>
+      <button
+        className='icon'
+        aria-label={t('重做', 'Redo')}
+        title={t('重做', 'Redo') + ' · Ctrl/⌘ Shift Z'}
+        onClick={() =>
+          visual.current
+            ? formatVisual(visual.current, 'redo')
+            : redo(cm.current!)
+        }
+      >
+        <Redo size={16} />
+      </button>
+      <button
+        className='icon'
+        aria-label={t('大纲', 'Outline')}
+        title={t('大纲', 'Outline')}
+        aria-expanded={!!outline.length}
+        onClick={() => {
+          if (outline.length) return expand([])
+          const headings: typeof outline = []
+          if (visual.current)
+            visual.current.state.doc.descendants((node, pos) => {
+              if (node.type === visualSchema.nodes.heading)
+                headings.push({ line: pos + 1, text: node.textContent })
+            })
+          else
+            markdownLanguage.parser.parse(data.markdown).iterate({
+              enter(node) {
+                if (/^(ATX|Setext)Heading/.test(node.name))
+                  headings.push({
+                    line: node.from,
+                    text: data.markdown
+                      .slice(node.from, node.to)
+                      .split('\n')[0],
+                  })
+              },
+            })
+          expand(
+            headings.length ? headings : [{ line: 0, text: t('文首', 'Top') }]
+          )
+        }}
+      >
+        <ListTree size={16} />
+      </button>
+    </>
+  )
   return (
     <main className='editor'>
+      {imagePosition !== undefined && visual.current && (
+        <ImageDetails
+          view={visual.current}
+          position={imagePosition}
+          lang={lang}
+          close={() => editImage(undefined)}
+        />
+      )}
       {insert && (
         <Insert
-          view={cm.current!}
+          view={cm.current}
+          visual={visual.current}
           kind={insert}
           lang={lang}
           close={() => {
@@ -534,13 +719,11 @@ export default function Editor({
                       : t('草稿已保存', 'Draft saved')
                     : t('草稿', 'Draft')}
           </small>
-          {meta.path &&
-            meta.published_at! <= Date.now() &&
-            meta.visibility !== 'private' && (
-              <a href={meta.path} target='_blank' rel='noreferrer'>
-                {t('查看', 'View')} <ArrowUpRight size={13} aria-hidden />
-              </a>
-            )}
+          {livePath && (
+            <a href={livePath} target='_blank' rel='noreferrer'>
+              {t('查看', 'View')} <ArrowUpRight size={13} aria-hidden />
+            </a>
+          )}
         </div>
         <div className='row'>
           <button
@@ -578,7 +761,7 @@ export default function Editor({
           >
             {(
               [
-                ['live', NotebookPen, t('即时渲染', 'Live preview')],
+                ['live', NotebookPen, t('可视化编辑', 'Visual editor')],
                 ['write', PenLine, t('源码', 'Source')],
                 ['split', Columns2, t('分栏', 'Split')],
               ] as const
@@ -595,6 +778,8 @@ export default function Editor({
                     browse(false)
                     showPanel(false)
                   }
+                  if (id !== 'split')
+                    localStorage.setItem('inkheron.editor', id)
                   switchMode(id)
                 }}
               >
@@ -603,20 +788,38 @@ export default function Editor({
               </button>
             ))}
             {mode !== 'preview' &&
-              advancedFormats.map(([Icon, name, key, left, right]) => (
-                <button
-                  key={key}
-                  className='icon'
-                  onClick={() => {
-                    more.current?.hidePopover()
-                    dismiss()
-                    wrap(cm.current!, left, right)
-                  }}
-                >
-                  <Icon size={16} />
-                  {name}
-                </button>
-              ))}
+              advancedFormats
+                .filter(([, , , left]) => mode !== 'live' || left !== '$')
+                .map(([Icon, name, key, left, right]) => (
+                  <button
+                    key={key}
+                    className='icon'
+                    onClick={() => {
+                      more.current?.hidePopover()
+                      dismiss()
+                      wrap(left, right)
+                    }}
+                  >
+                    <Icon size={16} />
+                    {name}
+                  </button>
+                ))}
+            {!savedDraft && !changed && data.kind === 'post' && (
+              <button
+                className='icon'
+                onClick={() => {
+                  more.current?.hidePopover()
+                  dismiss()
+                  change(samplePosts[data.locale])
+                  previousMode.current = 'write'
+                  setSourceOnly(true)
+                  setMode('preview')
+                }}
+              >
+                <BookOpen size={16} />
+                {t('载入示例文章', 'Load sample post')}
+              </button>
+            )}
             <button
               className='icon'
               onClick={() => {
@@ -651,31 +854,78 @@ export default function Editor({
           >
             <Settings2 size={17} />
           </button>
-          <button
-            className='primary'
-            disabled={busy || !!recovery}
-            onClick={() => act(publish)}
-          >
-            {visibility === 'private' &&
-            (data.draft_publish_at === null ||
-              data.draft_publish_at <= Date.now()) ? (
-              t('保存为仅自己可见', 'Save privately')
-            ) : (
-              <>
-                {' '}
-                {data.draft_publish_at !== null &&
-                data.draft_publish_at > Date.now()
-                  ? t('定时发布', 'Schedule')
-                  : meta.path
-                    ? t('发布修改', 'Publish changes')
-                    : t('发布', 'Publish')}
-                {' · '}
-                {visibilityLabels(lang)[visibility]}
-              </>
-            )}
-          </button>
+          {published ? (
+            livePath && (
+              <button
+                className='secondary'
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      new URL(livePath, location.origin).href
+                    )
+                    setCopied(true)
+                  } catch {
+                    setError(
+                      t(
+                        '无法复制，请打开文章后复制地址。',
+                        'Open the article and copy the address from your browser.'
+                      )
+                    )
+                  }
+                }}
+              >
+                {copied ? t('已复制', 'Copied') : t('复制链接', 'Copy link')}
+              </button>
+            )
+          ) : (
+            <div className='publishActions'>
+              <button
+                className='primary'
+                disabled={busy || !!recovery}
+                onClick={() => act(publish)}
+              >
+                {visibility === 'private' &&
+                (data.draft_publish_at === null ||
+                  data.draft_publish_at <= Date.now()) ? (
+                  t('保存为仅自己可见', 'Save privately')
+                ) : (
+                  <>
+                    {' '}
+                    {data.draft_publish_at !== null &&
+                    data.draft_publish_at > Date.now()
+                      ? t('定时发布', 'Schedule')
+                      : meta.path
+                        ? t('发布修改', 'Publish changes')
+                        : t('发布', 'Publish')}
+                    {' · '}
+                    {visibilityLabels(lang)[visibility]}
+                  </>
+                )}
+              </button>
+              <button
+                className='primary icon'
+                aria-label={t('更改访问权限', 'Change visibility')}
+                title={t('更改访问权限', 'Change visibility')}
+                onClick={() => {
+                  browse(false)
+                  showPanel(true)
+                  requestAnimationFrame(() => audience.current?.focus())
+                }}
+              >
+                <ChevronDown size={15} />
+              </button>
+            </div>
+          )}
         </div>
       </header>
+      {sourceOnly && mode === 'write' && (
+        <small className='notice'>
+          {t(
+            '为保留原文排版，已打开 Markdown 源码。',
+            'Opened Markdown source to preserve the original formatting.'
+          )}
+        </small>
+      )}
       {error && !panel && <p role='alert'>{error}</p>}
       {conflict && (
         <div className='row notice'>
@@ -747,7 +997,7 @@ export default function Editor({
           onKeyDown={e => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
               e.preventDefault()
-              if (mode !== 'preview') cm.current?.focus()
+              if (mode !== 'preview') (visual.current ?? cm.current)?.focus()
             }
           }}
         />
@@ -759,61 +1009,22 @@ export default function Editor({
           )}
           {mode !== 'preview' && (
             <>
-              {formats.map(([Icon, name, key, left, right]) => (
-                <button
-                  key={name}
-                  className='icon'
-                  title={name + ' · ' + key.replace('Mod', 'Ctrl/⌘')}
-                  aria-label={name}
-                  onClick={() => wrap(cm.current!, left, right)}
-                >
-                  <Icon size={16} />
-                </button>
-              ))}
-              <button
-                className='icon undo'
-                aria-label={t('撤销', 'Undo')}
-                title={t('撤销', 'Undo') + ' · Ctrl/⌘ Z'}
-                onClick={() => undo(cm.current!)}
-              >
-                <Undo size={16} />
-              </button>
-              <button
-                className='icon'
-                aria-label={t('重做', 'Redo')}
-                title={t('重做', 'Redo') + ' · Ctrl/⌘ Shift Z'}
-                onClick={() => redo(cm.current!)}
-              >
-                <Redo size={16} />
-              </button>
-              <button
-                className='icon'
-                aria-label={t('大纲', 'Outline')}
-                title={t('大纲', 'Outline')}
-                aria-expanded={!!outline.length}
-                onClick={() => {
-                  if (outline.length) return expand([])
-                  const headings: typeof outline = []
-                  markdownLanguage.parser.parse(data.markdown).iterate({
-                    enter(node) {
-                      if (/^(ATX|Setext)Heading/.test(node.name))
-                        headings.push({
-                          line: node.from,
-                          text: data.markdown
-                            .slice(node.from, node.to)
-                            .split('\n')[0],
-                        })
-                    },
-                  })
-                  expand(
-                    headings.length
-                      ? headings
-                      : [{ line: 0, text: t('文首', 'Top') }]
+              {formats.slice(0, 3).map(formatButton)}
+              {formatMenu(
+                'heading-menu',
+                t('标题级别', 'Headings'),
+                Heading,
+                formats.slice(3, 5).map(formatButton)
+              )}
+              {formatButton(formats[5])}
+              {compact
+                ? formatMenu(
+                    'format-menu',
+                    t('更多格式', 'More formatting'),
+                    Ellipsis,
+                    extras
                   )
-                }}
-              >
-                <ListTree size={16} />
-              </button>
+                : extras}
             </>
           )}
           {mode !== 'preview' && (
@@ -857,6 +1068,18 @@ export default function Editor({
                 key={h.line}
                 onClick={() => {
                   expand([])
+                  if (visual.current) {
+                    const view = visual.current
+                    view.dispatch(
+                      view.state.tr
+                        .setSelection(
+                          TextSelection.near(view.state.doc.resolve(h.line))
+                        )
+                        .scrollIntoView()
+                    )
+                    view.focus()
+                    return
+                  }
                   cm.current!.dispatch({
                     selection: { anchor: h.line },
                     effects: EditorView.scrollIntoView(h.line, { y: 'center' }),
@@ -896,18 +1119,14 @@ export default function Editor({
           <Library
             lang={lang}
             insertFiles={files => {
-              returnFocus.current = cm.current
+              returnFocus.current = visual.current ?? cm.current
               browse(false)
               upload(files)
             }}
             choose={item => {
               browse(false)
-              cm.current!.dispatch(
-                cm.current!.state.replaceSelection(
-                  '![](/media/' + item.id + ')'
-                )
-              )
-              returnFocus.current = cm.current
+              insertImage('/media/' + item.id, item.name)
+              returnFocus.current = visual.current ?? cm.current
             }}
           />
         </aside>
@@ -927,16 +1146,6 @@ export default function Editor({
           </div>
           {error && <p role='alert'>{error}</p>}
           <label>
-            {data.kind === 'page'
-              ? t('页面地址', 'Page address')
-              : t('文章地址', 'Post address')}
-            <input
-              value={data.slug}
-              placeholder={slugify(data.title)}
-              onChange={e => change({ slug: e.target.value })}
-            />
-          </label>
-          <label>
             {t('摘要', 'Description')}
             <textarea
               value={data.description}
@@ -953,9 +1162,9 @@ export default function Editor({
           <label>
             {t('访问权限', 'Visibility')}
             <Select
+              ref={audience}
               value={visibility}
               onChange={e => {
-                setPassword('')
                 change({
                   draft_visibility: e.target.value as Draft['draft_visibility'],
                 })
@@ -968,57 +1177,6 @@ export default function Editor({
               ))}
             </Select>
           </label>
-          {visibility === 'password' && (
-            <label className='row'>
-              <input
-                type='checkbox'
-                checked={data.draft_password_listed === 1}
-                onChange={e =>
-                  change({ draft_password_listed: e.target.checked ? 1 : 0 })
-                }
-              />
-              {t('公开列出', 'List publicly')}
-            </label>
-          )}
-          {commentsEnabled && (
-            <label className='row'>
-              <input
-                type='checkbox'
-                disabled={busy}
-                checked={meta.comments_open !== 0}
-                onChange={e => {
-                  const enabled = e.target.checked
-                  act(async () => {
-                    await save()
-                    await api('moderation', 'POST', {
-                      action: 'configure',
-                      enabled,
-                      translation_id: data.id,
-                    })
-                    setMeta(await api<Entry>(path))
-                  })
-                }}
-              />
-              {t('允许评论', 'Allow comments')}
-            </label>
-          )}
-          {visibility === 'password' && (
-            <label>
-              {t('阅读密码', 'Reading password')}
-              <input
-                type='password'
-                autoComplete='new-password'
-                minLength={8}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder={
-                  meta.visibility === 'password'
-                    ? t('留空保留原密码', 'Leave blank to keep password')
-                    : t('至少 8 个字符', 'At least 8 characters')
-                }
-              />
-            </label>
-          )}
           <label>
             {t('发布时间（本机时区）', 'Publish at (local time)')}
             <input
@@ -1033,28 +1191,37 @@ export default function Editor({
               }
             />
           </label>
-          <div className='row'>
+          <details>
+            <summary>
+              {data.kind === 'page'
+                ? t('页面地址', 'Page address')
+                : t('文章地址', 'Post address')}
+            </summary>
+            <input
+              aria-label={
+                data.kind === 'page'
+                  ? t('页面地址', 'Page address')
+                  : t('文章地址', 'Post address')
+              }
+              value={data.slug}
+              placeholder={slugify(data.title)}
+              onChange={e => change({ slug: e.target.value })}
+            />
+          </details>
+          {meta.path && (
             <button
               className='secondary'
-              disabled={busy || !!recovery}
-              onClick={() => act(save)}
+              disabled={busy || saving || !!recovery}
+              onClick={() =>
+                act(async () => {
+                  await api(path + '/withdraw', 'POST')
+                  setMeta(await api<Entry>(path))
+                })
+              }
             >
-              {t('保存草稿', 'Save draft')}
+              {t('撤回发布', 'Withdraw')}
             </button>
-            {meta.path && (
-              <button
-                className='secondary'
-                onClick={() =>
-                  act(async () => {
-                    await api(path + '/withdraw', 'POST')
-                    setMeta(await api<Entry>(path))
-                  })
-                }
-              >
-                {t('撤回发布', 'Withdraw')}
-              </button>
-            )}
-          </div>
+          )}
           {history.length > 0 && (
             <details>
               <summary>

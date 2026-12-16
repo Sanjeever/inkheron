@@ -45,52 +45,42 @@ export async function prove(username: string, password: string) {
   return { id, message: result.finishLoginRequest }
 }
 
-export type SetupSecret = 'INKHERON_SETUP_KEY' | 'OPAQUE_SERVER_SETUP'
-
+async function setupProof(secret: string) {
+  const bytes = new TextEncoder().encode('inkheron/setup/' + secret.trim())
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest), b =>
+    b.toString(16).padStart(2, '0')
+  ).join('')
+}
 function WorkerSetup({
   lang,
-  missing,
   recheck,
 }: {
   lang: Locale
-  missing: SetupSecret[]
-  recheck: (key?: string) => Promise<void>
+  recheck: (proof: string) => Promise<void>
 }) {
   const t = words(lang)
-  const [values, setValues] = useState<Partial<Record<SetupSecret, string>>>({})
+  const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [copied, setCopied] = useState<SetupSecret>()
-  const generated = missing.every(name => values[name])
+  const [copied, setCopied] = useState(false)
   async function submit(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
     setError('')
     try {
-      if (generated) {
-        await recheck(values.INKHERON_SETUP_KEY)
+      if (value) {
+        await recheck(await setupProof(value))
         setError(
           t(
-            '配置尚未生效，请核对密钥名称，部署后重试。',
-            'Still waiting for the secrets. Check the names and deploy, then retry.'
+            '配置尚未生效，请部署后重试。',
+            'Still waiting for the secret. Deploy and retry.'
           )
         )
       } else {
-        const next = { ...values }
-        for (const name of missing) {
-          if (next[name]) continue
-          if (name === 'INKHERON_SETUP_KEY') {
-            next[name] = Array.from(
-              crypto.getRandomValues(new Uint8Array(32)),
-              byte => byte.toString(16).padStart(2, '0')
-            ).join('')
-          } else {
-            const { ready, server } = await import('@serenity-kit/opaque')
-            await ready
-            next[name] = server.createSetup()
-          }
-        }
-        setValues(next)
+        const { ready, server } = await import('@serenity-kit/opaque')
+        await ready
+        setValue(server.createSetup())
       }
     } catch (e) {
       setError(explain(lang, e))
@@ -99,58 +89,55 @@ function WorkerSetup({
     }
   }
   return (
-    <form onSubmit={submit} className='stack setup'>
+    <form className='stack setup' onSubmit={submit}>
       <Logo />
-      <h1>{t('配置 Cloudflare 密钥', 'Set up Cloudflare secrets')}</h1>
+      <h1>{t('连接 Cloudflare', 'Connect Cloudflare')}</h1>
       <p>
         {t(
-          '在 Cloudflare 中打开此 Worker 的「设置 → 变量和机密」，逐项添加为 Secret 并部署。密钥在本机生成，请先离线保存，保留此页。',
-          'Open this Worker in Cloudflare under Settings → Variables and Secrets. Add each value as a Secret and deploy. Save the locally generated values offline and keep this tab open.'
+          '在 Worker 的「设置 → 变量和机密」添加以下 Secret，保存并部署。请离线保管密钥，保留此页。',
+          'In your Worker, add this Secret under Settings → Variables and Secrets, then deploy. Save a copy offline and keep this tab open.'
         )}
       </p>
-      {missing.map(name => (
-        <div key={name}>
-          <label htmlFor={name}>{name}</label>
-          {values[name] && (
-            <div className='row'>
-              <input
-                id={name}
-                type='password'
-                autoComplete='off'
-                readOnly
-                value={values[name]}
-                onFocus={e => e.target.select()}
-              />
-              <button
-                type='button'
-                className='secondary'
-                aria-label={t('复制 ', 'Copy ') + name}
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(values[name]!)
-                    setCopied(name)
-                    setError('')
-                  } catch {
-                    setError(
-                      t(
-                        '请选中密钥并手动复制。',
-                        'Select the secret and copy it manually.'
-                      )
+      <div>
+        <label htmlFor='setup-secret'>OPAQUE_SERVER_SETUP</label>
+        {value && (
+          <div className='row'>
+            <input
+              id='setup-secret'
+              type='password'
+              autoComplete='off'
+              readOnly
+              value={value}
+              onFocus={e => e.target.select()}
+            />
+            <button
+              type='button'
+              className='secondary'
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(value)
+                  setCopied(true)
+                  setError('')
+                } catch {
+                  setError(
+                    t(
+                      '请选中密钥并手动复制。',
+                      'Select the secret and copy it manually.'
                     )
-                  }
-                }}
-              >
-                {copied === name ? t('已复制', 'Copied') : t('复制', 'Copy')}
-              </button>
-            </div>
-          )}
-        </div>
-      ))}
+                  )
+                }
+              }}
+            >
+              {copied ? t('已复制', 'Copied') : t('复制', 'Copy')}
+            </button>
+          </div>
+        )}
+      </div>
       {error && <p role='alert'>{error}</p>}
       <button className='primary' disabled={busy}>
-        {generated
+        {value
           ? t('检查配置', 'Check configuration')
-          : t('生成密钥', 'Generate secrets')}
+          : t('生成密钥', 'Generate secret')}
       </button>
     </form>
   )
@@ -165,7 +152,7 @@ export function Login({
 }: {
   lang: Locale
   setup: boolean
-  missing: SetupSecret[]
+  missing: boolean
   toggle: () => void
   done: () => Promise<void>
 }) {
@@ -196,11 +183,17 @@ export function Login({
         const message = await enroll(name, secret, { code })
         await api('auth/reset', 'POST', { username: name, code, message })
       } else if (setup) {
+        const setup_key =
+          setupKey ?? (await setupProof(String(info.setup_secret)))
         const message = await enroll(name, secret, {
-          setup_key: info.setup_key,
+          setup_key,
         })
         await api('auth/setup', 'POST', {
-          ...info,
+          name: info.name,
+          author: info.author,
+          timezone: info.timezone,
+          locale: info.locale,
+          setup_key,
           username: name,
           message,
           sample,
@@ -209,6 +202,7 @@ export function Login({
       await api('auth/verify', 'POST', await prove(name, secret))
       await done()
     } catch (e) {
+      if (e instanceof Error && e.message === 'key') setSetupKey(undefined)
       setError(explain(lang, e))
     } finally {
       setBusy(false)
@@ -220,10 +214,9 @@ export function Login({
         <button onClick={toggle}>{t('English', '简体中文')}</button>
         <Theme lang={lang} />
       </div>
-      {missing.length ? (
+      {missing ? (
         <WorkerSetup
           lang={lang}
-          missing={missing}
           recheck={key => {
             setSetupKey(key)
             return done()
@@ -245,16 +238,17 @@ export function Login({
           </h1>
           {setup && (
             <>
-              <label>
-                {t('初始化密钥', 'Setup key')}
-                <input
-                  name='setup_key'
-                  defaultValue={setupKey}
-                  type='password'
-                  autoComplete='off'
-                  required
-                />
-              </label>
+              {!setupKey && (
+                <label>
+                  {t('建站密钥', 'Setup key')}
+                  <input
+                    name='setup_secret'
+                    type='password'
+                    autoComplete='off'
+                    required
+                  />
+                </label>
+              )}
               <div className='pair'>
                 <label>
                   {t('站点名称', 'Site name')}

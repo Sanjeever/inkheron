@@ -34,13 +34,7 @@ export async function importDrafts(request: Request) {
   if (!site) throw new HttpError(404, 'missing')
   const checks = rows.map(row => {
     const slug = slugify(row.slug || row.title)
-    const path = pathFor(
-      { ...row, slug },
-      site.locale,
-      site.post_pattern,
-      row.date ?? Date.now(),
-      site.timezone
-    )
+    const path = pathFor({ ...row, slug }, site.locale)
     return { ...row, slug, path, key: [row.locale, row.kind, slug].join('/') }
   })
   const conflicts = (

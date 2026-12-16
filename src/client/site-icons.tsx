@@ -5,7 +5,7 @@ import { siteIcon } from '../shared/paths'
 import { words } from '../shared/ui'
 import { api } from './api'
 
-export const iconFields = ['logo_id', 'favicon_id'] as const
+const iconFields = ['logo_id', 'avatar_id'] as const
 type IconField = (typeof iconFields)[number]
 type IconValue = File | string | null
 export type IconChanges = Partial<Record<IconField, IconValue>>
@@ -43,8 +43,10 @@ export function SiteIconField({
   change: (value: IconValue) => void
 }) {
   const t = words(lang)
-  const logo = field === 'logo_id'
-  const label = logo ? t('站点 Logo', 'Site logo') : t('浏览器图标', 'Favicon')
+  const label = {
+    logo_id: t('站点 Logo 与浏览器图标', 'Site logo and favicon'),
+    avatar_id: t('作者头像', 'Author avatar'),
+  }[field]
   const action = value === null ? t('上传', 'Upload') : t('更换', 'Replace')
   const reset = t('恢复默认', 'Restore default')
   const picker = useRef<HTMLInputElement>(null)
@@ -64,8 +66,8 @@ export function SiteIconField({
       <span className='iconPreview'>
         <img
           src={value instanceof File ? preview : siteIcon(value)}
-          width={logo ? 32 : 20}
-          height={logo ? 32 : 20}
+          width={32}
+          height={32}
           alt={label}
           onError={() => {
             if (value instanceof File) change(saved)

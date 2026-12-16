@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it'
+import { imageDisplay } from './images'
 import {
   container,
   type MarkdownItContainerOptions,
@@ -39,6 +40,24 @@ const md = new MarkdownIt({
       : ''
   },
 })
+const image = md.renderer.rules.image!
+md.renderer.rules.image = (tokens, i, options, env, renderer) => {
+  const token = tokens[i]
+  const { src, width } = imageDisplay(String(token.attrGet('src')))
+  if (width) {
+    token.attrSet('src', src)
+    token.attrSet('width', width)
+  }
+  const caption = token.attrGet('title')
+  const tag = image(tokens, i, options, env, renderer)
+  return caption
+    ? '<span class="captioned">' +
+        tag +
+        '<small>' +
+        md.utils.escapeHtml(String(caption)) +
+        '</small></span>'
+    : tag
+}
 md.use(katex, {
   trust: false,
   maxExpand: 500,

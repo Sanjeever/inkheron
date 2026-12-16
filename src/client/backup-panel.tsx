@@ -40,8 +40,8 @@ export function BackupPanel({
   }
   const restore = mode === 'restore'
   const markdown = mode === 'markdown'
-  const portable = t('导出 Markdown 和图片', 'Export Markdown and images')
-  const save = t('导出备份', 'Export backup')
+  const portable = t('导出文稿和图片', 'Export writing and images')
+  const save = t('下载加密备份', 'Download encrypted backup')
   const load = t('恢复备份', 'Restore backup')
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -146,8 +146,8 @@ export function BackupPanel({
           {markdown ? (
             <small>
               {t(
-                'ZIP 未加密，包含已同步的私人内容、草稿、回收站和所有图片。请妥善保管。',
-                'This unencrypted ZIP includes synced private content, drafts, trash and all images. Keep it private.'
+                'ZIP 未加密，包含最新同步的 Markdown 文稿、私密内容、回收站和所有图片。恢复历史版本和站点设置需要全站备份。',
+                'This unencrypted ZIP includes the latest synced Markdown files, private writing, trash and all images. Use a site backup to restore revisions and settings.'
               )}
             </small>
           ) : (
@@ -187,8 +187,8 @@ export function BackupPanel({
                       'Restore settings and content. Keep the current administrator.'
                     )
                   : t(
-                      '请单独保管密码。恢复需要空站点，且不包含未同步的本地草稿。',
-                      'Keep the password separately. Restore requires an empty site. Unsynced drafts are excluded.'
+                      '包含已同步的文稿、历史版本、图片、旧链接和站点设置。请单独保管密码，在空站点恢复。',
+                      'Includes synced writing, revisions, images, redirects and settings. Keep the password separately. Restore to an empty site.'
                     )}
               </small>
             </>

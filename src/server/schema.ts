@@ -7,6 +7,7 @@ import {
   check,
 } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
+import type { MenuItem } from '../shared/content'
 
 export const site = sqliteTable(
   'site',
@@ -25,6 +26,13 @@ export const site = sqliteTable(
     favicon_id: text().references(() => media.id),
     comments_enabled: integer().notNull().default(0),
     show_attribution: integer().notNull().default(1),
+    avatar_id: text().references(() => media.id),
+    bio: text().notNull().default(''),
+    footer: text().notNull().default(''),
+    navigation: text({ mode: 'json' })
+      .$type<MenuItem[]>()
+      .notNull()
+      .default([]),
   },
   t => [check('single_site', sql`${t.id}=1`)]
 )

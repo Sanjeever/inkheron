@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
-import { randomBytes } from 'node:crypto'
 import { ready, server } from '@serenity-kit/opaque'
 
 const reset = process.argv.includes('--reset')
@@ -31,13 +30,9 @@ if (reset || process.argv.includes('--if-missing')) {
 await ready
 await writeFile(
   '.dev.vars',
-  [
-    'INKHERON_SETUP_KEY=' + randomBytes(32).toString('hex'),
-    'OPAQUE_SERVER_SETUP=' + server.createSetup(),
-    '',
-  ].join('\n'),
+  'OPAQUE_SERVER_SETUP=' + server.createSetup() + '\n',
   { flag: 'wx', mode: 0o600 }
 )
 console.log(
-  'Local secrets created. Use INKHERON_SETUP_KEY from .dev.vars at /admin.'
+  'Local secret created. Use OPAQUE_SERVER_SETUP from .dev.vars at /admin.'
 )

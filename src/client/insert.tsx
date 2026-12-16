@@ -4,7 +4,21 @@ import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { Locale } from '../shared/content'
 import { words } from '../shared/ui'
-import { cellsInRow } from './live-markdown'
+import { cellsInRow } from './source-format'
+import type { EditorView as VisualView } from 'prosemirror-view'
+import { cellSource, visualParser, visualSchema } from './visual-document'
+import { removeTable, tableAtCell } from './visual-editor'
+
+function selectedTable(view: VisualView) {
+  const range = tableAtCell(view.state)
+  if (!range) return
+  return {
+    rows: range.table.children.map(row => row.children.map(cellSource)),
+    divider: [],
+    from: range.from,
+    to: range.to,
+  }
+}
 
 export function tableAtCursor(state: EditorState) {
   const { head } = state.selection.main
@@ -36,39 +50,55 @@ export function tableAtCursor(state: EditorState) {
 
 export function Insert({
   view,
+  visual,
   kind,
   lang,
   close: dismiss,
 }: {
-  view: EditorView
+  view: EditorView | null
+  visual: VisualView | null
   kind: 'link' | 'table'
   lang: Locale
   close: () => void
 }) {
   const t = words(lang)
   const dialog = useRef<HTMLDialogElement>(null)
-  const [existing] = useState(() =>
-    kind === 'table' ? tableAtCursor(view.state) : undefined
-  )
+  const [existing] = useState(() => {
+    if (kind !== 'table') return
+    return visual ? selectedTable(visual) : tableAtCursor(view!.state)
+  })
   const [rows, change] = useState(
     existing?.rows ?? [
       ['', ''],
       ['', ''],
     ]
   )
-  const { from, to } = view.state.selection.main
-  const selection = view.state.sliceDoc(from, to)
+  const { from, to } = visual
+    ? visual.state.selection
+    : view!.state.selection.main
+  const selection = visual
+    ? visual.state.doc.textBetween(from, to)
+    : view!.state.sliceDoc(from, to)
   useEffect(() => {
     dialog.current!.showModal()
   }, [])
   function close() {
     dialog.current!.close()
     dismiss()
-    view.focus()
+    ;(visual ?? view)?.focus()
   }
   function apply(insert: string) {
     const start = existing?.from ?? from
-    view.dispatch({
+    if (visual) {
+      const table = visualParser.parse(insert).firstChild!
+      const tr = visual.state.tr
+      if (existing) tr.replaceWith(existing.from, existing.to, table)
+      else tr.replaceSelectionWith(table)
+      visual.dispatch(tr.scrollIntoView())
+      close()
+      return
+    }
+    view!.dispatch({
       changes: { from: start, to: existing?.to ?? to, insert },
       selection: { anchor: start + insert.length },
       scrollIntoView: true,
@@ -96,6 +126,16 @@ export function Insert({
               .replaceAll('(', '%28')
               .replaceAll(')', '%29')
             const text = String(fields.get('text')).trim() || url
+            if (visual) {
+              const mark = visualSchema.marks.link.create({ href: url })
+              visual.dispatch(
+                visual.state.tr
+                  .replaceSelectionWith(visualSchema.text(text, [mark]), false)
+                  .scrollIntoView()
+              )
+              close()
+              return
+            }
             apply('[' + text.replace(/([[\]\\])/g, '\\$1') + '](' + url + ')')
             return
           }
@@ -181,6 +221,19 @@ export function Insert({
               >
                 {t('添加列', 'Add column')}
               </button>
+              {existing && (
+                <button
+                  type='button'
+                  className='secondary danger'
+                  onClick={() => {
+                    if (!visual) return apply('')
+                    visual.dispatch(removeTable(visual.state, existing))
+                    close()
+                  }}
+                >
+                  {t('删除表格', 'Delete table')}
+                </button>
+              )}
             </div>
           </>
         )}

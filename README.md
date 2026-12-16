@@ -13,8 +13,8 @@ The workload on Workers Free still needs testing.
 1. [Fork InkHeron](https://github.com/Sanjeever/inkheron/fork). Copying just `main` is enough.
 2. Create an empty D1 database named `inkheron-db` and a private R2 bucket named `inkheron-media` to match the [Wrangler configuration](wrangler.jsonc). If a name is taken, review [multi-site deployment](docs/implementation.md#deployment) to avoid connecting another site's storage.
 3. In Workers & Pages, create an application, connect GitHub and select your fork. Use `inkheron` for the Worker name and `main` for the production branch. Leave the build command blank. Set the deploy command to `pnpm run deploy`. Disable builds for other branches.
-4. Open `/admin` on the new Worker and select **Generate secrets**. Save the values offline and keep the tab open. In Cloudflare, open the Worker's **Settings → Variables and Secrets**. Add each name and value as a **Secret** and deploy.
-5. Return to **Check configuration** and create your administrator account and blog. You can include one unpublished sample draft. Remove `INKHERON_SETUP_KEY` from the Worker afterwards. Keep `OPAQUE_SERVER_SETUP` unchanged. Losing it invalidates the stored password credential.
+4. Open `/admin` and select **Generate secret**. Save the value offline and keep the tab open. In Cloudflare, open the Worker's **Settings → Variables and Secrets**. Add `OPAQUE_SERVER_SETUP` as a **Secret** and deploy.
+5. Return to **Check configuration** and create your administrator account and blog. If you closed the tab, enter the saved secret in the setup form. Keep the original secret for future sign-ins.
 
 Generate a one-time recovery code in **Settings → Account** and store it offline.
 If you forget your password, choose **Use recovery code** at sign-in. Changing or
@@ -31,20 +31,22 @@ InkHeron delivers rolling updates on `main`. You choose when to sync your fork.
 Independent clones may lack **Sync fork**. Check the upstream repository shown
 on GitHub and the branch connected in Cloudflare.
 
-## Site and comments
+## Site and navigation
 
 Select **Admin dashboard** next to RSS in the footer to open `/admin`.
 
-- **Settings → Site** controls the site name, author, logo and favicon. Square PNGs work well. Saved icons appear publicly, including on password prompts. The dashboard keeps the InkHeron icons. The footer credit is enabled by default. Clear **Show “Built with InkHeron” in the footer** and save to hide it.
-- **Settings → Site → Comments** opens the moderation page. Select **Enable comments** to add **Comments** to the main navigation. Use **Pending** to moderate submissions and **Unread** to catch up. The **Allow comments** checkbox in the editor takes effect immediately for a public entry.
+- **Settings → Site** uses one public image for the logo and favicon. Under **Homepage and footer**, set your avatar, bio and footer text. Clear **Show “Built with InkHeron” in the footer** and save to hide the default credit.
+- **Settings → Navigation** lets you reorder or hide pages and add external links to the header or footer. Hidden links remain accessible by URL. Use page visibility to restrict access.
 - **Media → Cleanup → Scan** lists unreferenced images. Check unsynced drafts on all devices before permanently deleting an image.
 
 ## Write and publish
 
-The first time you choose **Write post**, the editor opens in **Live preview**.
-Use the toolbar to insert images, links and tables. Click a table row to edit it.
-**More** includes **Source** and, on wider screens, **Split**. The editor remembers
-your choice of Live preview or Source. In ordinary paragraphs, Enter starts a
+Choose **Write post** to open the visual editor. Try the illustrated draft during
+setup or choose **More → Load sample post** in a blank new post.
+Edit table cells directly. Use the table menu to add rows and columns or delete
+the table. Select an image to edit its caption, alt text and width.
+**More** includes **Source** and, on wider screens, **Split**.
+In ordinary paragraphs, Enter starts a
 paragraph and Shift+Enter inserts a line break. Use Ctrl or ⌘ with B, I, K or E
 for bold, italic, links or inline code. Use a `mermaid` fence for diagrams.
 Source stays visible if rendering fails.
@@ -55,14 +57,12 @@ switching devices. In Trash, select entries to restore or permanently delete.
 Edit tags, visibility and publication time in **Post settings**. Saving a draft
 leaves the published content unchanged. You can schedule an initial publication.
 Scheduling a replacement for a live entry is unavailable.
-In **Revision history**, select **Show changes** to compare a version with the
-draft, including unsaved edits, inline or side by side. Loading a revision
+Copy the link after publishing. In **Revision history**, loading a revision
 replaces the draft title, description, tags and body. Publish again to update the live entry.
 
-- **Visibility.** Choose public, unlisted, private or password-protected access. Use at least eight characters for a new reading password. Drafts omit the password. Leave the field empty to keep an existing one. Unlocking grants access to that translation for 24 hours.
-- **List publicly** is enabled by default for protected entries. A post title and lock appear on the home page and in archives. Pages appear in navigation for their language. Clear the checkbox and publish to hide the link.
+- **Visibility.** Choose public, unlisted or private. Anyone with an unlisted link can share it.
 - **Pages and translations.** Publish a profile or portfolio from **Pages**. An empty list offers an About page template. To create translations, enable **Show translation tools on this device** in **Settings → Advanced** and save.
-- **Links.** Post paths default to `/posts/{slug}`. Change **Post permalink pattern** in **Settings → Advanced**, for example to `/journal/{year}/{month}/{slug}`. Dates use the site time zone. Each post adopts the new pattern on its next publication and retains redirects from earlier URLs.
+- **Links.** Posts use `/posts/{slug}`. Republishing with a different path redirects earlier URLs.
 
 Readers can adjust font, size, line spacing and desktop width. The browser saves
 reading preferences and progress in long articles. A link to a heading takes
@@ -84,13 +84,13 @@ Without an English counterpart, an unmarked post uses the site language.
 Files under `posts/drafts/` are skipped. After publication, supported old URLs
 redirect to the new address. See [import rules](docs/implementation.md#imports-and-backups).
 
-Export one Markdown file from the editor. **Settings → Data → Export Markdown and images**
+Export one Markdown file from the editor. **Settings → Data → Export writing and images**
 downloads an **unencrypted ZIP** with the latest synced drafts, private content,
 Trash and all images. Keep it private.
 
 ## Backup and restore
 
-1. Let local edits sync and pause editing and moderation. Choose **Settings → Data → Export backup**. Store the password separately. The encrypted ZIP includes content, revisions, redirects, site settings, images and comments.
+1. Let local edits sync and pause editing. Choose **Settings → Data → Download encrypted backup**. Store the password separately. The encrypted ZIP includes content, revisions, redirects, site settings, images and any comments from previous builds.
 2. Initialize an independent empty site. Skip the sample draft and icon uploads. The destination must have no content, media or pending image deletions. Sign in as its administrator and choose **Restore backup** under **Settings → Data**.
 3. Verify the result. The destination retains its administrator and deployment secrets. After interruption, retry with the same archive or select **Clear incomplete restores**.
 

@@ -4,7 +4,7 @@ import { FilePicker } from './file-picker'
 import { PageList } from './pager'
 import { api, explain } from './api'
 import { words } from '../shared/ui'
-import type { Locale, SiteInfo } from '../shared/content'
+import { pathFor, type Locale, type SiteInfo } from '../shared/content'
 type Row = {
   path: string
   item?: ReturnType<typeof prepare>
@@ -116,7 +116,7 @@ export default function Imports({
       try {
         if (!row.saved) {
           let markdown = entry.markdown
-          for (const { from, to, file } of links.slice().reverse()) {
+          for (const { from, to, file, suffix } of links.slice().reverse()) {
             if (!urls.current.has(file)) {
               const { url } = await api<{ url: string }>(
                 'media?name=' + encodeURIComponent(file.name),
@@ -128,6 +128,7 @@ export default function Imports({
             markdown =
               markdown.slice(0, from) +
               urls.current.get(file) +
+              suffix +
               markdown.slice(to)
           }
           await api('imports', 'PUT', {
@@ -155,8 +156,35 @@ export default function Imports({
   }
   const ready = rows.filter(r => !r.done && !r.blocked)
   const eligible = ready.filter(r => r.item?.canPublish).length
+  const pending = ready.flatMap(row => (row.item ? [row.item] : []))
+  const images = new Set(
+    pending.flatMap(item => item.links.map(link => link.file))
+  ).size
+  const pairs =
+    pending.length - new Set(pending.map(item => item.entry.content_id)).size
+  const skipped = rows.filter(row => row.blocked).length
+  const review = pending.filter(item => item.hasHtml).length
+  const redirects = pending.filter(
+    item =>
+      item.original_path &&
+      item.original_path !== pathFor(item.entry, site.locale)
+  ).length
+  const summary = [
+    t(`待导入 ${ready.length} 篇`, `Ready ${ready.length}`),
+    images && t(`图片 ${images} 张`, `Images ${images}`),
+    pairs && t(`双语配对 ${pairs} 组`, `Translation pairs ${pairs}`),
+    redirects &&
+      t(
+        `发布后跳转 ${redirects} 条`,
+        `Redirects after publication ${redirects}`
+      ),
+    review && t(`需检查排版 ${review} 篇`, `Review formatting ${review}`),
+    skipped && t(`跳过 ${skipped} 篇`, `Skipped ${skipped}`),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
-    <fieldset className='stack discussion' disabled={busy}>
+    <fieldset className='stack imports' disabled={busy}>
       <FilePicker
         lang={lang}
         onFiles={preview}
@@ -170,9 +198,17 @@ export default function Imports({
       />
       {!!rows.length && (
         <small role='status'>
-          {t('共', 'Total')} {rows.length} · {t('已完成', 'Completed')}{' '}
-          {rows.filter(r => r.done).length} · {t('失败', 'Failed')}{' '}
-          {rows.filter(r => r.error).length}
+          {rows.some(r => r.saved || (!r.blocked && r.error))
+            ? [
+                t('已完成', 'Completed') +
+                  ' ' +
+                  rows.filter(r => r.done).length,
+                t('失败', 'Failed') +
+                  ' ' +
+                  rows.filter(r => !r.blocked && r.error).length,
+                t('跳过', 'Skipped') + ' ' + skipped,
+              ].join(' · ')
+            : summary}
         </small>
       )}
       {error && <p role='alert'>{error}</p>}
@@ -210,7 +246,7 @@ export default function Imports({
           rows={rows}
           reserved={456}
           rowHeight={74}
-          render={({ path, item, error, saved, done }) => (
+          render={({ path, item, error, saved, done, blocked }) => (
             <details className='lineItem' key={path}>
               <summary>
                 {path} · {item?.entry.title} {item?.entry.locale}{' '}
@@ -221,7 +257,7 @@ export default function Imports({
                   : saved
                     ? t('草稿已保存', 'Draft saved')
                     : ''}{' '}
-                {item && !item.canPublish && !done && (
+                {item && !blocked && !item.canPublish && !done && (
                   <span className='importWarning'>
                     {item.hasHtml
                       ? t(
@@ -235,16 +271,20 @@ export default function Imports({
               </summary>
               {item && (
                 <>
+                  <p>
+                    {item.original_path &&
+                      item.original_path !==
+                        pathFor(item.entry, site.locale) && (
+                        <>{item.original_path} → </>
+                      )}
+                    {pathFor(item.entry, site.locale)}
+                  </p>
                   <small>
-                    {item.original_path && (
-                      <>
-                        {t('原地址', 'Original URL')} {item.original_path}{' '}
-                        ·{' '}
-                      </>
-                    )}
-                    {item.entry.slug} · {item.entry.tags}{' '}
+                    {item.entry.tags}{' '}
                     {item.date !== null &&
-                      new Date(item.date).toLocaleString(lang)}{' '}
+                      new Date(item.date).toLocaleString(lang, {
+                        timeZone: site.timezone,
+                      })}{' '}
                     · {item.links.length} {t('张图片', 'images')}
                   </small>
                   <p>{item.entry.markdown.slice(0, 1200)}</p>

@@ -14,25 +14,6 @@ const reserved = new Set([
   'media',
   'assets',
 ])
-export const pattern = z
-  .string()
-  .trim()
-  .max(120)
-  .refine(value => {
-    const parts = value.split('/')
-    return (
-      parts[0] === '' &&
-      parts.at(-1) === '{slug}' &&
-      parts
-        .slice(1, -1)
-        .every(
-          part =>
-            ['{year}', '{month}', '{day}'].includes(part) ||
-            /^[\p{L}\p{N}-]+$/u.test(part)
-        ) &&
-      (parts[1] === 'posts' || !reserved.has(parts[1].toLowerCase()))
-    )
-  })
 export const siteProfile = z.object({
   name: z.string().trim().min(1).max(80),
   author: z.string().trim().min(1).max(80),
@@ -44,17 +25,38 @@ export const siteProfile = z.object({
 })
 export const flag = z.union([z.literal(0), z.literal(1)])
 export const siteInfo = siteProfile.extend({
-  post_pattern: pattern,
-  logo_id: z.uuid().nullable(),
-  favicon_id: z.uuid().nullable(),
   show_attribution: flag,
+  logo_id: z.uuid().nullable(),
+  avatar_id: z.uuid().nullable(),
+  bio: z.string().trim().max(280),
+  footer: z.string().trim().max(160),
+  navigation: z
+    .array(
+      z.union([
+        z.object({ page_id: z.uuid(), hidden: z.boolean() }),
+        z.object({
+          label: z.string().trim().min(1).max(48),
+          url: z.httpUrl().max(2048),
+          location: z.enum(['header', 'footer']),
+        }),
+      ])
+    )
+    .max(256)
+    .refine(items => {
+      const pages = items.flatMap(item =>
+        'page_id' in item ? [item.page_id] : []
+      )
+      return new Set(pages).size === pages.length
+    }),
 })
 export type SiteInfo = z.infer<typeof siteInfo>
+export type MenuItem = SiteInfo['navigation'][number]
+export type MenuPage = { id: string; title: string; locale: Locale }
 export type ReaderSite = SiteInfo & {
   has_tags: number
   has_translation: number
 }
-export const visibility = z.enum(['public', 'unlisted', 'private', 'password'])
+export const visibility = z.enum(['public', 'unlisted', 'private'])
 export const draft = z.object({
   id: z.uuid(),
   content_id: z.uuid(),
@@ -65,7 +67,6 @@ export const draft = z.object({
   description: z.string().max(800),
   tags: z.string().max(400),
   draft_visibility: visibility,
-  draft_password_listed: flag,
   draft_publish_at: z.number().int().min(0).max(253402300799999).nullable(),
   markdown: z
     .string()
@@ -74,12 +75,10 @@ export const draft = z.object({
 })
 export type Draft = z.infer<typeof draft>
 export type Entry = Draft & {
-  comments_open: number
   updated_at: number
   path: string | null
   published_at: number | null
   visibility: string
-  password_listed: 0 | 1
   trashed_at: number | null
   published_version: number | null
 }
@@ -101,7 +100,6 @@ export function makeDraft(
     slug: '',
     tags: '',
     draft_visibility: 'public',
-    draft_password_listed: 1,
     draft_publish_at: null,
     markdown: '',
     version: 0,
@@ -118,41 +116,16 @@ export function slugify(value: string) {
 }
 export function pathFor(
   d: Pick<Draft, 'slug' | 'title' | 'kind' | 'locale'>,
-  base: Locale,
-  template = '/posts/{slug}',
-  time = 0,
-  timezone = 'UTC'
+  base: Locale
 ) {
   const slug = slugify(d.slug || d.title)
-  if (
-    !slug ||
-    ((d.kind === 'page' || (d.kind === 'post' && template === '/{slug}')) &&
-      reserved.has(slug))
-  )
-    return null
+  if (!slug || (d.kind === 'page' && reserved.has(slug))) return null
   const root = prefix(d.locale, base)
-  if (d.kind === 'page') return root + '/' + slug
-  let path = template.replace('{slug}', slug)
-  if (path.includes('{')) {
-    const parts = new Intl.DateTimeFormat('en', {
-      timeZone: timezone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(time)
-    for (const part of parts)
-      path = path.replaceAll('{' + part.type + '}', part.value)
-  }
-  return root + path
+  return root + (d.kind === 'page' ? '/' : '/posts/') + slug
 }
-export const readerKey = z.object({
-  salt: z.uuid(),
-  proof: z.string().regex(/^[a-f0-9]{64}$/),
-})
 export const publish = z.object({
   version: z.number().int().positive(),
   visibility,
-  reader_key: readerKey.optional(),
   published_at: z.number().int().min(0).max(253402300799999).optional(),
 })
 export type PublicItem = Pick<

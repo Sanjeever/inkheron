@@ -4,10 +4,10 @@ import { parseEnv } from 'node:util'
 import { readFileSync } from 'node:fs'
 
 const baseURL = 'http://127.0.0.1:8796'
-const { INKHERON_SETUP_KEY } = parseEnv(readFileSync('.dev.vars', 'utf8'))
-if (!INKHERON_SETUP_KEY)
+const { OPAQUE_SERVER_SETUP } = parseEnv(readFileSync('.dev.vars', 'utf8'))
+if (!OPAQUE_SERVER_SETUP)
   throw new Error('Run pnpm init:local before browser tests.')
-process.env.TEST_SETUP_KEY = INKHERON_SETUP_KEY
+process.env.TEST_SETUP_KEY = OPAQUE_SERVER_SETUP
 export default defineConfig({
   testDir: 'tests',
   testMatch: '**/*.spec.ts',

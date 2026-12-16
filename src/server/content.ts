@@ -18,19 +18,21 @@ import {
 import { render, excerptText } from '../shared/markdown'
 import { HttpError, json } from './auth'
 import { site } from './schema'
+import { siteQuery, profileColumns, decodeSite, type SiteRow } from './site'
 import { cachedObject } from './cache'
-import { approvedComments } from './comments'
-import type { CommentRow } from '../shared/comments'
-import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
-import { grantSql, passwordDigest, readerDigest } from './reader'
+import { setResponseHeader } from '@tanstack/react-start/server'
 
-export const publicSite =
-  'select name,author,locale,timezone,post_pattern,logo_id,favicon_id,show_attribution from site'
 export function readSite() {
-  return env.DB.prepare(publicSite).first<SiteInfo>()
+  return env.DB.prepare('select ' + profileColumns + ' from site').first<
+    Omit<SiteInfo, 'navigation'>
+  >()
 }
-const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,t.visibility,t.password_listed,t.trashed_at,t.comments_open,
-  d.draft_visibility,d.draft_password_listed,d.draft_publish_at,
+// 旧密码文章对读者不可见，在管理端按私密内容展示和筛选。
+const adminVisibility =
+  "case t.visibility when 'password' then 'private' else t.visibility end"
+const metadata = `select t.id,t.content_id,t.locale,c.kind,t.path,t.published_at,${adminVisibility} as visibility,t.trashed_at,
+  case d.draft_visibility when 'password' then 'private' else d.draft_visibility end as draft_visibility,
+  d.draft_password_listed,d.draft_publish_at,
   d.title,d.slug,d.description,d.tags,d.version,d.updated_at,r.version as published_version,
   exists(select 1 from content_translations sibling where sibling.content_id=t.content_id and sibling.id<>t.id) as translated`
 const joins = `from content_translations t join contents c on t.content_id=c.id
@@ -58,7 +60,6 @@ export async function save(
     d.tags,
     d.markdown,
     d.draft_visibility,
-    d.draft_password_listed,
     d.draft_publish_at,
     now,
   ]
@@ -77,7 +78,7 @@ export async function save(
           .bind(d.id, d.locale, source?.key ?? null, d.content_id, d.kind),
         db
           .prepare(
-            'insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_password_listed,draft_publish_at,updated_at) values(?,1,?,?,?,?,?,?,?,?,?)'
+            'insert into content_drafts(id,version,title,slug,description,tags,markdown,draft_visibility,draft_password_listed,draft_publish_at,updated_at) values(?,1,?,?,?,?,?,?,1,?,?)'
           )
           .bind(d.id, ...params),
         ...(source?.original_path
@@ -95,7 +96,7 @@ export async function save(
     }
   } else {
     const result = await db
-      .prepare(`update content_drafts set title=?,slug=?,description=?,tags=?,markdown=?,draft_visibility=?,draft_password_listed=?,draft_publish_at=?,updated_at=?,version=version+1
+      .prepare(`update content_drafts set title=?,slug=?,description=?,tags=?,markdown=?,draft_visibility=?,draft_publish_at=?,updated_at=?,version=version+1
       where id=? and version=? and exists(select 1 from content_translations t join contents c on t.content_id=c.id
       where t.id=? and t.trashed_at is null and t.content_id=? and t.locale=? and c.kind=?)`)
       .bind(...params, d.id, d.version, d.id, d.content_id, d.locale, d.kind)
@@ -116,17 +117,10 @@ async function publishDraft(id: string, input: unknown) {
     options.published_at ??
     d.draft_publish_at ??
     (d.published_at && d.published_at <= now ? d.published_at : now)
-  const path =
-    info &&
-    pathFor(d, info.locale, info.post_pattern, publishedAt, info.timezone)
+  const path = info && pathFor(d, info.locale)
   if (!path || !d.title.trim() || !d.markdown.trim())
     throw new HttpError(422, 'incomplete')
   const rid = crypto.randomUUID()
-  const protectedPost = options.visibility === 'password'
-  const key = protectedPost ? options.reader_key : undefined
-  if (protectedPost && !key && d.visibility !== 'password')
-    throw new HttpError(422, 'reader_required')
-  const keep = protectedPost && !key ? 1 : 0
   if (d.published_at && d.published_at <= now && publishedAt > now)
     throw new HttpError(409, 'scheduled')
   const existing = await db
@@ -136,23 +130,14 @@ async function publishDraft(id: string, input: unknown) {
     .bind(id, d.version)
     .first<{ id: string }>()
   const activate = db
-    .prepare(`update content_translations set current_revision=?,path=?,published_at=?,visibility=?,password_listed=?,
-    reader_salt=case when ? then reader_salt else ? end,
-    reader_digest=case when ? then reader_digest else ? end
-    where id=? and trashed_at is null and (?=0 or reader_digest is not null)
+    .prepare(`update content_translations set current_revision=?,path=?,published_at=?,visibility=?,reader_salt=null,reader_digest=null,password_listed=0 where id=? and trashed_at is null
     and exists(select 1 from content_drafts where id=? and version=?)`)
     .bind(
       existing?.id ?? rid,
       path,
       publishedAt,
       options.visibility,
-      protectedPost ? d.draft_password_listed : 0,
-      keep,
-      key?.salt ?? null,
-      keep,
-      key ? passwordDigest(key.proof) : null,
       id,
-      keep,
       id,
       d.version
     )
@@ -222,12 +207,7 @@ export function purgeStatements(target: string, ...params: string[]) {
   const db = env.DB
   const match = `in (${target})`
   return [
-    ...[
-      'path_history',
-      'reader_grants',
-      'content_revisions',
-      'content_drafts',
-    ].map(table =>
+    ...['path_history', 'content_revisions', 'content_drafts'].map(table =>
       db
         .prepare(
           `delete from ${table} where ${table === 'content_drafts' ? 'id' : 'translation_id'} ${match}`
@@ -246,12 +226,27 @@ export async function manage(request: Request, parts: string[]) {
   const [resource, id, action] = parts
   const db = env.DB
   const method = request.method
+  if (resource === 'settings' && id === 'pages' && method === 'GET') {
+    return json(
+      (
+        await db
+          .prepare(`select t.id,t.locale,coalesce(r.title,d.title) as title ${joins}
+    where c.kind='page' and t.trashed_at is null order by title collate nocase,t.id`)
+          .all()
+      ).results
+    )
+  }
   if (resource === 'settings' && method === 'PUT') {
-    // 升级前打开的后台提交设置时保留现有署名偏好。
     const data = siteInfo
-      .partial({ show_attribution: true })
+      .partial({
+        show_attribution: true,
+        avatar_id: true,
+        bio: true,
+        footer: true,
+        navigation: true,
+      })
       .parse(await request.json())
-    const hasImage = (id: string | null) =>
+    const hasImage = (id: string | null | undefined) =>
       id ? sql`exists(select 1 from media where id=${id})` : undefined
     const saved = await drizzle(db)
       .update(site)
@@ -260,12 +255,23 @@ export async function manage(request: Request, parts: string[]) {
         and(
           eq(site.locale, data.locale),
           hasImage(data.logo_id),
-          hasImage(data.favicon_id)
+          hasImage(data.avatar_id)
         )
       )
-      .returning({ id: site.id })
+      .returning({
+        name: site.name,
+        author: site.author,
+        locale: site.locale,
+        timezone: site.timezone,
+        logo_id: site.logo_id,
+        avatar_id: site.avatar_id,
+        bio: site.bio,
+        footer: site.footer,
+        show_attribution: site.show_attribution,
+        navigation: site.navigation,
+      })
     if (!saved.length) throw new HttpError(409, 'conflict')
-    return json(data)
+    return json(saved[0])
   }
   if (resource !== 'posts') throw new HttpError(404, 'missing')
   if (!id) {
@@ -287,7 +293,6 @@ export async function manage(request: Request, parts: string[]) {
           'published',
           'scheduled',
           'private',
-          'password',
           'unlisted',
           'public',
           'en',
@@ -313,7 +318,7 @@ export async function manage(request: Request, parts: string[]) {
                   ? 't.published_at>?'
                   : filter === 'en' || filter === 'zh-CN'
                     ? 't.locale=?'
-                    : 't.visibility=? and t.path is not null'
+                    : `${adminVisibility}=? and t.path is not null`
       const order =
         params.get('sort') === 'title'
           ? 'd.title collate nocase'
@@ -421,14 +426,13 @@ export async function manage(request: Request, parts: string[]) {
 }
 
 const item = `select t.id,t.content_id,t.locale,t.path,t.published_at,t.visibility,c.kind,r.title`
-export const listing = `${item},case when t.visibility='public' then r.tags end as tags`
+export const listing = `${item},r.tags`
 export const published = `from content_translations t join contents c on c.id=t.content_id
   join content_revisions r on r.id=t.current_revision`
 const visible = 't.trashed_at is null and t.published_at<=?'
 export const discoverable =
   visible + " and t.visibility='public' and t.locale=?"
-const listed =
-  "(t.visibility='public' or (t.visibility='password' and t.password_listed=1))"
+const listed = "t.visibility='public'"
 const listedPosts = `${visible} and ${listed} and t.locale=? and c.kind='post'`
 export async function feedPosts(lang: Locale) {
   return (
@@ -450,6 +454,15 @@ export async function listPosts(lang: Locale, limit: number, before?: string) {
       .bind(Date.now(), lang, ...params, limit)
       .all<PublicItem>()
   ).results
+}
+export async function archivePosts(lang: Locale) {
+  const rows = await env.DB.prepare(
+    `select t.path, t.published_at, r.title ${published} where ${listedPosts}
+     order by t.published_at desc,t.id desc`
+  )
+    .bind(Date.now(), lang)
+    .all<Pick<PublicItem, 'path' | 'published_at' | 'title'>>()
+  return rows.results
 }
 // 按相反方向查找上一页之前的游标。相同时间发布的文章仍按 ID 排序。
 export async function previousCursor(lang: Locale, before: string) {
@@ -488,7 +501,7 @@ export async function searchPublic(lang: Locale, raw: string) {
     .regex(/^[^\0]*$/)
     .parse(raw)
   if (!query) return []
-  // trigram 至少需要三个字符，短词改用子串匹配。
+  // trigram 至少需要三个字符。短词在当前语言的已发布文本中精确查找。
   const indexed = Array.from(query).length >= 3
   const match = indexed
     ? 'publication_search match ?'
@@ -520,75 +533,70 @@ export async function searchPublic(lang: Locale, raw: string) {
 const pageLinks = (
   language: string
 ) => `select t.id ${published} where ${visible}
-  and ${listed} and t.locale=${language} and c.kind='page' order by t.id limit 24`
+  and ${listed} and t.locale=${language} and c.kind='page'`
 
+type ReaderRow = SiteRow & Pick<ReaderSite, 'has_translation' | 'has_tags'>
 function readerSite(now: number, lang: Locale | null, path: string | null) {
   return env.DB.prepare(`with settings as (
     select *,coalesce(?1,(select locale from content_translations where path=?2),locale) as lang
-    from (${publicSite})
+    from (${siteQuery})
   ), live as not materialized (
-    select current_revision,locale,visibility from content_translations t
+    select id,current_revision,locale,visibility from content_translations t
     where current_revision is not null and trashed_at is null and ${listed} and published_at<=?3
   )
-  select name,author,locale,timezone,post_pattern,logo_id,favicon_id,show_attribution,
+  select ${profileColumns},
+    (select json_group_array(json(n.value)) from json_each(s.navigation) n
+      where n.value->>'$.page_id' is null or exists(
+        select 1 from live l where l.id=n.value->>'$.page_id' and l.locale=s.lang
+      )) as navigation,
     exists(select 1 from live l join revision_tags g on g.revision_id=l.current_revision where l.locale=s.lang and l.visibility='public') as has_tags,
     exists(select 1 from live l where l.locale=case s.lang when 'en' then 'zh-CN' else 'en' end) as has_translation
   from settings s`).bind(lang, path, now)
 }
 
-export function readReaderSite(lang: Locale | null) {
-  return readerSite(Date.now(), lang, null).first<ReaderSite>()
+export async function readReaderSite(lang: Locale | null) {
+  const row = await readerSite(Date.now(), lang, null).first<ReaderRow>()
+  return row && decodeSite(row)
 }
 
 export async function readPublic(path: string, origin: string) {
   const db = env.DB
   const now = Date.now()
   // 站点、可见性和导航共用一次 D1 请求，读取同一发布快照。
-  const [settings, current, links, comments] = await db.batch([
+  const [settings, current, links] = await db.batch([
     readerSite(now, null, path),
     db
-      .prepare(`${item},r.tags,r.description,r.id as revision_id,r.created_at as modified_at,t.reader_salt,
-        (select media_id from media_references where revision_id=r.id limit 1) as cover,
-        t.comments_open and t.visibility='public' and (select comments_enabled from site) as discussion,
-        ${grantSql} as allowed ${published}
-      where ${visible} and t.visibility in ('public','unlisted','password') and t.path=?`)
-      .bind(readerDigest(getRequest()), now, now, path),
+      .prepare(`${item},r.tags,r.description,r.id as revision_id,r.created_at as modified_at,
+        (select media_id from media_references where revision_id=r.id limit 1) as cover
+        ${published}
+      where ${visible} and t.visibility in ('public','unlisted') and t.path=?`)
+      .bind(now, path),
     db
       .prepare(`with target as (select content_id,locale from content_translations where path=?),
         pages as (${pageLinks('(select locale from target)')})
       ${listing} ${published} where t.id in (select id from pages)
       or (${visible} and t.visibility='public' and t.content_id=(select content_id from target))
-      order by t.id`)
+      order by r.title collate nocase,t.id`)
       .bind(path, now, now),
-    approvedComments('path', path, now),
   ])
-  const site = settings.results[0] as ReaderSite | undefined
+  const row = settings.results[0] as ReaderRow | undefined
+  const site = row && decodeSite(row)
   const meta = current.results[0] as
     | (Article & {
         revision_id: string
         modified_at: number
-        reader_salt: string | null
-        allowed: number
-        discussion: number
       })
     | undefined
   if (!site) return null
   if (!meta) {
     const alias = await db
       .prepare(`select t.path from path_history a join content_translations t on a.translation_id=t.id where a.path=? and ${visible}
-      and t.visibility in ('public','unlisted','password') and t.current_revision is not null`)
+      and t.visibility in ('public','unlisted') and t.current_revision is not null`)
       .bind(path, now)
       .first<{ path: string }>()
     return { site, article: null, items: [], redirect: alias?.path }
   }
-  const { revision_id, reader_salt, allowed, ...article } = meta
-  if (article.visibility === 'password' && !allowed)
-    return {
-      site,
-      article: null,
-      items: [],
-      locked: { salt: reader_salt!, lang: article.locale },
-    }
+  const { revision_id, ...article } = meta
   const result = await cachedObject(origin, 'render', revision_id, async () => {
     const row = await env.DB.prepare(
       'select html from content_renders where id=?'
@@ -604,10 +612,6 @@ export async function readPublic(path: string, origin: string) {
     items: links.results as PublicItem[],
     article: {
       ...article,
-      turnstile: article.discussion ? env.TURNSTILE_SITE_KEY : undefined,
-      comments: article.discussion
-        ? (comments.results as CommentRow[])
-        : undefined,
       html: await result.response.text(),
     },
   }
@@ -615,7 +619,7 @@ export async function readPublic(path: string, origin: string) {
 export async function articleLinks(lang: Locale) {
   return (
     await env.DB.prepare(
-      `${listing} ${published} where t.id in (${pageLinks('?')}) order by t.id`
+      `${listing} ${published} where t.id in (${pageLinks('?')}) order by r.title collate nocase,t.id`
     )
       .bind(Date.now(), lang)
       .all<PublicItem>()
