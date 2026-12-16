@@ -1,27 +1,10 @@
-@import 'tailwindcss' source('./');
+@import 'tailwindcss' source(none);
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
+@import './styles/theme.css';
 @import './styles/base.css' layer(base);
 @import './styles/controls.css' layer(components);
 @import './styles/prose.css';
 
-@theme inline {
-  --color-bg: var(--bg);
-  --color-fg: var(--fg);
-  --color-muted: var(--muted);
-  --color-line: var(--line);
-  --color-control: var(--control);
-  --color-surface: var(--surface);
-  --color-overlay: var(--overlay);
-  --color-hover: var(--hover);
-  --color-selected: var(--selected);
-  --color-accent: var(--accent);
-  --color-alert: var(--alert);
-  --color-warning: var(--warning);
-  --radius-control: var(--radius);
-  --shadow-overlay: var(--shadow);
-  --shadow-control: var(--control-shadow);
-  --font-sans: var(--sans);
-  --font-serif: var(--serif);
-  --font-mono: var(--mono);
-}
+@source './shared/*.tsx';
+@source './routes/*.tsx';

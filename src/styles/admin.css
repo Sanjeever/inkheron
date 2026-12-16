@@ -1,7 +1,22 @@
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @import './login.css';
 @import './entries.css';
 @import './media.css';
+@reference './theme.css';
+@source '../admin*.tsx';
+@source '../client/*.tsx';
+@source not '../client/{editor*,draft-recovery,expression-dialog,image-details,insert,markdown-preview,revision}.tsx';
 
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard__main,
+  .settings__body {
+    animation: fadeIn var(--quick);
+  }
+  .dashboard details[open] > :not(summary),
+  .library__detail {
+    animation: appear var(--enter);
+  }
+}
 .dashboard__sidebar .logo {
   align-self: flex-start;
   padding-left: 9px;

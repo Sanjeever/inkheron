@@ -20,6 +20,14 @@ R2 保持私有，让图片与引用它的页面遵循相同的权限检查。
 [阅读页](../src/routes/__root.tsx)和[后台](../src/routes/admin.tsx)通过 HTML 分别加载各自的样式表。
 编辑器样式随[编辑器](../src/client/editor.tsx)一起加载。
 
+在 JSX 中优先使用 Tailwind 工具类，颜色、字体、圆角和阴影复用[主题变量](../src/styles/theme.css)。
+自定义组件样式采用 BEM 命名，例如 `entry__title` 和 `entry--post`。
+Markdown 生成的内容和第三方编辑器的样式限定在各自容器内。
+
+共享样式表负责扫描共享组件和路由。[阅读页](../src/styles/reader.css)、
+[后台](../src/styles/admin.css)和[编辑器](../src/styles/editor.css)分别通过 `@source` 指定要扫描的组件。
+新增编辑器组件时，同步检查编辑器的扫描范围和后台的排除范围。
+
 阅读页在渲染前完成数据加载，后台首屏为静态启动界面。[Worker](../src/server.ts)
 使用 TanStack Start 的整页渲染器，省去逐块合并水合脚本的开销。HTML 在渲染完成后一次发出，
 引入延迟加载数据或服务端 Suspense 时需重新评估缓冲成本。

@@ -1,5 +1,9 @@
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @import './reading.css';
-@reference '../styles.css';
+@reference './theme.css';
+@source '../*.tsx';
+@source not '../admin*.tsx';
+
 .welcome h1 {
   font: clamp(34px, 5vw, 56px)/1.2 var(--serif);
   letter-spacing: -0.035em;

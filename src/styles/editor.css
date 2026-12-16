@@ -1,7 +1,23 @@
-@reference '../styles.css';
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@reference './theme.css';
+@source '../client/{editor*,draft-recovery,expression-dialog,image-details,insert,markdown-preview,revision}.tsx';
 
 .editor {
   --panel-width: 354px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .editor__outline {
+    animation: appear var(--enter);
+  }
+  .editor-panel {
+    animation: revealPanel var(--enter);
+  }
+}
+@keyframes revealPanel {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
 }
 .editor-menu {
   @apply m-0 w-max overflow-auto rounded-lg border border-line bg-overlay p-[5px] text-fg shadow-overlay;

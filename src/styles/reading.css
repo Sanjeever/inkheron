@@ -1,3 +1,10 @@
+@media (prefers-reduced-motion: no-preference) {
+  .reading-menu__panel,
+  .resume,
+  .reader__top {
+    animation: appear var(--enter);
+  }
+}
 .reading-menu[open] > summary {
   background: var(--selected);
   color: var(--accent);

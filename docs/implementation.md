@@ -27,6 +27,17 @@ published articles and previews. The [reading page](../src/routes/__root.tsx)
 and [dashboard](../src/routes/admin.tsx) link their own stylesheets in HTML.
 Editor styles load with the [editor](../src/client/editor.tsx).
 
+Prefer Tailwind utilities in JSX and use [theme tokens](../src/styles/theme.css)
+for colors, fonts, radii and shadows. Use BEM names such as `entry__title` and
+`entry--post` for custom component styles. Keep generated Markdown and
+third-party editor markup scoped to their containers.
+
+Tailwind scans shared components and routes in the shared stylesheet.
+The [reader](../src/styles/reader.css), [dashboard](../src/styles/admin.css)
+and [editor](../src/styles/editor.css) each scan their own components with
+`@source`. When adding an editor component, keep the editor include and
+dashboard exclusion in sync.
+
 Route loaders finish before rendering, and the dashboard starts with a
 static loading screen. The [Worker](../src/server.ts) uses TanStack Start's
 full-document renderer to avoid merging hydration scripts into a stream of

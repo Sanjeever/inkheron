@@ -47,7 +47,9 @@ export async function checkPublishedArticle(
       .map(name => readFileSync('dist/client' + name, 'utf8'))
       .join('\n')
     expect(css).toContain('.reader')
-    expect(css).not.toContain('.dashboard__sidebar')
+    expect(css).not.toContain('.dashboard')
+    expect(css).not.toContain('.editor-panel')
+    expect(css).not.toContain('.field-sizing-content')
     expect(css).not.toContain('.cm-editor')
     const scripts = files
       .filter(name => name.endsWith('.js'))

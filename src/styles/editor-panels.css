@@ -1,4 +1,4 @@
-@reference '../styles.css';
+@reference './theme.css';
 
 .editor-panel {
   @apply fixed z-3 flex flex-col overflow-auto overscroll-contain border-l border-line bg-surface wrap-anywhere;

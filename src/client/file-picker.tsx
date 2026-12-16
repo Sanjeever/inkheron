@@ -51,7 +51,11 @@ export function FilePicker({
         className='button button--primary min-h-10'
         onClick={() => input.current?.click()}
       >
-        <Icon size={16} aria-hidden='true' />
+        <Icon
+          className={busy ? 'motion-safe:animate-spin' : undefined}
+          size={16}
+          aria-hidden='true'
+        />
         {busy || action}
       </button>
       <input

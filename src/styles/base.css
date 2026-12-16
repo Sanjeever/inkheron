@@ -68,22 +68,11 @@ p[role='alert'] {
   margin-block: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .dashboard main,
-  .settings__body,
   dialog[open]::backdrop {
     animation: fadeIn var(--quick);
   }
-  .dashboard details[open] > :not(summary),
-  .editor .editor__outline,
-  .library__detail,
-  .reading-menu__panel,
-  .resume,
-  .reader__top,
   dialog[open] {
     animation: appear var(--enter);
-  }
-  .editor .editor-panel {
-    animation: revealPanel var(--enter);
   }
   :is(.button--primary, .button--secondary, .button--icon):not(
       :disabled
@@ -100,22 +89,6 @@ p[role='alert'] {
   from {
     opacity: 0;
     translate: 0 4px;
-  }
-}
-@keyframes revealPanel {
-  from {
-    opacity: 0;
-    transform: translateX(18px);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .file-picker button:disabled svg {
-    animation: rotateIcon 1s linear infinite;
-  }
-}
-@keyframes rotateIcon {
-  to {
-    transform: rotate(360deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
