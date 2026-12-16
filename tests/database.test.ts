@@ -51,6 +51,13 @@ it('upgrades a populated rolling baseline without losing the site or its content
       )
       .get()
   ).toEqual({ revision_id: 'r' })
+  expect(
+    db
+      .prepare(
+        'select title from content_revisions indexed by archive_title where id=?'
+      )
+      .get('r')
+  ).toEqual({ title: 'First' })
   expect(db.prepare('pragma foreign_key_check').all()).toEqual([])
 })
 

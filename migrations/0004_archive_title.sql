@@ -1,0 +1,1 @@
+CREATE INDEX `archive_title` ON `content_revisions` (`id`,`title`);

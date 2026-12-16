@@ -179,7 +179,10 @@ export const revisions = sqliteTable(
     markdown: text().notNull(),
     created_at: integer().notNull(),
   },
-  t => [uniqueIndex('snapshot').on(t.translation_id, t.version)]
+  t => [
+    uniqueIndex('snapshot').on(t.translation_id, t.version),
+    index('archive_title').on(t.id, t.title),
+  ]
 )
 export const renders = sqliteTable('content_renders', {
   id: text()

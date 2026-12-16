@@ -92,7 +92,9 @@ and media cache hits. A shared image stays accessible through any other
 authorized reference, including an active site icon.
 
 The home page paginates by publication time and translation ID. The full
-archive groups posts by year. Search looks up quoted FTS5 trigram hits by
+archive groups posts by year. Its [covering index](../migrations/0004_archive_title.sql)
+lets D1 read published titles without fetching the Markdown for every revision.
+Search looks up quoted FTS5 trigram hits by
 current revision. For one or two characters it matches substrings directly
 in the visible revisions to avoid rescanning the full-text index for each post.
 [Search and listings](../src/server/content.ts)

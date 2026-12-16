@@ -456,8 +456,12 @@ export async function listPosts(lang: Locale, limit: number, before?: string) {
   ).results
 }
 export async function archivePosts(lang: Locale) {
+  // 归档只读标题，避免为每篇文章读取存放 Markdown 的修订数据页。
   const rows = await env.DB.prepare(
-    `select t.path, t.published_at, r.title ${published} where ${listedPosts}
+    `select t.path, t.published_at, r.title
+     from content_translations t join contents c on c.id=t.content_id
+     join content_revisions r indexed by archive_title on r.id=t.current_revision
+     where ${listedPosts}
      order by t.published_at desc,t.id desc`
   )
     .bind(Date.now(), lang)
