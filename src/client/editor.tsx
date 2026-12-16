@@ -1123,7 +1123,12 @@ export default function Editor({
           </nav>
         )}
         <div className='panes'>
-          <div className='source' ref={host} hidden={mode === 'preview'} />
+          <div
+            className='source'
+            lang={data.locale}
+            ref={host}
+            hidden={mode === 'preview'}
+          />
           {(mode === 'split' || mode === 'preview') && (
             <MarkdownPreview
               lang={lang}

@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- The visual editor uses the article language for fonts and line spacing, matching the preview even when the admin language differs.
 - Closing media details returns keyboard focus to the thumbnail. Copying Markdown or a post link keeps adjacent controls in place.
 - Narrow admin lists show full filter labels. Import and export actions align in Data settings.
 - Article tags wrap closer to the author and date. Scrolling long lines of code keeps the copy button clear of the text. Reading settings scroll independently in short windows.

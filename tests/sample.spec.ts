@@ -340,8 +340,14 @@ test('start writing on a single-language site and opt in to translations', async
       '早上六点半'
     )
     await page.screenshot({ path: testInfo.outputPath('sample-zh.png') })
+    const typography = (el: Element) => {
+      const { fontFamily, lineHeight } = getComputedStyle(el)
+      return { fontFamily, lineHeight }
+    }
+    const previewStyle = await preview.evaluate(typography)
     await page.getByRole('button', { name: 'Resume editing' }).click()
     await expect(visual.locator('.tip')).toContainText('最后一次读数')
+    expect(await visual.evaluate(typography)).toEqual(previewStyle)
     await expect(visual.locator('summary')).toContainText('为什么要除以 10')
     await expect(visual.locator('img.diagram')).toBeVisible()
     await page.getByRole('button', { name: 'More', exact: true }).click()
