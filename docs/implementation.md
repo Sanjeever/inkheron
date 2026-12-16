@@ -17,8 +17,10 @@ Check that contract before changing the plugin's major version.
 Reading pages use ordinary links. The server sends article HTML once and
 the [client](../src/client.tsx) hydrates the reading area from it. This
 keeps the admin router and a second copy of long articles out of the initial
-reading payload. The dashboard uses the full router so browser history can
-restore the editor or a specific settings tab.
+reading payload. The [admin route](../src/routes/admin.tsx) renders its startup
+screen on the server. Only the browser imports the dashboard, editor and
+import tools. The full router restores the editor or a specific settings tab
+from browser history.
 
 ## Local development
 

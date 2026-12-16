@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { entries, get } from 'idb-keyval'
+import { AdminStartup } from './admin-startup'
 import { Account, UnusedImages } from './client/account'
 import Library from './client/library'
 import { Pager, usePager } from './client/pager'
@@ -295,20 +296,12 @@ export function Admin() {
     section,
   ])
   if (!status)
-    return (
+    return error ? (
       <main className='center'>
-        {error ? (
-          <p role='alert'>{error}</p>
-        ) : (
-          <div className='startup logo' role='status'>
-            <span aria-hidden='true'>
-              <img src='/heron.svg' width='44' height='44' alt='' />
-            </span>
-            InkHeron
-            <span className='sr-only'>{t('加载中…', 'Loading…')}</span>
-          </div>
-        )}
+        <p role='alert'>{error}</p>
       </main>
+    ) : (
+      <AdminStartup lang={lang} />
     )
   if (!status.site || !status.authenticated)
     return (
