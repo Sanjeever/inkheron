@@ -25,8 +25,8 @@ export function UnusedImages({ lang }: { lang: Locale }) {
     }
   }
   return (
-    <section className='stack account'>
-      <div className='row between'>
+    <section className='account flex flex-col gap-[17px] mt-6.5'>
+      <div className='flex items-center gap-2.5 flex-wrap justify-between'>
         <h2>{t('未引用的图片', 'Unused images')}</h2>
         <button disabled={busy} onClick={() => scan()}>
           {t('扫描', 'Scan')}
@@ -43,11 +43,11 @@ export function UnusedImages({ lang }: { lang: Locale }) {
           rowHeight={52}
           reserved={306}
           render={image => (
-            <div className='stack' key={image.id}>
-              <div className='row between'>
+            <div className='flex flex-col gap-[17px]' key={image.id}>
+              <div className='flex items-center gap-2.5 flex-wrap justify-between'>
                 {image.name ? (
                   <a
-                    className='mediaName'
+                    className='media-cleanup__name flex-1 wrap-anywhere text-accent'
                     href={'/media/' + image.id}
                     target='_blank'
                     rel='noreferrer'
@@ -66,14 +66,14 @@ export function UnusedImages({ lang }: { lang: Locale }) {
                 </button>
               </div>
               {selected === image.id && (
-                <div className='stack'>
+                <div className='flex flex-col gap-[17px]'>
                   <small>
                     {t(
                       '删除后无法恢复，请先检查未同步的草稿。',
                       'Deletion is permanent. Check unsynced drafts first.'
                     )}
                   </small>
-                  <div className='row'>
+                  <div className='flex items-center gap-2.5 flex-wrap'>
                     <button
                       className='button button--secondary button--danger'
                       disabled={busy}

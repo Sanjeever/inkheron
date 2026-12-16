@@ -70,10 +70,10 @@ export function BackupPanel({
     }
   }
   return (
-    <section className='stack account'>
+    <section className='account flex flex-col gap-[17px]'>
       {!mode && !confirm && (
         <button
-          className='row'
+          className='flex min-h-8 items-center gap-2.5 self-start text-accent'
           onClick={() => {
             choose('markdown')
             finish('')
@@ -83,10 +83,10 @@ export function BackupPanel({
         </button>
       )}
       {!markdown && (
-        <div className='row between'>
+        <div className='flex items-center gap-2.5 flex-wrap justify-between'>
           <h2>{t('全站备份', 'Site backup')}</h2>
           {!mode && !confirm && (
-            <div className='row'>
+            <div className='flex items-center gap-2.5 flex-wrap'>
               <button
                 onClick={() => {
                   choose('export')
@@ -111,7 +111,7 @@ export function BackupPanel({
       )}
       {done && <small role='status'>{done}</small>}
       {!mode && pending.length > 0 && (
-        <div className='stack'>
+        <div className='flex flex-col gap-[17px]'>
           {!confirm ? (
             <button
               className='button button--secondary'
@@ -127,7 +127,7 @@ export function BackupPanel({
                   'This deletes staged data and images from all incomplete restores.'
                 )}
               </small>
-              <div className='row'>
+              <div className='flex items-center gap-2.5 flex-wrap'>
                 <button
                   className='button button--secondary'
                   disabled={!!progress}
@@ -145,7 +145,7 @@ export function BackupPanel({
       )}
       {!mode && error && <p role='alert'>{error}</p>}
       {mode && (
-        <form className='stack' onSubmit={submit}>
+        <form className='flex flex-col gap-3.5' onSubmit={submit}>
           {markdown ? (
             <small>
               {t(
@@ -197,7 +197,7 @@ export function BackupPanel({
             </>
           )}
           {error && <p role='alert'>{error}</p>}
-          <div className='row'>
+          <div className='flex items-center gap-2.5 flex-wrap'>
             <button className='button button--primary' disabled={!!progress}>
               {progress || (markdown ? portable : restore ? load : save)}
             </button>

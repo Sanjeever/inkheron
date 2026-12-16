@@ -92,7 +92,7 @@ export function Settings({
     <>
       {error && <p role='alert'>{error}</p>}
       <div
-        className='sectionTabs settingsNav'
+        className='settings__tabs mt-4.5 mb-6 flex flex-wrap gap-x-4.5 gap-y-1 border-b border-line'
         role='navigation'
         aria-label={label('settings')}
       >
@@ -107,6 +107,7 @@ export function Settings({
         ).map(([key, title]) => (
           <Link
             key={key}
+            className='-mb-px inline-flex min-h-10 items-center border-b-2 border-transparent font-medium text-muted hover:text-fg aria-[current]:border-current aria-[current]:text-fg'
             to='/admin'
             search={{ tab: 'settings', section: key }}
             aria-current={section === key ? 'page' : undefined}
@@ -115,7 +116,7 @@ export function Settings({
           </Link>
         ))}
       </div>
-      <div className='settingsBody'>
+      <div className='settings__body max-w-[560px]'>
         {section === 'site' ||
         section === 'navigation' ||
         section === 'advanced' ? (
@@ -160,10 +161,13 @@ export function Settings({
               })
             }}
           >
-            <fieldset className='stack' disabled={saveState === 'saving'}>
+            <fieldset
+              className='flex min-w-0 flex-col gap-3.5'
+              disabled={saveState === 'saving'}
+            >
               {section === 'site' ? (
                 <>
-                  <div className='pair'>
+                  <div className='grid grid-cols-2 gap-3.5 max-[481px]:grid-cols-1'>
                     <label>
                       {t('站点名称', 'Site name')}
                       <input
@@ -184,7 +188,7 @@ export function Settings({
                     </label>
                   </div>
                   {imageField('logo_id')}
-                  <label className='row'>
+                  <label className='checkbox-field flex items-center gap-2'>
                     <input
                       type='checkbox'
                       name='show_attribution'
@@ -197,7 +201,7 @@ export function Settings({
                   </label>
                   <details>
                     <summary>{t('首页与页脚', 'Homepage and footer')}</summary>
-                    <div className='stack'>
+                    <div className='flex flex-col gap-3.5'>
                       {imageField('avatar_id')}
                       <label>
                         {t('首页简介', 'Homepage bio')}
@@ -234,7 +238,7 @@ export function Settings({
                 )
               ) : (
                 <>
-                  <label className='row'>
+                  <label className='checkbox-field flex items-center gap-2'>
                     <input
                       type='checkbox'
                       name='translations'
@@ -247,7 +251,7 @@ export function Settings({
                   </label>
                 </>
               )}
-              <div className='row'>
+              <div className='flex items-center gap-2.5'>
                 <button
                   className='button button--primary'
                   disabled={
@@ -278,8 +282,12 @@ export function Settings({
         ) : section === 'account' ? (
           <Account lang={lang} signedOut={() => run(refresh)} />
         ) : (
-          <div className='stack'>
-            <Link className='row' to='/admin' search={{ tab: 'imports' }}>
+          <div className='flex flex-col gap-[17px]'>
+            <Link
+              className='flex min-h-8 items-center gap-2.5 self-start text-accent'
+              to='/admin'
+              search={{ tab: 'imports' }}
+            >
               {t('批量导入', 'Import')}
               <ArrowUpRight size={14} />
             </Link>

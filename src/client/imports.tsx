@@ -184,7 +184,10 @@ export default function Imports({
     .filter(Boolean)
     .join(' · ')
   return (
-    <fieldset className='stack imports' disabled={busy}>
+    <fieldset
+      className='imports flex flex-col gap-[17px] mt-6.5 min-w-0 wrap-anywhere'
+      disabled={busy}
+    >
       <FilePicker
         lang={lang}
         onFiles={preview}
@@ -215,7 +218,7 @@ export default function Imports({
       {!!ready.length && (
         <>
           {eligible > 0 && (
-            <label className='row'>
+            <label className='checkbox-field flex items-center gap-2'>
               <input
                 type='checkbox'
                 checked={publish}
@@ -247,7 +250,10 @@ export default function Imports({
           reserved={456}
           rowHeight={74}
           render={({ path, item, error, saved, done, blocked }) => (
-            <details className='lineItem' key={path}>
+            <details
+              className='imports__item border-b border-line py-4'
+              key={path}
+            >
               <summary>
                 {path} · {item?.entry.title} {item?.entry.locale}{' '}
                 {done
@@ -258,7 +264,7 @@ export default function Imports({
                     ? t('草稿已保存', 'Draft saved')
                     : ''}{' '}
                 {item && !blocked && !item.canPublish && !done && (
-                  <span className='importWarning'>
+                  <span className='block text-warning'>
                     {item.hasHtml
                       ? t(
                           '含 HTML 或组件，排版需检查，将保存为草稿',

@@ -145,8 +145,9 @@ export function Admin() {
         ? t('批量导入', 'Import')
         : primary.find(n => n[0] === tab)?.[1]
   return (
-    <div className='dashboard'>
+    <div className='dashboard grid min-h-svh grid-cols-[226px_minmax(0,1fr)]'>
       <aside
+        className='dashboard__sidebar sticky top-0 flex h-dvh flex-col gap-5 self-start border-r border-line bg-surface p-3.5 pt-5.5'
         onKeyDown={e => {
           if (e.key === 'Escape') closeMenu()
         }}
@@ -165,11 +166,13 @@ export function Admin() {
         <nav
           ref={navigation}
           id='admin-nav'
+          className='dashboard__nav -m-[5px] flex flex-col gap-[3px] overflow-y-auto overscroll-contain p-[5px]'
           aria-label={t('后台导航', 'Admin navigation')}
         >
           {primary.map(([key, label, Icon]) => (
             <Link
               key={key}
+              className='dashboard__link flex shrink-0 items-center gap-3 rounded-control px-3 py-2 text-muted hover:bg-hover hover:text-fg'
               to='/admin'
               search={{ tab: key }}
               activeOptions={{ exact: true }}
@@ -183,12 +186,17 @@ export function Admin() {
             </Link>
           ))}
         </nav>
-        <div className='bottom'>
-          <a href='/' target='_blank' rel='noreferrer'>
+        <div className='dashboard__footer mt-auto grid justify-items-start gap-2 border-t border-line px-1 pt-3 pb-1 text-[13px] text-muted'>
+          <a
+            className='dashboard__site inline-flex w-full max-w-full items-center justify-between gap-[7px] rounded-control px-2 py-1 font-medium wrap-anywhere text-fg hover:bg-hover hover:text-accent'
+            href='/'
+            target='_blank'
+            rel='noreferrer'
+          >
             <span>{site.name}</span>
-            <ArrowUpRight size={15} />
+            <ArrowUpRight className='shrink-0' size={15} />
           </a>
-          <div className='row'>
+          <div className='dashboard__actions flex w-full items-center gap-1'>
             <button
               className='button button--icon'
               aria-label={label('switch')}
@@ -214,10 +222,13 @@ export function Admin() {
           </div>
         </div>
       </aside>
-      <main key={tab}>
-        <div className='row between'>
+      <main
+        key={tab}
+        className='dashboard__main mx-auto w-full max-w-[1100px] wrap-anywhere'
+      >
+        <div className='flex items-center gap-2.5 justify-between'>
           <h1>{title}</h1>
-          <div className='row'>
+          <div className='flex items-center gap-2.5'>
             {kind && (
               <Link
                 className='button button--icon'

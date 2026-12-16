@@ -4,6 +4,9 @@ import type { Locale } from '../shared/content'
 import { api, explain } from './api'
 import { enroll, prove } from './auth'
 
+const setupLayout =
+  'login__setup flex w-full max-w-[520px] flex-col gap-3.5 min-[568px]:grid min-[568px]:grid-cols-2'
+
 async function setupProof(secret: string) {
   const bytes = new TextEncoder().encode('inkheron/setup/' + secret.trim())
   const digest = await crypto.subtle.digest('SHA-256', bytes)
@@ -48,9 +51,11 @@ function WorkerSetup({
     }
   }
   return (
-    <form className='stack setup' onSubmit={submit}>
+    <form className={setupLayout} onSubmit={submit}>
       <Logo />
-      <h1>{t('连接 Cloudflare', 'Connect Cloudflare')}</h1>
+      <h1 className='mt-1 mb-2 text-center'>
+        {t('连接 Cloudflare', 'Connect Cloudflare')}
+      </h1>
       <p>
         {t(
           '在 Worker 的「设置 → 变量和机密」添加以下 Secret，保存并部署。请离线保管密钥，保留此页。',
@@ -60,7 +65,7 @@ function WorkerSetup({
       <div>
         <label htmlFor='setup-secret'>OPAQUE_SERVER_SETUP</label>
         {value && (
-          <div className='row'>
+          <div className='flex items-center gap-2.5'>
             <input
               id='setup-secret'
               type='password'
@@ -93,7 +98,7 @@ function WorkerSetup({
         )}
       </div>
       {error && <p role='alert'>{error}</p>}
-      <button className='button button--primary' disabled={busy}>
+      <button className='button button--primary mt-1' disabled={busy}>
         {value
           ? t('检查配置', 'Check configuration')
           : t('生成密钥', 'Generate secret')}
@@ -169,7 +174,7 @@ export function Login({
   }
   return (
     <main className='login grid min-h-svh place-items-center px-6 py-17'>
-      <div className='row tools'>
+      <div className='flex items-center gap-2.5 absolute top-5 right-6.5 text-[13px]'>
         <button onClick={toggle}>{t('English', '简体中文')}</button>
         <Theme lang={lang} />
       </div>
@@ -185,10 +190,14 @@ export function Login({
         <form
           key={String(reset)}
           onSubmit={submit}
-          className={setup ? 'stack setup' : 'stack'}
+          className={
+            setup
+              ? setupLayout
+              : 'flex w-full max-w-[370px] flex-col gap-[17px]'
+          }
         >
           <Logo />
-          <h1>
+          <h1 className='mt-1 mb-2 text-center'>
             {reset
               ? t('重设密码', 'Reset password')
               : setup
@@ -208,7 +217,7 @@ export function Login({
                   />
                 </label>
               )}
-              <div className='pair'>
+              <div className='grid grid-cols-2 gap-3.5 max-[568px]:grid-cols-1'>
                 <label>
                   {t('站点名称', 'Site name')}
                   <input name='name' required maxLength={80} />
@@ -218,11 +227,11 @@ export function Login({
                   <input name='author' required maxLength={80} />
                 </label>
               </div>
-              <details className='setupOptions'>
-                <summary>
+              <details>
+                <summary className='text-[14px] text-muted'>
                   {locale === 'zh-CN' ? '简体中文' : 'English'} · {zone}
                 </summary>
-                <div className='pair'>
+                <div className='mt-3 grid grid-cols-2 gap-3.5 max-[568px]:grid-cols-1'>
                   <label>
                     {t('默认语言', 'Default language')}
                     <Select
@@ -248,7 +257,7 @@ export function Login({
                   </label>
                 </div>
               </details>
-              <label className='row'>
+              <label className='checkbox-field flex items-center gap-2'>
                 <input
                   type='checkbox'
                   checked={sample}
@@ -302,7 +311,7 @@ export function Login({
             </label>
           )}
           {error && <p role='alert'>{error}</p>}
-          <button className='button button--primary' disabled={busy}>
+          <button className='button button--primary mt-1' disabled={busy}>
             {busy
               ? t('验证中…', 'Verifying…')
               : reset

@@ -62,9 +62,14 @@ export function SiteIconField({
     return () => URL.revokeObjectURL(url)
   }, [value])
   return (
-    <div className='siteIcon' role='group' aria-label={label}>
-      <span className='iconPreview'>
+    <div
+      className='grid grid-cols-[48px_1fr_auto] items-center gap-x-3 gap-y-1.5 text-[13px] font-medium max-[481px]:grid-cols-[48px_1fr]'
+      role='group'
+      aria-label={label}
+    >
+      <span className='grid h-12 place-items-center rounded-control border border-line max-[481px]:row-span-2'>
         <img
+          className='aspect-square shrink-0 object-contain'
           src={value instanceof File ? preview : siteIcon(value)}
           width={32}
           height={32}
@@ -76,7 +81,7 @@ export function SiteIconField({
         />
       </span>
       <span>{label}</span>
-      <div className='row'>
+      <div className='flex items-center gap-2.5 max-[481px]:col-start-2 max-[481px]:flex-wrap'>
         <button
           type='button'
           className='button button--secondary'
@@ -116,7 +121,7 @@ export function SiteIconField({
         )}
       </div>
       {error && (
-        <small role='alert'>
+        <small className='col-start-2 -col-end-1 text-alert' role='alert'>
           {error === 'large'
             ? t('图片不能超过 10 MiB。', 'Choose an image up to 10 MiB.')
             : t(

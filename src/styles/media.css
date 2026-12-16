@@ -1,5 +1,4 @@
-.library,
-.dashboard main > .account {
+.library {
   margin-top: 26px;
 }
 .panel .library {
@@ -7,6 +6,7 @@
 }
 .library .filter {
   margin: 4px 0;
+  max-width: 320px;
 }
 .library [role='alert'] {
   white-space: pre-line;

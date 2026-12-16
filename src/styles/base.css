@@ -46,7 +46,6 @@ small,
 .byline,
 time,
 .editActions,
-.bottom,
 footer {
   font-size: 13px;
   color: var(--muted);
@@ -75,7 +74,7 @@ p[role='alert'] {
 }
 @media (prefers-reduced-motion: no-preference) {
   .dashboard main,
-  .settingsBody,
+  .settings__body,
   dialog[open]::backdrop {
     animation: fadeIn var(--quick);
   }

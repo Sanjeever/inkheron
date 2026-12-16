@@ -4,8 +4,8 @@ import { words } from './shared/ui'
 export function AdminStartup({ lang }: { lang: Locale }) {
   return (
     <main className='grid min-h-svh place-items-center px-6 py-17'>
-      <div className='startup logo' role='status'>
-        <span aria-hidden='true'>
+      <div className='startup logo flex-col gap-5 text-[22px]' role='status'>
+        <span className='relative' aria-hidden='true'>
           <img src='/heron.svg' width='44' height='44' alt='' />
         </span>
         InkHeron

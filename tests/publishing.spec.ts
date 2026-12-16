@@ -400,9 +400,13 @@ test('publish and withdraw an illustrated post, then recover offline edits', asy
     await section(page, '媒体库')
     await page.getByRole('link', { name: '图片清理' }).click()
     await page.getByRole('button', { name: '扫描' }).click()
-    await expect(page.locator('.mediaName')).toHaveCount(1)
-    await expect(page.locator('.mediaName')).toContainText('orphan.png')
-    const asset = await page.locator('.mediaName').getAttribute('href')
+    await expect(page.locator('.media-cleanup__name')).toHaveCount(1)
+    await expect(page.locator('.media-cleanup__name')).toContainText(
+      'orphan.png'
+    )
+    const asset = await page
+      .locator('.media-cleanup__name')
+      .getAttribute('href')
     await page.screenshot({
       path: testInfo.outputPath('settings.png'),
       fullPage: true,

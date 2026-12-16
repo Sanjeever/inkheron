@@ -69,14 +69,14 @@ export function Account({
     ? t('更换恢复码', 'Replace recovery code')
     : t('生成恢复码', 'Generate recovery code')
   return (
-    <section className='account stack'>
+    <section className='account flex flex-col gap-[17px]'>
       <h2>{t('账户安全', 'Account security')}</h2>
       {profile && (
         <>
-          <div className='row between'>
+          <div className='flex items-center gap-2.5 flex-wrap justify-between'>
             <strong>{profile.username}</strong>
             {!code && !mode && (
-              <div className='row'>
+              <div className='flex items-center gap-2.5 flex-wrap'>
                 <button disabled={busy} onClick={() => select('password')}>
                   {password}
                 </button>
@@ -87,7 +87,7 @@ export function Account({
             )}
           </div>
           {mode && (
-            <form className='stack' onSubmit={submit}>
+            <form className='flex flex-col gap-3.5' onSubmit={submit}>
               <label>
                 {t('当前密码', 'Current password')}
                 <input
@@ -138,7 +138,7 @@ export function Account({
                   )}
                 </small>
               )}
-              <div className='row'>
+              <div className='flex items-center gap-2.5 flex-wrap'>
                 <button disabled={busy} className='button button--primary'>
                   {mode === 'password' ? password : generate}
                 </button>
@@ -156,7 +156,7 @@ export function Account({
             </form>
           )}
           {code && (
-            <div className='stack'>
+            <div className='flex flex-col gap-[17px]'>
               <label>
                 {t('一次性恢复码', 'One-time recovery code')}
                 <input
@@ -182,7 +182,7 @@ export function Account({
           )}
           {!mode && !code && (
             <>
-              <div className='row between'>
+              <div className='flex items-center gap-2.5 flex-wrap justify-between'>
                 <h2>{t('登录设备', 'Sessions')}</h2>
                 {profile.sessions.length > 1 && (
                   <button disabled={busy} onClick={() => revoke(null)}>
@@ -196,7 +196,10 @@ export function Account({
                 rowHeight={50}
                 reserved={404}
                 render={s => (
-                  <div key={s.device_id} className='row between'>
+                  <div
+                    key={s.device_id}
+                    className='flex items-center gap-2.5 flex-wrap justify-between'
+                  >
                     <div>
                       {s.browser ?? t('浏览器', 'Browser')}
                       <small>

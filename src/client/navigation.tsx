@@ -31,9 +31,12 @@ export function NavigationFields({
           t('未命名', 'Untitled')
         const update = (value: MenuItem) => change(items.with(i, value))
         return (
-          <div className='menuEntry' key={i}>
+          <div
+            className='flex flex-wrap items-center gap-2 border-b border-line pb-3'
+            key={i}
+          >
             {'page_id' in item ? (
-              <label className='row'>
+              <label className='checkbox-field flex flex-1 items-center gap-2 wrap-anywhere'>
                 <input
                   type='checkbox'
                   checked={!item.hidden}
@@ -46,6 +49,7 @@ export function NavigationFields({
               <>
                 <input
                   aria-label={t('链接名称', 'Link name')}
+                  className='flex-[1_1_100px] max-[671px]:basis-full'
                   placeholder={t('链接名称', 'Link name')}
                   required
                   maxLength={48}
@@ -55,6 +59,7 @@ export function NavigationFields({
                 <input
                   aria-label={t('网址', 'URL')}
                   type='url'
+                  className='flex-[1_1_180px] max-[671px]:basis-full'
                   pattern='https?://.+'
                   required
                   maxLength={2048}
@@ -78,7 +83,7 @@ export function NavigationFields({
                 </Select>
               </>
             )}
-            <div className='row'>
+            <div className='ml-auto flex items-center'>
               {(
                 [
                   [-1, ArrowUp, t('上移', 'Move up')],
@@ -113,7 +118,7 @@ export function NavigationFields({
           </div>
         )
       })}
-      <div className='row'>
+      <div className='flex items-center gap-2.5'>
         <button
           type='button'
           className='button button--secondary'
