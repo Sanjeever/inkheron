@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { Check, ChevronDown, Copy, List } from 'lucide-react'
 import type { Locale } from './shared/content'
 import { words } from './shared/ui'
-import { diagrams } from './client/diagrams'
 
 function CopyCode({ block, lang }: { block: HTMLPreElement; lang: Locale }) {
   const t = words(lang)
@@ -67,7 +66,28 @@ export function ArticleTools({ lang }: { lang: Locale }) {
       )
     }
     article.querySelectorAll('img').forEach(prepare)
-    return diagrams(article, prepare)
+    if (import.meta.env.SSR) return
+    const charts = article.querySelectorAll('pre > code.language-mermaid')
+    if (!charts.length) return
+    // 任一图表接近视口时才加载渲染器，同一篇文章共用一个 Worker。
+    let disposed = false
+    let stop: (() => void) | undefined
+    const observer = new IntersectionObserver(
+      entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return
+        observer.disconnect()
+        void import('./client/diagrams').then(({ diagrams }) => {
+          if (!disposed) stop = diagrams(article, prepare)
+        })
+      },
+      { rootMargin: '600px 0px' }
+    )
+    charts.forEach(chart => observer.observe(chart))
+    return () => {
+      disposed = true
+      observer.disconnect()
+      stop?.()
+    }
   }, [lang])
   useEffect(() => {
     const article = document.querySelector('article')!

@@ -15,6 +15,7 @@
 
 ### Changed
 
+- Reading pages defer the Mermaid renderer until a diagram is near the viewport.
 - Search avoids repeated scans of published text, especially for one- and two-character queries.
 - InkHeron now delivers rolling updates through `main`. [Sync your fork](README.md#update-your-blog) when ready to upgrade.
 - New installations need one Worker secret. Keep your existing `OPAQUE_SERVER_SETUP` when upgrading. Migration `0003` adds site settings. The site logo now doubles as the favicon.

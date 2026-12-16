@@ -106,8 +106,9 @@ conversion back to Markdown before switching modes. Formulas and diagrams keep
 their source in the document. Tips and details contain editable blocks.
 
 Markdown previews run off the main thread. [Mermaid diagrams](../src/client/diagrams.ts)
-use a separate, time-limited worker and render SVGs as images. The source
-remains readable if rendering fails.
+use a separate, time-limited worker and render SVGs as images. Reading pages
+load the renderer when a diagram approaches the viewport. The source
+remains readable before rendering or if rendering fails.
 
 ## Images
 

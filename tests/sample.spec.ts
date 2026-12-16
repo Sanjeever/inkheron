@@ -349,8 +349,18 @@ test('start writing on a single-language site and opt in to translations', async
     await page.getByRole('button', { name: 'Publish · Public' }).click()
     const link = page.getByRole('link', { name: 'View', exact: true })
     await expect(link).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 640 })
+    const workers: string[] = []
+    page.on('worker', worker => workers.push(worker.url()))
     await page.goto((await link.getAttribute('href'))!)
+    await expect(page.locator('article .copyCode').first()).toBeVisible()
+    expect(workers).toHaveLength(0)
+    await page
+      .locator('article .language-mermaid')
+      .first()
+      .scrollIntoViewIfNeeded()
     await expect(page.locator('article img.diagram')).toBeVisible()
+    expect(workers).toHaveLength(1)
     await expect(page.locator('article .katex-display')).toBeVisible()
     await expect(page.locator('article .captioned img')).toHaveJSProperty(
       'naturalWidth',
