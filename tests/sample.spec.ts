@@ -282,7 +282,10 @@ test('start writing on a single-language site and opt in to translations', async
     await expect(source).toContainText('$r = 9$')
     await page.getByRole('button', { name: 'More', exact: true }).click()
     await page.getByRole('button', { name: 'Visual editor' }).click()
-    await expect(page.getByText('Draft saved', { exact: true })).toBeVisible()
+    // 自动同步在最后一次修改 5 秒后才发起，等待服务端确认后再重载。
+    await expect(page.getByText('Draft saved', { exact: true })).toBeVisible({
+      timeout: 10000,
+    })
     await page.reload()
     await expect(visual.locator('.tip')).toContainText('Note.')
     await expect(visual.locator('summary')).toContainText('(units)')
