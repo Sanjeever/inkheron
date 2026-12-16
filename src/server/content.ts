@@ -534,10 +534,10 @@ export async function searchPublic(lang: Locale, raw: string) {
     return { ...row, excerpt: excerptText(source, query) }
   })
 }
-const pageLinks = (
-  language: string
-) => `select t.id ${published} where ${visible}
-  and ${listed} and t.locale=${language} and c.kind='page'`
+// 先找独立页面，再按内容与语言定位译本。外层查询负责关联当前修订。
+const pageLinks = (language: string) => `select t.id from contents c
+  cross join content_translations t indexed by translation_language on t.content_id=c.id
+  where c.kind='page' and ${visible} and ${listed} and t.locale=${language}`
 
 type ReaderRow = SiteRow & Pick<ReaderSite, 'has_translation' | 'has_tags'>
 function readerSite(now: number, lang: Locale | null, path: string | null) {
