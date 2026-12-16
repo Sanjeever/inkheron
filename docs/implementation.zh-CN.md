@@ -55,7 +55,8 @@ D1 迁移成功后仍可能部署失败，回退 Worker 也不会撤销迁移，
 ## 发布与访问
 
 各语言版本共享内容 ID，分别维护草稿、地址、发布时间和历史版本。
-[编辑器](../src/client/editor.tsx) 用 IndexedDB 保存本地修改，在停顿、持续编辑期间和恢复联网时尝试同步。
+[编辑器](../src/client/editor.tsx) 通过[草稿同步 Hook](../src/client/draft-sync.ts) 把本地修改存入 IndexedDB，
+在停顿、持续编辑期间和恢复联网时依次提交保存请求。保存期间继续输入的内容留在草稿中，下次同步沿用刚确认的版本号。
 草稿版本过期时返回 HTTP 409，避免其他会话覆盖新修改。
 
 客户端 HTML 不可信，Worker 在发布时禁用原始 HTML，重新渲染 Markdown。

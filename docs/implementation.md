@@ -71,9 +71,11 @@ D1 succeeds, and rolling back a Worker leaves the migrated schema in place.
 ## Publication and access
 
 Translations share a content ID. Each has its own draft, URL, publication
-time and revision history. The [editor](../src/client/editor.tsx) keeps local
-changes in IndexedDB and attempts server saves after a pause, periodically
-during editing and when connectivity returns. A stale draft version produces
+time and revision history. The [editor](../src/client/editor.tsx) delegates
+[draft sync](../src/client/draft-sync.ts) to a hook that stores edits in IndexedDB
+and queues saves after a pause, periodically during editing and when connectivity
+returns. If the author keeps typing during a save, the draft retains those edits
+and takes the acknowledged version number for the next save. A stale version produces
 HTTP 409 so another session cannot silently overwrite newer work.
 
 The Worker renders Markdown with raw HTML disabled because client HTML is

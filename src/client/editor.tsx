@@ -7,8 +7,6 @@ import {
   useState,
 } from 'react'
 import { TextSelection } from 'prosemirror-state'
-import { set, del } from 'idb-keyval'
-import { useBlocker } from '@tanstack/react-router'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { syntaxHighlighting } from '@codemirror/language'
 import { classHighlighter } from '@lezer/highlight'
@@ -46,18 +44,13 @@ import {
   ListTree,
   Sigma,
 } from 'lucide-react'
-import {
-  draft,
-  slugify,
-  type Draft,
-  type Entry,
-  type Locale,
-} from '../shared/content'
+import { slugify, type Draft, type Locale } from '../shared/content'
 import { Select, words, visibilityLabels } from '../shared/ui'
 import { samplePosts } from '../shared/samples'
 import { MarkdownPreview } from './markdown-preview'
 import Library from './library'
 import { api, explain } from './api'
+import { useDraftSync } from './draft-sync'
 import { downloadDraft, fromMarkdown } from './files'
 import { formatLines } from './source-format'
 import { visualDocument, visualSchema } from './visual-document'
@@ -90,12 +83,24 @@ export default function Editor({
   showLanguage,
 }: Props) {
   const t = words(lang)
-  const [data, update] = useState(() => draft.parse(initial))
+  const [error, setError] = useState('')
+  const [busy, lock] = useState(false)
+  const sync = useDraftSync({ initial, local, lang, busy, act, setError })
+  const {
+    data,
+    meta,
+    path,
+    changed,
+    saving,
+    onDevice,
+    recovery,
+    conflict,
+    save,
+  } = sync
   const settingsLabel =
     data.kind === 'page'
       ? t('页面设置', 'Page settings')
       : t('文章设置', 'Post settings')
-  const [meta, setMeta] = useState(initial as Partial<Entry>)
   const visibility = data.draft_visibility
   const date = useMemo(() => {
     if (data.draft_publish_at === null) return ''
@@ -167,13 +172,9 @@ export default function Editor({
     showPanel(false)
     browse(false)
   }
-  const [error, setError] = useState('')
-  const [saving, mark] = useState(false)
-  const [busy, lock] = useState(false)
-  const [changed, dirty] = useState(
-    initial.version === 0 && !!(local || initial.markdown)
-  )
-  const [onDevice, markOnDevice] = useState(!!local)
+  useEffect(() => {
+    if (conflict) showPanel(false)
+  }, [conflict])
   const [copied, setCopied] = useState(false)
   const copyLabel = t('复制链接', 'Copy link')
   const published =
@@ -189,38 +190,14 @@ export default function Editor({
     const timer = setTimeout(() => setCopied(false), 1800)
     return () => clearTimeout(timer)
   }, [copied])
-  async function storeLocal(value: Draft) {
-    await set(key, value)
-    if (current.current === value) markOnDevice(true)
-  }
-  const [recovery, recover] = useState(initial.version > 0 ? local : undefined)
-  const [conflict, resolve] = useState(false)
   const host = useRef<HTMLDivElement>(null)
   const cm = useRef<EditorView | null>(null)
-  const current = useRef(data)
-  const queue = useRef<Promise<void>>(Promise.resolve())
-  const key = 'draft:' + data.id
-  const lastStored = useRef(data)
   const file = useRef<HTMLInputElement>(null)
   const more = useRef<HTMLDivElement>(null)
   const previousMode = useRef<Mode>('live')
   const visualMode =
     mode === 'live' || (mode === 'preview' && previousMode.current === 'live')
   const [outline, expand] = useState<{ line: number; text: string }[]>([])
-  useBlocker({
-    enableBeforeUnload: false,
-    shouldBlockFn: async () => {
-      if (busy || saving) return true
-      if (!changed || recovery) return false
-      try {
-        await save()
-        return lastStored.current !== current.current
-      } catch (e) {
-        setError(explain(lang, e))
-        return true
-      }
-    },
-  })
   const [insert, setInsert] = useState<'link' | 'table'>()
   function wrap(left: string, right: string) {
     if (left === 'link' || left === 'table') {
@@ -334,7 +311,6 @@ export default function Editor({
       </>
     )
   }
-  const path = 'posts/' + data.id
   const savedDraft = data.version > 0
   useEffect(() => {
     if (!panel || !savedDraft) return
@@ -352,11 +328,7 @@ export default function Editor({
   }, [panel, savedDraft, path, lang])
   function change(patch: Partial<Draft>, fromView = false) {
     expand([])
-    const next = { ...current.current, ...patch }
-    current.current = next
-    update(next)
-    markOnDevice(false)
-    dirty(true)
+    sync.edit(patch)
     if (!fromView && patch.markdown !== undefined) replaceBody(patch.markdown)
   }
   function replaceBody(markdown: string) {
@@ -382,55 +354,9 @@ export default function Editor({
     }
   }
   async function compare() {
-    const latest = await api<Entry>(path)
-    const local = current.current
-    await set(key, local)
-    const server = draft.parse(latest)
-    recover(local)
-    current.current = server
-    lastStored.current = server
-    update(server)
-    dirty(false)
-    setMeta(latest)
-    resolve(false)
+    const markdown = await sync.compare()
     showPanel(false)
-    replaceBody(server.markdown)
-  }
-  function save() {
-    const pending = queue.current.then(async () => {
-      if (recovery) throw new Error('conflict')
-      const value = current.current
-      if (lastStored.current === value && value.version > 0) return
-      mark(true)
-      try {
-        await storeLocal(value)
-        if (!navigator.onLine) throw new Error('offline')
-        const result = await api<{ version: number }>('posts', 'PUT', value)
-        const untouched = current.current === value
-        current.current = { ...current.current, version: result.version }
-        update(current.current)
-        if (untouched) {
-          lastStored.current = current.current
-          dirty(false)
-          await del(key)
-        } else await storeLocal(current.current)
-        setError('')
-      } catch (error) {
-        if (
-          value.version &&
-          error instanceof Error &&
-          error.message === 'conflict'
-        ) {
-          resolve(true)
-          showPanel(false)
-        }
-        throw error
-      } finally {
-        mark(false)
-      }
-    })
-    queue.current = pending.catch(e => setError(explain(lang, e)))
-    return pending
+    replaceBody(markdown)
   }
   function act(action: () => Promise<void>) {
     lock(true)
@@ -473,7 +399,7 @@ export default function Editor({
   const pasteImage = useEffectEvent(upload)
   useLayoutEffect(() => {
     if (visualMode) {
-      const doc = visualDocument(current.current.markdown)
+      const doc = visualDocument(sync.current().markdown)
       if (!doc) {
         setSourceOnly(true)
         setMode('write')
@@ -485,7 +411,7 @@ export default function Editor({
         doc,
         lang,
         markdown => {
-          if (markdown !== current.current.markdown) change({ markdown }, true)
+          if (markdown !== sync.current().markdown) change({ markdown }, true)
         },
         pasteImage,
         setInsert,
@@ -500,7 +426,7 @@ export default function Editor({
     }
     const view = new EditorView({
       parent: host.current!,
-      doc: current.current.markdown,
+      doc: sync.current().markdown,
       extensions: [
         keymap.of([
           { key: 'Ctrl-End', run: cursorDocEnd },
@@ -518,8 +444,7 @@ export default function Editor({
         EditorView.updateListener.of(event => {
           if (event.docChanged) {
             const markdown = event.state.doc.toString()
-            if (markdown !== current.current.markdown)
-              change({ markdown }, true)
+            if (markdown !== sync.current().markdown) change({ markdown }, true)
           }
         }),
         EditorView.domEventHandlers({
@@ -571,33 +496,6 @@ export default function Editor({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [recovery, panel, media])
-  useEffect(() => {
-    if (!changed || recovery) return
-    const store = () =>
-      storeLocal(current.current).catch(() =>
-        setError(explain(lang, new Error('local')))
-      )
-    const local = setTimeout(store, 300)
-    const cloud = conflict ? undefined : setTimeout(() => act(save), 5000)
-    window.addEventListener('pagehide', store)
-    return () => {
-      clearTimeout(local)
-      clearTimeout(cloud)
-      window.removeEventListener('pagehide', store)
-    }
-  }, [changed, data, recovery, conflict])
-  useEffect(() => {
-    if (!changed || recovery || conflict) return
-    const sync = () => {
-      if (navigator.onLine) act(save)
-    }
-    const interval = setInterval(sync, 30000)
-    window.addEventListener('online', sync)
-    return () => {
-      clearInterval(interval)
-      window.removeEventListener('online', sync)
-    }
-  }, [changed, recovery, conflict])
   function switchMode(next: Mode) {
     more.current?.hidePopover()
     if (next === 'preview') previousMode.current = mode
@@ -608,21 +506,7 @@ export default function Editor({
   }
   async function publish() {
     setCopied(false)
-    await save()
-    const saved = current.current
-    if (saved !== lastStored.current) throw new Error('conflict')
-    await api(path + '/publish', 'POST', {
-      version: saved.version,
-      visibility: saved.draft_visibility,
-      published_at: saved.draft_publish_at ?? undefined,
-    })
-    const latest = await api<Entry>(path)
-    setMeta(latest)
-    if (saved === current.current && latest.version === saved.version) {
-      const published = draft.parse(latest)
-      current.current = lastStored.current = published
-      update(published)
-    }
+    await sync.publish()
     showPanel(false)
   }
   const extras = (
@@ -966,7 +850,7 @@ export default function Editor({
           >
             {t('比较云端版本', 'Compare server draft')}
           </button>
-          <button onClick={() => downloadDraft(current.current)}>
+          <button onClick={() => downloadDraft(sync.current())}>
             {t('导出本地版本', 'Export local')}
           </button>
         </div>
@@ -993,20 +877,14 @@ export default function Editor({
                 )
               )
                 return
-              change({ ...recovery, version: data.version })
-              recover(undefined)
+              sync.loadLocal()
+              expand([])
+              replaceBody(recovery.markdown)
             }}
           >
             {t('载入本地版本', 'Load local')}
           </button>
-          <button
-            onClick={() =>
-              act(async () => {
-                await del(key)
-                recover(undefined)
-              })
-            }
-          >
+          <button onClick={() => act(sync.discardLocal)}>
             {t('使用云端版本', 'Use server')}
           </button>
           <button onClick={() => downloadDraft(recovery)}>
@@ -1247,12 +1125,7 @@ export default function Editor({
             <button
               className='secondary'
               disabled={busy || saving || !!recovery}
-              onClick={() =>
-                act(async () => {
-                  await api(path + '/withdraw', 'POST')
-                  setMeta(await api<Entry>(path))
-                })
-              }
+              onClick={() => act(sync.withdraw)}
             >
               {t('撤回发布', 'Withdraw')}
             </button>
