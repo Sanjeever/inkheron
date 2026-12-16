@@ -15,6 +15,20 @@
 - Deployment, remote migrations, Git pushes and domain changes require explicit
   authorization. Keep production data out of fixtures and CI artifacts.
 
+## Styling
+
+- Prefer Tailwind utilities in JSX for layout, spacing, typography, states
+  and responsive behavior. Reuse [theme tokens](src/styles/theme.css) for
+  colors, fonts, radii and shadows.
+- Use BEM for custom component classes (`block`, `block__element`,
+  `block--modifier`). Keep complex selectors and generated Markdown or
+  third-party styles scoped to the owning component. Preserve class names
+  required by external libraries.
+- Keep [shared](src/styles.css), [reader](src/styles/reader.css),
+  [dashboard](src/styles/admin.css) and [editor](src/styles/editor.css)
+  styles separate. When adding or moving components, check Tailwind
+  `@source` paths and keep editor includes and dashboard exclusions in sync.
+
 ## Rolling updates
 
 - Keep every commit on `main` deployable. A push can trigger [Workers Builds
