@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- Captioned images no longer add blank lines in the visual editor.
 - Editor menus stay within the viewport and settings remain accessible when the publish button wraps. Escape closes the topmost menu first.
 
 ### Removed

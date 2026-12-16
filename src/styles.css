@@ -1448,6 +1448,12 @@ header .editorOptions {
   margin: 1em auto;
   text-align: center;
 }
+.visual .captioned {
+  display: inline-block;
+  width: 100%;
+  vertical-align: middle;
+  margin: 0;
+}
 .prose .captioned img {
   margin: 0 auto;
 }
