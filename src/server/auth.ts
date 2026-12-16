@@ -77,7 +77,7 @@ export async function auth(request: Request, action: string) {
   if (action === 'status' && request.method === 'GET') {
     const site = await db
       .prepare(
-        'select name,author,locale,timezone,post_pattern,logo_id,favicon_id,comments_enabled from site'
+        'select name,author,locale,timezone,post_pattern,logo_id,favicon_id,show_attribution,comments_enabled from site'
       )
       .first()
     const authenticated = !!site && (await signedIn(request))

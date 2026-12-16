@@ -741,6 +741,18 @@ test('install, sign in, publish a revision and restrict its image', async ({
     const guest = await browser.newPage({ locale: 'en-US' })
     await guest.goto(origin)
     const admin = guest.getByRole('link', { name: 'Admin dashboard' })
+    const footer = guest.locator('footer')
+    await expect(footer).toContainText('© Editor · Built with InkHeron')
+    await expect(
+      footer.getByRole('link', { name: 'InkHeron' })
+    ).toHaveAttribute('href', 'https://github.com/Sanjeever/inkheron')
+    await footer.screenshot({ path: testInfo.outputPath('footer.png') })
+    await guest.setViewportSize({ width: 320, height: 640 })
+    await guest.emulateMedia({ colorScheme: 'dark' })
+    await expect
+      .poll(() => footer.evaluate(el => el.scrollWidth <= el.clientWidth))
+      .toBe(true)
+    await footer.screenshot({ path: testInfo.outputPath('footer-mobile.png') })
     await expect(admin).toHaveAttribute('href', '/admin')
     await expect(admin).toHaveAttribute('title', 'Admin dashboard')
     await expect(guest.getByRole('link', { name: 'RSS' })).toHaveAttribute(
@@ -834,6 +846,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     const reader = await page.context().newPage()
     const article = reader.locator('article')
     await reader.goto(publicPath)
+    await expect(reader.locator('footer')).toContainText('使用 InkHeron 构建')
     await expect(
       reader.getByRole('link', { name: '管理后台' })
     ).toHaveAttribute('href', '/admin')
@@ -1379,11 +1392,26 @@ test('install, sign in, publish a revision and restrict its image', async ({
     const status = async () =>
       (await (await page.request.get('/api/v1/auth/status')).json()).site
     expect(await status()).toMatchObject({ logo_id: null, favicon_id: null })
+    const attribution = page.getByRole('checkbox', {
+      name: '在页脚显示「使用 InkHeron 构建」',
+    })
+    await expect(attribution).toBeChecked()
+    await attribution.press('Space')
     await page.getByRole('button', { name: '保存', exact: true }).click()
     await expect(
       page.getByRole('button', { name: '已保存', exact: true })
     ).toBeDisabled()
     const saved = await status()
+    expect(saved.show_attribution).toBe(0)
+    expect(
+      (
+        await page.request.put('/api/v1/settings', {
+          headers,
+          data: { ...saved, show_attribution: undefined },
+        })
+      ).ok()
+    ).toBe(true)
+    expect((await status()).show_attribution).toBe(0)
     expect(saved.logo_id).not.toBe(saved.favicon_id)
     await expect(logo).toHaveAttribute('src', '/media/' + saved.logo_id)
     await expect(favicon).toHaveAttribute('src', '/media/' + saved.favicon_id)
@@ -1400,6 +1428,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     const archivePassword = randomUUID()
     const before = await (await page.request.get('/api/v1/backup')).json()
     expect(before.format).toBe('inkheron-1')
+    expect(before.site.show_attribution).toBe(0)
     expect(before.features).toMatchObject({
       comments: 2,
     })
@@ -1577,10 +1606,17 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await visitor.getByLabel('Reading password').fill(updatedKey)
     await visitor.getByRole('button', { name: 'Read article' }).click()
     await expect(visitor.locator('article')).toContainText('Hidden passage')
+    await expect(visitor.locator('footer')).toHaveText('© Editor')
+    await expect(visitor.locator('footer a[href*="github.com"]')).toHaveCount(0)
     expect((await visitor.request.get(target + image)).status()).toBe(200)
     await destination.screenshot({
       path: testInfo.outputPath('site-icons.png'),
     })
+    const credit = destination.getByRole('checkbox', {
+      name: 'Show “Built with InkHeron” in the footer',
+    })
+    await expect(credit).not.toBeChecked()
+    await credit.check()
     await destination
       .getByRole('button', { name: 'Restore default Site logo' })
       .click()
@@ -1608,6 +1644,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
     ).toBeDisabled()
     expect((await visitor.request.get(target + faviconUrl)).status()).toBe(404)
     await visitor.reload()
+    await expect(visitor.locator('footer')).toContainText('Built with InkHeron')
     await expect(visitor.locator('.logo img')).toHaveAttribute(
       'src',
       '/heron.svg'

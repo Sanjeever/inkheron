@@ -77,7 +77,8 @@ export const archiveImage = z.object({
 export const catalog = z.object({
   format: z.literal('inkheron-1'),
   features,
-  site: siteInfo,
+  // 署名开关加入前导出的 inkheron-1 备份沿用新站默认值。
+  site: siteInfo.extend({ show_attribution: flag.default(1) }),
   drafts: translation.array(),
   revisions: revision.array(),
   aliases: z.object({ path, translation_id: z.uuid() }).array(),

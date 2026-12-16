@@ -25,7 +25,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { grantSql, passwordDigest, readerDigest } from './reader'
 
 export const publicSite =
-  'select name,author,locale,timezone,post_pattern,logo_id,favicon_id from site'
+  'select name,author,locale,timezone,post_pattern,logo_id,favicon_id,show_attribution from site'
 export function readSite() {
   return env.DB.prepare(publicSite).first<SiteInfo>()
 }
@@ -247,7 +247,10 @@ export async function manage(request: Request, parts: string[]) {
   const db = env.DB
   const method = request.method
   if (resource === 'settings' && method === 'PUT') {
-    const data = siteInfo.parse(await request.json())
+    // 升级前打开的后台提交设置时保留现有署名偏好。
+    const data = siteInfo
+      .partial({ show_attribution: true })
+      .parse(await request.json())
     const hasImage = (id: string | null) =>
       id ? sql`exists(select 1 from media where id=${id})` : undefined
     const saved = await drizzle(db)
@@ -527,7 +530,7 @@ function readerSite(now: number, lang: Locale | null, path: string | null) {
     select current_revision,locale,visibility from content_translations t
     where current_revision is not null and trashed_at is null and ${listed} and published_at<=?3
   )
-  select name,author,locale,timezone,post_pattern,logo_id,favicon_id,
+  select name,author,locale,timezone,post_pattern,logo_id,favicon_id,show_attribution,
     exists(select 1 from live l join revision_tags g on g.revision_id=l.current_revision where l.locale=s.lang and l.visibility='public') as has_tags,
     exists(select 1 from live l where l.locale=case s.lang when 'en' then 'zh-CN' else 'en' end) as has_translation
   from settings s`).bind(lang, path, now)

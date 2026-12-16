@@ -2,18 +2,57 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFileSync, readdirSync } from 'node:fs'
 import { it, expect, onTestFinished } from 'vitest'
 
-function freshDatabase() {
+function freshDatabase(
+  beforeMigration?: (db: DatabaseSync, file: string) => void
+) {
   const db = new DatabaseSync(':memory:')
   onTestFinished(() => db.close())
   const migrations = readdirSync('migrations')
     .filter(s => s.endsWith('.sql'))
     .sort()
-  for (const file of migrations)
+  for (const file of migrations) {
+    beforeMigration?.(db, file)
     db.exec(
       'begin;' + readFileSync('migrations/' + file, 'utf8') + '\n;commit;'
     )
+  }
   return db
 }
+
+it('upgrades a populated rolling baseline without losing the site or its content', () => {
+  const db = freshDatabase((db, file) => {
+    if (file !== '0002_show_attribution.sql') return
+    db.exec(`
+      insert into site(id,name,author,locale,timezone,username,credential,comments_enabled)
+        values(1,'Journal','Writer','en','UTC','writer','test',1);
+      insert into contents values('one','post',1);
+      insert into content_translations(id,content_id,locale) values('en','one','en');
+      insert into content_revisions values('r','en',1,'First','','','Flowers',1);
+      update content_translations set current_revision='r',published_at=1,path='/posts/first';
+    `)
+  })
+  expect(
+    db.prepare('select name,comments_enabled,show_attribution from site').get()
+  ).toEqual({
+    name: 'Journal',
+    comments_enabled: 1,
+    show_attribution: 1,
+  })
+  expect(
+    db.prepare('select path,current_revision from content_translations').get()
+  ).toEqual({
+    path: '/posts/first',
+    current_revision: 'r',
+  })
+  expect(
+    db
+      .prepare(
+        "select revision_id from publication_search where publication_search match 'Flowers'"
+      )
+      .get()
+  ).toEqual({ revision_id: 'r' })
+  expect(db.prepare('pragma foreign_key_check').all()).toEqual([])
+})
 
 it('indexes published content and protects referenced media on a fresh site', () => {
   const db = freshDatabase()

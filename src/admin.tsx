@@ -532,9 +532,8 @@ export function Admin() {
                   onChange={() => setSaveState('idle')}
                   onSubmit={event => {
                     event.preventDefault()
-                    const { translations, ...input } = Object.fromEntries(
-                      new FormData(event.currentTarget)
-                    )
+                    const { translations, show_attribution, ...input } =
+                      Object.fromEntries(new FormData(event.currentTarget))
                     run(async () => {
                       setSaveState('saving')
                       try {
@@ -546,6 +545,10 @@ export function Admin() {
                           ...site,
                           ...input,
                           ...images,
+                          show_attribution:
+                            section === 'site'
+                              ? Number(!!show_attribution)
+                              : site.show_attribution,
                         })
                         setIcons({})
                         setStatus(
@@ -610,6 +613,17 @@ export function Admin() {
                             }}
                           />
                         ))}
+                        <label className='row'>
+                          <input
+                            type='checkbox'
+                            name='show_attribution'
+                            defaultChecked={!!site.show_attribution}
+                          />
+                          {t(
+                            '在页脚显示「使用 InkHeron 构建」',
+                            'Show “Built with InkHeron” in the footer'
+                          )}
+                        </label>
                       </>
                     ) : (
                       <>

@@ -1,0 +1,1 @@
+ALTER TABLE `site` ADD `show_attribution` integer DEFAULT 1 NOT NULL;

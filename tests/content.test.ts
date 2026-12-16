@@ -125,6 +125,11 @@ it('requires complete backup settings and counts and strips credentials', () => 
     media: [],
   }
   expect(JSON.stringify(catalog.parse(data))).not.toContain('sensitive')
+  expect(catalog.parse(data).site.show_attribution).toBe(1)
+  expect(
+    catalog.safeParse({ ...data, site: { ...data.site, show_attribution: 2 } })
+      .success
+  ).toBe(false)
   expect(catalog.safeParse({ ...data, features: undefined }).success).toBe(
     false
   )
@@ -135,7 +140,12 @@ it('requires complete backup settings and counts and strips credentials', () => 
         site: { ...data.site, [field]: undefined },
       }).success
     ).toBe(false)
-  const plan = { site: data.site, drafts: 0, revisions: 0, media: 0 }
+  const plan = {
+    site: catalog.parse(data).site,
+    drafts: 0,
+    revisions: 0,
+    media: 0,
+  }
   expect(restorePlan.safeParse(plan).success).toBe(false)
   expect(
     restorePlan.safeParse({ ...plan, features: data.features }).success

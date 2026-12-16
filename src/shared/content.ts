@@ -42,10 +42,12 @@ export const siteProfile = z.object({
     .max(80)
     .refine(v => v === 'UTC' || Intl.supportedValuesOf('timeZone').includes(v)),
 })
+export const flag = z.union([z.literal(0), z.literal(1)])
 export const siteInfo = siteProfile.extend({
   post_pattern: pattern,
   logo_id: z.uuid().nullable(),
   favicon_id: z.uuid().nullable(),
+  show_attribution: flag,
 })
 export type SiteInfo = z.infer<typeof siteInfo>
 export type ReaderSite = SiteInfo & {
@@ -53,7 +55,6 @@ export type ReaderSite = SiteInfo & {
   has_translation: number
 }
 export const visibility = z.enum(['public', 'unlisted', 'private', 'password'])
-export const flag = z.union([z.literal(0), z.literal(1)])
 export const draft = z.object({
   id: z.uuid(),
   content_id: z.uuid(),

@@ -467,7 +467,16 @@ function Paper({
           </>
         )}
         <footer className='row between'>
-          <span>© {site.author}</span>
+          <span>
+            © {site.author}
+            {site.show_attribution === 1 && (
+              <span className='attribution'>
+                {t(' · 使用 ', ' · Built with ')}
+                <a href='https://github.com/Sanjeever/inkheron'>InkHeron</a>
+                {t(' 构建', '')}
+              </span>
+            )}
+          </span>
           <div className='row'>
             <a
               className='icon'

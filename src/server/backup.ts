@@ -80,7 +80,7 @@ export function restoreStatements(batch: string, input: unknown) {
         from restore_stage where batch=? and kind='media'`),
     db
       .prepare(
-        'update site set name=?,author=?,timezone=?,locale=?,post_pattern=?,logo_id=?,favicon_id=?,comments_enabled=? where id=1'
+        'update site set name=?,author=?,timezone=?,locale=?,post_pattern=?,logo_id=?,favicon_id=?,show_attribution=?,comments_enabled=? where id=1'
       )
       .bind(
         s.name,
@@ -90,6 +90,7 @@ export function restoreStatements(batch: string, input: unknown) {
         s.post_pattern,
         s.logo_id,
         s.favicon_id,
+        s.show_attribution,
         f.comments_enabled
       ),
     apply(`insert into content_revisions(id,translation_id,version,title,description,tags,markdown,created_at)

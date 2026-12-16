@@ -2090,6 +2090,13 @@ time {
   padding: 24px 0 52px;
   border-top: 1px solid var(--line);
 }
+.attribution {
+  white-space: nowrap;
+}
+.attribution a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .prose {
   min-width: 0;
   font: 18px/1.8 var(--serif);

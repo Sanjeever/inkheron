@@ -24,6 +24,7 @@ export const site = sqliteTable(
     logo_id: text().references(() => media.id),
     favicon_id: text().references(() => media.id),
     comments_enabled: integer().notNull().default(0),
+    show_attribution: integer().notNull().default(1),
   },
   t => [check('single_site', sql`${t.id}=1`)]
 )
