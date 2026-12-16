@@ -51,6 +51,7 @@ import { MarkdownPreview } from './markdown-preview'
 import Library from './library'
 import { api, explain } from './api'
 import { useDraftSync } from './draft-sync'
+import { editorStatus } from './editor-status'
 import { downloadDraft, fromMarkdown } from './files'
 import { formatLines } from './source-format'
 import { visualDocument, visualSchema } from './visual-document'
@@ -86,17 +87,8 @@ export default function Editor({
   const [error, setError] = useState('')
   const [busy, lock] = useState(false)
   const sync = useDraftSync({ initial, local, lang, busy, act, setError })
-  const {
-    data,
-    meta,
-    path,
-    changed,
-    saving,
-    onDevice,
-    recovery,
-    conflict,
-    save,
-  } = sync
+  const { data, meta, path, changed, saving, recovery, conflict, save } = sync
+  const { status, livePath, publishLabel } = editorStatus(sync, lang)
   const settingsLabel =
     data.kind === 'page'
       ? t('页面设置', 'Page settings')
@@ -177,14 +169,6 @@ export default function Editor({
   }, [conflict])
   const [copied, setCopied] = useState(false)
   const copyLabel = t('复制链接', 'Copy link')
-  const published =
-    !changed && !!meta.path && meta.published_version === data.version
-  const livePath =
-    meta.path &&
-    meta.published_at! <= Date.now() &&
-    meta.visibility !== 'private'
-      ? meta.path
-      : null
   useEffect(() => {
     if (!copied) return
     const timer = setTimeout(() => setCopied(false), 1800)
@@ -613,28 +597,7 @@ export default function Editor({
           >
             <ArrowLeft size={18} />
           </button>
-          <small role='status'>
-            {saving
-              ? t('同步中', 'Syncing')
-              : changed
-                ? onDevice
-                  ? t('已保存在此设备', 'Saved on this device')
-                  : t('保存中…', 'Saving…')
-                : meta.path && meta.published_version === data.version
-                  ? meta.published_at! > Date.now()
-                    ? t('定时', 'Scheduled')
-                    : meta.visibility === 'private'
-                      ? t('仅自己可见', 'Only me')
-                      : t('已发布', 'Published')
-                  : data.version
-                    ? meta.path
-                      ? t(
-                          '修改已保存，尚未发布',
-                          'Changes saved, not published'
-                        )
-                      : t('草稿已保存', 'Draft saved')
-                    : t('草稿', 'Draft')}
-          </small>
+          <small role='status'>{status}</small>
           {livePath && (
             <a href={livePath} target='_blank' rel='noreferrer'>
               {t('查看', 'View')} <ArrowUpRight size={13} aria-hidden />
@@ -767,7 +730,7 @@ export default function Editor({
           >
             <Settings2 size={17} />
           </button>
-          {published ? (
+          {publishLabel === null ? (
             livePath && (
               <button
                 className='secondary copyAction'
@@ -798,23 +761,7 @@ export default function Editor({
                 disabled={busy || !!recovery}
                 onClick={() => act(publish)}
               >
-                {visibility === 'private' &&
-                (data.draft_publish_at === null ||
-                  data.draft_publish_at <= Date.now()) ? (
-                  t('保存为仅自己可见', 'Save privately')
-                ) : (
-                  <>
-                    {' '}
-                    {data.draft_publish_at !== null &&
-                    data.draft_publish_at > Date.now()
-                      ? t('定时发布', 'Schedule')
-                      : meta.path
-                        ? t('发布修改', 'Publish changes')
-                        : t('发布', 'Publish')}
-                    {' · '}
-                    {visibilityLabels(lang)[visibility]}
-                  </>
-                )}
+                {publishLabel}
               </button>
               <button
                 className='primary icon'
