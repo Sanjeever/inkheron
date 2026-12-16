@@ -1011,6 +1011,7 @@ test('install, sign in, publish a revision and restrict its image', async ({
       const item = {
         ...draft,
         title: 'Page ' + n,
+        description: n === 1 ? 'Notes from the coast' : '',
         tags: 'Travel, 风景',
         slug: 'page-' + n,
         markdown: 'Initial sample',
@@ -1038,14 +1039,24 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await reader.goto('/')
     const links = reader.locator('a.post')
     await expect(links).toHaveCount(15)
-    const titles = await links.locator('h3').allTextContents()
+    await expect(links.locator('p')).toHaveText(['Notes from the coast'])
+    await expect(reader.locator('#year-2020 time')).toContainText('2020')
+    const revised = await page.request.put('/api/v1/posts', {
+      headers,
+      data: { ...records[1], description: 'Unpublished edits', version: 1 },
+    })
+    expect(revised.ok()).toBeTruthy()
+    await reader.reload()
+    await expect(links.locator('p')).toHaveText(['Notes from the coast'])
+    await expect(reader.locator('main')).not.toContainText('Unpublished edits')
+    const titles = await links.locator('h2').allTextContents()
     expect(titles.every(title => title.startsWith('Page '))).toBe(true)
     await reader.getByText('Next page').click()
     await expect(links).toHaveCount(1)
-    for (const title of await links.locator('h3').allTextContents())
+    for (const title of await links.locator('h2').allTextContents())
       expect(titles).not.toContain(title)
     await reader.getByText('Previous page').click()
-    await expect(links.locator('h3')).toHaveText(titles)
+    await expect(links.locator('h2')).toHaveText(titles)
     const archive = await reader.goto('/archive')
     expect((await archive!.text()).split('Page 15')).toHaveLength(2)
     await expect(reader).toHaveTitle('Archive · Journal')
@@ -1054,6 +1065,9 @@ test('install, sign in, publish a revision and restrict its image', async ({
       'Archive · Journal'
     )
     await expect(links).toHaveCount(16)
+    await expect(reader.locator('#archive')).not.toContainText(
+      'Notes from the coast'
+    )
     await expect(reader.locator('.archiveYears a')).toHaveText([
       '2020 (1)',
       '2018 (15)',

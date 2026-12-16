@@ -31,7 +31,7 @@ export type SiteData = {
   site: ReaderSite
   lang: Locale
   path: string
-  items: PublicItem[]
+  items: (PublicItem & { description?: string })[]
   archive?: ArchivePost[] | { __html: string }
   group?: {
     title: string
@@ -200,10 +200,11 @@ function Paper({
       : href === '/tags' && path.startsWith(href + '/')
         ? 'location'
         : undefined
-  const list = group?.posts ?? items.filter(x => x.kind === 'post')
+  const list: SiteData['items'] =
+    group?.posts ?? items.filter(x => x.kind === 'post')
   const date = new Intl.DateTimeFormat(lang, {
     timeZone: site.timezone,
-    year: article || group ? 'numeric' : undefined,
+    year: archive ? undefined : 'numeric',
     month: 'short',
     day: 'numeric',
   }).format
@@ -427,35 +428,38 @@ function Paper({
               </p>
             )}
             {list.map((item, i) => {
-              const previousItem = list[i - 1]
-              const showYear =
-                year &&
-                (!previousItem ||
-                  year(previousItem.published_at) !== year(item.published_at))
-              return (
-                <div key={item.path}>
-                  {showYear && (
-                    <h2 className='year' id={'year-' + year(item.published_at)}>
-                      {year(item.published_at)}
-                    </h2>
-                  )}
-                  <a href={item.path} className='post index'>
-                    <div>
-                      <h3>{item.title}</h3>
-                      {home && item.tags && (
-                        <small className='postTags'>
-                          {splitTags(item.tags)
-                            .slice(0, 2)
-                            .map(tag => '#' + tag)
-                            .join('  ')}
-                        </small>
-                      )}
-                    </div>
-                    <time dateTime={new Date(item.published_at).toISOString()}>
-                      {date(item.published_at)}
-                    </time>
+              const dateLabel = (
+                <time dateTime={new Date(item.published_at).toISOString()}>
+                  {date(item.published_at)}
+                </time>
+              )
+              if (!year)
+                return (
+                  <a key={item.path} href={item.path} className='post index'>
+                    <h3>{item.title}</h3>
+                    {dateLabel}
                   </a>
-                </div>
+                )
+              const stamp = year(item.published_at)
+              const firstOfYear = !i || stamp !== year(list[i - 1].published_at)
+              return (
+                <a
+                  key={item.path}
+                  id={firstOfYear ? 'year-' + stamp : undefined}
+                  aria-labelledby={'title-' + item.id}
+                  href={item.path}
+                  className='post story'
+                >
+                  <h2 id={'title-' + item.id}>{item.title}</h2>
+                  {item.description?.trim() && <p>{item.description}</p>}
+                  <div className='storyMeta'>
+                    {dateLabel}
+                    {item.tags &&
+                      splitTags(item.tags)
+                        .slice(0, 2)
+                        .map((tag, index) => <span key={index}>#{tag}</span>)}
+                  </div>
+                </a>
               )
             })}
             {(next || before) && (

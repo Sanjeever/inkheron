@@ -1825,11 +1825,7 @@ html:has(.reader) {
   font: 500 13px var(--mono);
   margin: 36px 0 8px;
 }
-.paper > .sr-only + div .year {
-  margin-top: 0;
-}
-.paper > h1 + .post,
-.paper > h1:not(.sr-only) + div:has(.post):not(:has(.year)) {
+.paper > h1:not(.sr-only) + .post {
   margin-top: 20px;
 }
 .year::after {
@@ -1838,7 +1834,7 @@ html:has(.reader) {
   height: 1px;
   background: var(--line);
 }
-.post {
+.post.index {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -1850,7 +1846,7 @@ html:has(.reader) {
     background-color var(--quick),
     box-shadow var(--quick);
 }
-.post:is(:hover, :focus-visible) {
+.post.index:is(:hover, :focus-visible) {
   background: var(--surface);
   box-shadow:
     -10px 0 var(--surface),
@@ -1864,28 +1860,63 @@ html:has(.reader) {
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
-.post:is(:hover, :focus-visible) {
+.post.index:is(:hover, :focus-visible),
+.story:is(:hover, :focus-visible) h2 {
   color: var(--accent);
 }
-.post > div h3 {
-  font: 500 21px/1.35 var(--serif);
-  letter-spacing: -0.012em;
-}
-.post > div h3:lang(zh-CN) {
-  font-size: 19px;
-  letter-spacing: normal;
-}
-time {
+.index time {
   white-space: nowrap;
   font: 12px var(--mono);
 }
-.postTags {
+.story {
   display: block;
-  color: var(--muted);
-  margin-top: 4px;
+  scroll-margin-top: 24px;
+  padding-block: clamp(22px, 3vw, 32px);
+}
+.sr-only + .story {
+  padding-top: 0;
+}
+.story + .story {
+  border-top: 1px solid var(--line);
+}
+.story h2 {
+  color: var(--fg);
+  font: 600 clamp(23px, 3vw, 28px)/1.35 var(--serif);
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+  transition: color var(--quick);
+}
+.story h2:lang(zh-CN) {
+  font-size: clamp(21px, 3vw, 25px);
+  letter-spacing: normal;
+}
+.story p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  text-wrap: pretty;
+  margin-top: 9px;
+  color: color-mix(in srgb, var(--fg) 78%, var(--bg));
+  font: 17px/1.65 var(--serif);
+}
+.story p:lang(zh-CN) {
+  font:
+    15px/1.85 'Geist Variable',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+}
+.storyMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  margin-top: 12px;
   font-size: 13px;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+  color: var(--muted);
+}
+.storyMeta time {
+  margin-right: 4px;
 }
 .byline {
   display: flex;
@@ -2008,7 +2039,13 @@ time {
 .byline.row {
   flex-wrap: nowrap;
   gap: 16px;
-  margin: 0 0 36px;
+  margin: 0;
+  padding-bottom: 26px;
+  font-size: 15px;
+}
+.byline.row strong {
+  font: 600 20px/1.4 var(--serif);
+  color: var(--fg);
 }
 .byline img {
   flex: none;
@@ -2027,6 +2064,9 @@ time {
   margin-top: 86px;
   padding: 24px 0 52px;
   border-top: 1px solid var(--line);
+}
+.story + footer {
+  margin-top: 32px;
 }
 .attribution {
   white-space: nowrap;
@@ -2403,10 +2443,6 @@ html:has(dialog:modal) {
   }
   .post.index > h3 {
     font-size: 16px;
-  }
-  .post > div h3,
-  .post > div h3:lang(zh-CN) {
-    font-size: 18px;
   }
   .dashboard {
     display: block;

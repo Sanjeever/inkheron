@@ -35,6 +35,10 @@ on GitHub and the branch connected in Cloudflare.
 
 Select **Admin dashboard** next to RSS in the footer to open `/admin`.
 
+The homepage shows each post’s publication date and up to two tags. Add a
+**Description** in **Post settings** for a preview of up to three lines after
+publishing. The archive lists titles by year.
+
 - **Settings → Site** uses one public image for the logo and favicon. Under **Homepage and footer**, set your avatar, bio and footer text. Clear **Show “Built with InkHeron” in the footer** and save to hide the default credit.
 - **Settings → Navigation** lets you reorder or hide pages and add external links to the header or footer. Hidden links remain accessible by URL. Use page visibility to restrict access.
 - **Media → Cleanup → Scan** lists unreferenced images. Check unsynced drafts on all devices before permanently deleting an image.

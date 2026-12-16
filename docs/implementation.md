@@ -97,7 +97,8 @@ responses for pages and images use `no-store`. Server-Timing reports render
 and media cache hits. A shared image stays accessible through any other
 authorized reference, including an active site icon.
 
-The home page paginates by publication time and translation ID. The full
+The home page paginates by publication time and translation ID. It reads
+descriptions from current published revisions without loading Markdown. The full
 archive groups posts by year. Its [covering index](../migrations/0004_archive_title.sql)
 lets D1 read published titles without fetching the Markdown for every revision.
 Search looks up quoted FTS5 trigram hits by

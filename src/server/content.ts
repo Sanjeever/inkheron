@@ -447,12 +447,12 @@ export async function listPosts(lang: Locale, limit: number, before?: string) {
   const params = cursor ? [Number(cursor[0]), cursor[1]] : []
   return (
     await env.DB.prepare(
-      `${listing} ${published} where ${listedPosts} ` +
+      `${listing},r.description ${published} where ${listedPosts} ` +
         (cursor ? 'and (t.published_at,t.id)<(?,?) ' : '') +
         'order by t.published_at desc,t.id desc limit ?'
     )
       .bind(Date.now(), lang, ...params, limit)
-      .all<PublicItem>()
+      .all<PublicItem & { description: string }>()
   ).results
 }
 export async function archivePosts(lang: Locale) {
