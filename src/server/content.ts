@@ -501,8 +501,12 @@ export async function searchPublic(lang: Locale, raw: string) {
     .regex(/^[^\0]*$/)
     .parse(raw)
   if (!query) return []
-  // trigram 至少需要三个字符。短词在当前语言的已发布文本中精确查找。
+  // 长词从 FTS 命中定位当前译本。短词直接按主键读取可见修订，避免逐篇扫描 FTS 虚表。
   const indexed = Array.from(query).length >= 3
+  const source = indexed
+    ? `publication_search s cross join content_translations t
+       indexed by current_revision_lookup on t.current_revision=s.revision_id`
+    : 'content_translations t join content_revisions s on s.id=t.current_revision'
   const match = indexed
     ? 'publication_search match ?'
     : "instr(lower(s.title||' '||s.tags||' '||s.description||' '||s.markdown),lower(?))>0"
@@ -511,7 +515,7 @@ export async function searchPublic(lang: Locale, raw: string) {
     case when instr(lower(s.markdown),lower(?1))>0
       then substr(s.markdown,max(1,instr(lower(s.markdown),lower(?1))-120),384)
       else substr(s.tags||' '||s.description,1,150) end as excerpt
-    from publication_search s join content_translations t on t.current_revision=s.revision_id
+    from ${source}
     where ${match} and ${visible} and t.locale=? and t.visibility='public'
     order by (instr(lower(s.title),lower(?1))>0) desc,t.published_at desc limit 20`
   const result = await env.DB.prepare(sql)

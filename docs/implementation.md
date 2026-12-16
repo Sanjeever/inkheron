@@ -90,8 +90,10 @@ and media cache hits. A shared image stays accessible through any other
 authorized reference, including an active site icon.
 
 The home page paginates by publication time and translation ID. The full
-archive groups posts by year. Search uses quoted FTS5 trigram queries and
-substring matching for shorter terms. [Search and listings](../src/server/content.ts)
+archive groups posts by year. Search looks up quoted FTS5 trigram hits by
+current revision. For one or two characters it matches substrings directly
+in the visible revisions to avoid rescanning the full-text index for each post.
+[Search and listings](../src/server/content.ts)
 check language and visibility even when an index already contains the text.
 Public articles expose canonical URLs, social metadata and alternates for
 public translations through the [reading route](../src/routes/$.tsx).

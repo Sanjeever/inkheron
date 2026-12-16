@@ -766,6 +766,10 @@ test('install, sign in, publish a revision and restrict its image', async ({
   ).toBeTruthy()
   expect((await request.get(publicPath)).status()).toBe(404)
   expect(await (await request.get(searchUrl)).json()).toEqual([])
+  if (!sample) {
+    const short = '/api/v1/search?locale=zh-CN&q=' + encodeURIComponent('渡船')
+    expect(await (await request.get(short)).json()).toEqual([])
+  }
   expect(await (await request.get('/zh-CN/feed.xml')).text()).not.toContain(
     content.title
   )
