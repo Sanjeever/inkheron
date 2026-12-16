@@ -9,6 +9,8 @@ if (publication) {
   const data = JSON.parse(publication.dataset.page!) as SiteData | null
   if (data?.article)
     data.article.html = publication.querySelector('article')!.innerHTML
+  else if (data?.path === '/archive')
+    data.archive = { __html: publication.querySelector('#archive')!.innerHTML }
   startTransition(() => {
     hydrateRoot(publication, <PublicSite data={data} />)
   })

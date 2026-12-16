@@ -23,6 +23,7 @@ import {
 } from './shared/paths'
 import { Theme, words, Logo, useNavigationMenu } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
+type ArchivePost = Pick<PublicItem, 'path' | 'published_at' | 'title'>
 export type SiteData = {
   next?: string
   before?: string
@@ -31,7 +32,7 @@ export type SiteData = {
   lang: Locale
   path: string
   items: PublicItem[]
-  archive?: Pick<PublicItem, 'path' | 'published_at' | 'title'>[]
+  archive?: ArchivePost[] | { __html: string }
   group?: {
     title: string
     entries?: { name: string; total: number }[]
@@ -62,6 +63,68 @@ export function PublicSite({ data }: { data: SiteData | null }) {
       </main>
     )
   return <Paper {...data} />
+}
+
+function Archive({
+  archive,
+  lang,
+  timezone,
+  date,
+}: {
+  archive: NonNullable<SiteData['archive']>
+  lang: Locale
+  timezone: string
+  date: (time: number) => string
+}) {
+  if (!Array.isArray(archive))
+    return <div id='archive' dangerouslySetInnerHTML={archive} />
+  const t = words(lang)
+  const year = new Intl.DateTimeFormat('en', {
+    timeZone: timezone,
+    year: 'numeric',
+  }).format
+  const years = new Map<string, ArchivePost[]>()
+  for (const post of archive) {
+    const key = year(post.published_at)
+    const posts = years.get(key)
+    if (posts) posts.push(post)
+    else years.set(key, [post])
+  }
+  return (
+    <div id='archive'>
+      {years.size > 1 && (
+        <nav
+          className='archiveYears row'
+          aria-label={t('按年份跳转', 'Jump to year')}
+        >
+          {Array.from(years, ([key, posts]) => (
+            <a href={'#year-' + key} key={key}>
+              {key} <small>({posts.length})</small>
+            </a>
+          ))}
+        </nav>
+      )}
+      {!archive.length && (
+        <p className='empty'>{t('尚未发布内容', 'Nothing published yet')}</p>
+      )}
+      {Array.from(years, ([key, posts]) => (
+        <div key={key}>
+          <h2 className='year' id={'year-' + key}>
+            {key}
+            <small>{posts.length}</small>
+          </h2>
+          {posts.map(post => (
+            <a key={post.path} href={post.path} className='post index'>
+              <h3>{post.title}</h3>
+              <time dateTime={new Date(post.published_at).toISOString()}>
+                {date(post.published_at)}
+              </time>
+            </a>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
 }
 type Result = { id: string; path: string; title: string; excerpt: string }
 function Highlight({ text, query }: { text: string; query: string }) {
@@ -137,24 +200,19 @@ function Paper({
       : href === '/tags' && path.startsWith(href + '/')
         ? 'location'
         : undefined
-  const list: (Pick<PublicItem, 'path' | 'published_at' | 'title'> & {
-    tags?: string | null
-  })[] = archive ?? group?.posts ?? items.filter(x => x.kind === 'post')
+  const list = group?.posts ?? items.filter(x => x.kind === 'post')
   const date = new Intl.DateTimeFormat(lang, {
     timeZone: site.timezone,
     year: article || group ? 'numeric' : undefined,
     month: 'short',
     day: 'numeric',
   }).format
-  const year = new Intl.DateTimeFormat('en', {
-    timeZone: site.timezone,
-    year: 'numeric',
-  }).format
-  const years = new Map<string, number>()
-  for (const post of archive ?? []) {
-    const key = year(post.published_at)
-    years.set(key, (years.get(key) ?? 0) + 1)
-  }
+  const year =
+    home &&
+    new Intl.DateTimeFormat('en', {
+      timeZone: site.timezone,
+      year: 'numeric',
+    }).format
   function open() {
     setMenu(false)
     if (dialog.current?.open) dialog.current.querySelector('input')?.select()
@@ -322,10 +380,20 @@ function Paper({
             />
             <ResumeReading key={article.id} id={article.id} lang={lang} />
           </>
+        ) : archive ? (
+          <>
+            <h1>{t('归档', 'Archive')}</h1>
+            <Archive
+              archive={archive}
+              lang={lang}
+              timezone={site.timezone}
+              date={date}
+            />
+          </>
         ) : (
           <>
             <h1 className={home && list.length ? 'sr-only' : undefined}>
-              {group?.title ?? (archive ? t('归档', 'Archive') : site.name)}
+              {group?.title ?? site.name}
             </h1>
             {home && !before && (site.bio || site.avatar_id) && (
               <section className='byline row'>
@@ -342,18 +410,6 @@ function Paper({
                   {site.bio && <p>{site.bio}</p>}
                 </div>
               </section>
-            )}
-            {years.size > 1 && (
-              <nav
-                className='archiveYears row'
-                aria-label={t('按年份跳转', 'Jump to year')}
-              >
-                {Array.from(years, ([key, count]) => (
-                  <a href={'#year-' + key} key={key}>
-                    {key} <small>({count})</small>
-                  </a>
-                ))}
-              </nav>
             )}
             {group?.entries?.map(item => (
               <a
@@ -373,7 +429,7 @@ function Paper({
             {list.map((item, i) => {
               const previousItem = list[i - 1]
               const showYear =
-                !group &&
+                year &&
                 (!previousItem ||
                   year(previousItem.published_at) !== year(item.published_at))
               return (
@@ -381,27 +437,20 @@ function Paper({
                   {showYear && (
                     <h2 className='year' id={'year-' + year(item.published_at)}>
                       {year(item.published_at)}
-                      {archive && (
-                        <small>{years.get(year(item.published_at))}</small>
-                      )}
                     </h2>
                   )}
                   <a href={item.path} className='post index'>
-                    {archive ? (
+                    <div>
                       <h3>{item.title}</h3>
-                    ) : (
-                      <div>
-                        <h3>{item.title}</h3>
-                        {home && item.tags && (
-                          <small className='postTags'>
-                            {splitTags(item.tags)
-                              .slice(0, 2)
-                              .map(tag => '#' + tag)
-                              .join('  ')}
-                          </small>
-                        )}
-                      </div>
-                    )}
+                      {home && item.tags && (
+                        <small className='postTags'>
+                          {splitTags(item.tags)
+                            .slice(0, 2)
+                            .map(tag => '#' + tag)
+                            .join('  ')}
+                        </small>
+                      )}
+                    </div>
                     <time dateTime={new Date(item.published_at).toISOString()}>
                       {date(item.published_at)}
                     </time>

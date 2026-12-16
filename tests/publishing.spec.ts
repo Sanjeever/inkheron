@@ -1021,7 +1021,13 @@ test('install, sign in, publish a revision and restrict its image', async ({
       expect(titles).not.toContain(title)
     await reader.getByText('Previous page').click()
     await expect(links.locator('h3')).toHaveText(titles)
-    await reader.goto('/archive')
+    const archive = await reader.goto('/archive')
+    expect((await archive!.text()).split('Page 15')).toHaveLength(2)
+    await expect(reader).toHaveTitle('Archive · Journal')
+    await expect(reader.locator('meta[property="og:title"]')).toHaveAttribute(
+      'content',
+      'Archive · Journal'
+    )
     await expect(links).toHaveCount(16)
     await expect(reader.locator('.archiveYears a')).toHaveText([
       '2020 (1)',

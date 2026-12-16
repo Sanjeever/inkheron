@@ -14,10 +14,10 @@ The [build](../vite.config.ts) uses the Wrangler-compatible Cloudflare Vite
 plugin line so development and deployment share one binding configuration.
 Check that contract before changing the plugin's major version.
 
-Reading pages use ordinary links. The server sends article HTML once and
-the [client](../src/client.tsx) hydrates the reading area from it. This
-keeps the admin router and a second copy of long articles out of the initial
-reading payload. The [admin route](../src/routes/admin.tsx) renders its startup
+Reading pages use ordinary links. The [client](../src/client.tsx) reuses
+server-rendered article bodies and archive lists during hydration. The server
+does not serialize a second copy of either in the page data. Archive links
+and year anchors work without JavaScript. The [admin route](../src/routes/admin.tsx) renders its startup
 screen on the server. Only the browser imports the dashboard, editor and
 import tools. The full router restores the editor or a specific settings tab
 from browser history.

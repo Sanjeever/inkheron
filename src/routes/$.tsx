@@ -132,7 +132,11 @@ export const Route = createFileRoute('/$')({
       site,
       lang,
       canonical: canonical.href,
-      heading: data.group?.title,
+      heading: data.archive
+        ? lang === 'en'
+          ? 'Archive'
+          : '归档'
+        : data.group?.title,
       origin,
       hidden: !!article && article.visibility !== 'public',
       article:
@@ -234,9 +238,11 @@ function Publication() {
   const {
     publication: { data },
   } = Route.useRouteContext()
-  const metadata = data?.article
-    ? { ...data, article: { ...data.article, html: undefined } }
-    : data
+  const metadata = data && {
+    ...data,
+    archive: undefined,
+    article: data.article && { ...data.article, html: undefined },
+  }
   return (
     <div id='publication' data-page={JSON.stringify(metadata)}>
       <PublicSite data={data} />
