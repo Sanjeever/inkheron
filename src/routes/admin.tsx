@@ -1,6 +1,7 @@
 import { createFileRoute, lazyRouteComponent } from '@tanstack/react-router'
 import { z } from 'zod'
 import { AdminStartup } from '../admin-startup'
+import adminSheet from '../styles/admin.css?url'
 
 const search = z.object({
   tab: z
@@ -17,6 +18,7 @@ const search = z.object({
 export const Route = createFileRoute('/admin')({
   validateSearch: search,
   head: () => ({
+    links: [{ rel: 'stylesheet', href: adminSheet }],
     meta: [
       { title: 'InkHeron · Admin' },
       { name: 'robots', content: 'noindex' },

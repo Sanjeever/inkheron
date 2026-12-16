@@ -39,12 +39,22 @@ export async function checkPublishedArticle(
       performance
         .getEntriesByType('resource')
         .map(r => new URL(r.name).pathname)
-        .filter(name => name.endsWith('.js'))
+        .filter(name => /\.(js|css)$/.test(name))
     )
-    const scripts = [...new Set(assets)].map(name => ({
-      name,
-      bytes: gzipSync(readFileSync('dist/client' + name)).length,
-    }))
+    const files = [...new Set(assets)]
+    const styles = files.filter(name => name.endsWith('.css'))
+    const css = styles
+      .map(name => readFileSync('dist/client' + name, 'utf8'))
+      .join('\n')
+    expect(css).toContain('.reader')
+    expect(css).not.toContain('.dashboard aside')
+    expect(css).not.toContain('.cm-editor')
+    const scripts = files
+      .filter(name => name.endsWith('.js'))
+      .map(name => ({
+        name,
+        bytes: gzipSync(readFileSync('dist/client' + name)).length,
+      }))
     const inline = await reader.evaluate(
       html =>
         Array.from(new DOMParser().parseFromString(html, 'text/html').scripts)

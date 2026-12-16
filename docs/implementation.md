@@ -22,6 +22,11 @@ screen on the server. Only the browser imports the dashboard, editor and
 import tools. The full router restores the editor or a specific settings tab
 from browser history.
 
+The [shared stylesheet](../src/styles.css) includes typography for both
+published articles and previews. The [reading page](../src/routes/__root.tsx)
+and [dashboard](../src/routes/admin.tsx) link their own stylesheets in HTML.
+Editor styles load with the [editor](../src/client/editor.tsx).
+
 Route loaders finish before rendering, and the dashboard starts with a
 static loading screen. The [Worker](../src/server.ts) uses TanStack Start's
 full-document renderer to avoid merging hydration scripts into a stream of

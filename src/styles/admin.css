@@ -1,3 +1,7 @@
+@import './login.css';
+@import './entries.css';
+@import './media.css';
+
 .dashboard {
   display: grid;
   grid-template-columns: 226px minmax(0, 1fr);

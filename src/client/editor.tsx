@@ -28,6 +28,8 @@ import { openVisual, formatVisual, type Expression } from './visual-editor'
 import { ExpressionDialog } from './expression-dialog'
 import { ImageDetails } from './image-details'
 import { Insert } from './insert'
+import '../styles/editor.css'
+import '../styles/editor-panels.css'
 import 'katex/dist/katex.min.css'
 
 type Props = {
