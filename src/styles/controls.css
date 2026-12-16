@@ -71,15 +71,10 @@ a:hover {
   visibility: hidden;
 }
 .logo {
-  font-size: 19px;
-  font-weight: 620;
-  letter-spacing: -0.04em;
-  gap: 10px;
+  @apply gap-2.5 text-[19px] font-[620] tracking-[-0.04em];
 }
 .logo img {
-  flex-shrink: 0;
-  aspect-ratio: 1;
-  object-fit: contain;
+  @apply aspect-square shrink-0 object-contain;
 }
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -110,8 +105,7 @@ textarea {
   box-shadow: 0 0 0 3px var(--focus);
 }
 textarea {
-  min-height: 96px;
-  resize: vertical;
+  @apply min-h-24 resize-y;
 }
 .theme-picker {
   transition:
@@ -125,63 +119,18 @@ textarea {
 .menu-toggle {
   display: none;
 }
-input[type='checkbox'][role='switch'] {
-  appearance: none;
-  width: 32px;
-  height: 19px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--muted);
-}
-input[role='switch']:checked {
-  background: var(--accent);
-}
-input[role='switch']::before {
-  display: block;
-  content: '';
-  background: var(--bg);
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  transition: translate var(--quick);
-}
-input[role='switch']:checked::before {
-  translate: 13px;
-}
-@media (forced-colors: active) {
-  input[type='checkbox'][role='switch'] {
-    appearance: auto;
-  }
-}
 input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  margin: 0;
-  cursor: pointer;
-  accent-color: var(--accent);
+  @apply m-0 size-4 flex-none cursor-pointer accent-accent;
 }
 .checkbox-field {
-  gap: 8px;
-  flex-wrap: nowrap;
-  cursor: pointer;
-  min-height: 32px;
+  @apply min-h-8 cursor-pointer max-[501px]:min-h-10;
 }
 input[type='checkbox']:disabled,
 .checkbox-field:has(> input:disabled) {
   cursor: default;
 }
-@media (max-width: 500px) {
-  .checkbox-field {
-    min-height: 40px;
-  }
-}
 dialog {
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--overlay);
-  color: var(--fg);
-  box-shadow: var(--shadow);
+  @apply rounded-xl border border-line bg-overlay text-fg shadow-overlay;
 }
 dialog::backdrop {
   background: light-dark(#10182452, #0009);
