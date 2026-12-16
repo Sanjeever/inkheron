@@ -202,10 +202,10 @@ html:has(.reader) {
       animation: appear var(--enter);
     }
   }
-  .readingMenu {
+  .reading-menu {
     position: static;
   }
-  .readingOptions {
+  .reading-menu__panel {
     right: 10px;
     top: calc(100% - 6px);
   }

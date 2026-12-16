@@ -463,23 +463,31 @@ function Paper({
       <SearchDialog lang={lang} dialog={dialog} />
       <dialog
         ref={viewer}
-        className='zoom'
+        className='zoom size-full max-h-none max-w-none rounded-none border-0 bg-transparent backdrop:bg-[#080a0eeb]'
         aria-label={t('图片预览', 'Image preview')}
         onClose={() => show(undefined)}
       >
         <button
+          className='size-full cursor-zoom-out outline-none'
           onClick={() => viewer.current?.close()}
           aria-label={t('关闭', 'Close')}
         >
           {zoom && (
-            <img className={zoom.className} src={zoom.src} alt={zoom.alt} />
+            <img
+              className={'max-h-[94dvh] max-w-[94vw] ' + zoom.className}
+              src={zoom.src}
+              alt={zoom.alt}
+            />
           )}
-          <X size={20} />
+          <X
+            className='absolute top-4 right-4 size-9 rounded-full bg-black/60 p-2 text-white'
+            size={20}
+          />
         </button>
       </dialog>
       {top && (
         <button
-          className='button button--icon toTop'
+          className='button button--icon reader__top fixed right-5 bottom-5.5 border border-line bg-overlay shadow-overlay hover:bg-surface hover:text-fg'
           aria-label={t('返回顶部', 'Back to top')}
           onClick={() => scrollTo(0, 0)}
         >

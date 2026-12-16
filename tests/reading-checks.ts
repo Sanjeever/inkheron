@@ -81,21 +81,21 @@ export async function checkPublishedArticle(
     await reader.locator('summary').filter({ hasText: 'On this page' }).click()
     await chapter.getByText('Getting started').click()
     await expect(reader).toHaveURL(/#section-\d+$/)
-    await expect(reader.locator('.inlineOutline')).not.toHaveAttribute('open')
+    await expect(reader.locator('.toc__inline')).not.toHaveAttribute('open')
     await reader.getByRole('button', { name: 'Search' }).click()
     await reader.getByRole('searchbox').fill('JOURNAL')
-    await expect(reader.locator('.searchBox mark')).toHaveText('journal')
-    await expect(reader.locator('.searchBox small')).not.toContainText('![')
-    await expect(reader.locator('.searchBox small')).not.toContainText(
+    await expect(reader.locator('.search-dialog mark')).toHaveText('journal')
+    await expect(reader.locator('.search-dialog small')).not.toContainText('![')
+    await expect(reader.locator('.search-dialog small')).not.toContainText(
       '**published**'
     )
     await reader.screenshot({ path: testInfo.outputPath('search.png') })
     await reader.keyboard.press('ArrowDown')
-    await expect(reader.locator('.searchBox a').first()).toBeFocused()
+    await expect(reader.locator('.search-dialog a').first()).toBeFocused()
     await reader.keyboard.press('ArrowUp')
     await expect(reader.getByRole('searchbox')).toBeFocused()
     await reader.keyboard.press('Escape')
-    await expect(reader.locator('.searchBox')).toBeHidden()
+    await expect(reader.locator('.search-dialog')).toBeHidden()
     await reader.close()
   })
   await test.step('read and adjust text with browser storage disabled', async () => {

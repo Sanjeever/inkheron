@@ -77,9 +77,9 @@ p[role='alert'] {
   .dashboard details[open] > :not(summary),
   .editor .outline,
   .library__detail,
-  .readingOptions,
+  .reading-menu__panel,
   .resume,
-  .toTop,
+  .reader__top,
   dialog[open] {
     animation: appear var(--enter);
   }
@@ -110,8 +110,7 @@ p[role='alert'] {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .file-picker button:disabled svg,
-  .searchBox .loading {
+  .file-picker button:disabled svg {
     animation: rotateIcon 1s linear infinite;
   }
 }

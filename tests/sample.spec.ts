@@ -394,7 +394,7 @@ test('start writing on a single-language site and opt in to translations', async
     page.on('worker', worker => workers.push(worker.url()))
     await page.goto((await link.getAttribute('href'))!)
     await expect(page.locator('h1')).toHaveText('窗边的第一场雨')
-    await expect(page.locator('article .copyCode').first()).toBeVisible()
+    await expect(page.locator('article .prose__copy').first()).toBeVisible()
     expect(workers).toHaveLength(0)
     await page
       .locator('article .language-mermaid')
@@ -415,7 +415,7 @@ test('start writing on a single-language site and opt in to translations', async
       page.locator('article pre .hljs-keyword').first()
     ).toBeVisible()
     const code = page.locator('article pre > code').first()
-    const copy = page.locator('article .copyCode').first()
+    const copy = page.locator('article .prose__copy').first()
     await code.scrollIntoViewIfNeeded()
     const before = await copy.boundingBox()
     await code.evaluate(el => el.scrollBy(80, 0))
@@ -426,7 +426,7 @@ test('start writing on a single-language site and opt in to translations', async
   })
   await test.step('follow the active heading inside a scrolling desktop outline', async () => {
     await page.setViewportSize({ width: 1280, height: 160 })
-    const outline = page.locator('.desktopOutline nav')
+    const outline = page.locator('.toc__sidebar nav')
     const headings = page.locator('article :is(h2, h3)')
     for (const heading of [headings.last(), headings.first()]) {
       await heading.evaluate(el => el.scrollIntoView())
@@ -465,14 +465,14 @@ test('start writing on a single-language site and opt in to translations', async
       'datetime',
       published!
     )
-    await expect(page.locator('.desktopOutline nav')).toBeVisible()
+    await expect(page.locator('.toc__sidebar nav')).toBeVisible()
     await page.screenshot({
       path: testInfo.outputPath('article-zh.png'),
       animations: 'disabled',
     })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ colorScheme: 'dark' })
-    await expect(page.locator('.inlineOutline summary')).toBeVisible()
+    await expect(page.locator('.toc__inline summary')).toBeVisible()
     await page.screenshot({
       path: testInfo.outputPath('article-zh-dark.png'),
       animations: 'disabled',

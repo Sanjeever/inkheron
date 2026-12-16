@@ -61,7 +61,7 @@ export function SearchDialog({
   return (
     <dialog
       ref={dialog}
-      className='searchBox'
+      className='search-dialog mx-auto mt-[10dvh] mb-0 max-h-[78dvh] w-[min(570px,92vw)] flex-col open:flex'
       aria-label={t('搜索', 'Search')}
       onClose={() => search('')}
       onKeyDown={event => {
@@ -90,13 +90,14 @@ export function SearchDialog({
         ].focus()
       }}
     >
-      <div className='row'>
+      <div className='search-dialog__bar flex items-center gap-2.5 py-2 pr-3 pl-4.5 text-muted'>
         <SearchIcon
           size={18}
           aria-hidden
-          className={pending ? 'loading' : undefined}
+          className={pending ? 'shrink-0 motion-safe:animate-spin' : 'shrink-0'}
         />
         <input
+          className='border-0 bg-transparent px-0 text-[16px] text-fg shadow-none'
           type='search'
           maxLength={96}
           aria-label={t('搜索', 'Search')}
@@ -104,11 +105,18 @@ export function SearchDialog({
           value={query}
           onChange={e => search(e.target.value)}
         />
-        <button className='searchClose' onClick={() => dialog.current?.close()}>
+        <button
+          className='rounded-control p-2 text-[13px] font-medium whitespace-nowrap hover:bg-hover'
+          onClick={() => dialog.current?.close()}
+        >
           {t('关闭', 'Close')}
         </button>
       </div>
-      <div className='searchResults' aria-busy={pending} inert={pending}>
+      <div
+        className='search-dialog__results overflow-auto overscroll-contain border-t border-line p-1.5 empty:hidden inert:opacity-55'
+        aria-busy={pending}
+        inert={pending}
+      >
         {response?.items === null && (
           <p role='alert'>
             {t('无法加载搜索索引', 'Could not load the search index')}
@@ -118,16 +126,24 @@ export function SearchDialog({
           <p role='status'>{t('没有匹配的内容', 'No matches')}</p>
         )}
         {response?.items?.map(x => (
-          <a key={x.id} href={x.path}>
+          <a
+            className='flex items-center justify-between gap-3.5 rounded-control p-3 font-[550] wrap-anywhere -outline-offset-2'
+            key={x.id}
+            href={x.path}
+          >
             <span>
               <Highlight text={x.title || x.path} query={response.term} />
               {x.excerpt && (
-                <small>
+                <small className='mt-1 block leading-normal font-normal text-muted'>
                   <Highlight text={x.excerpt} query={response.term} />
                 </small>
               )}
             </span>
-            <CornerDownLeft size={15} aria-hidden />
+            <CornerDownLeft
+              className='invisible shrink-0'
+              size={15}
+              aria-hidden
+            />
           </a>
         ))}
       </div>

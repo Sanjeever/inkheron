@@ -20,7 +20,7 @@ function CopyCode({ block, lang }: { block: HTMLPreElement; lang: Locale }) {
   }, [status])
   return createPortal(
     <button
-      className='button button--icon copyCode'
+      className='button button--icon prose__copy -mt-[5px] font-sans text-[12px] leading-normal text-muted hover:text-accent'
       aria-label={label}
       title={label}
       onClick={async () => {
@@ -143,7 +143,9 @@ export function ArticleTools({ lang }: { lang: Locale }) {
       key={h.id}
       href={'#' + h.id}
       aria-current={active === h.id ? 'location' : undefined}
-      className={h.tagName === 'H3' ? 'nested' : undefined}
+      className={
+        h.tagName === 'H3' ? 'toc__link toc__link--nested' : 'toc__link'
+      }
       onClick={() => {
         if (inline.current) inline.current.open = false
       }}
@@ -155,18 +157,25 @@ export function ArticleTools({ lang }: { lang: Locale }) {
     <>
       {links.length > 1 && (
         <>
-          <aside className='desktopOutline'>
-            <nav className='chapters' aria-label={title} ref={desktop}>
+          <aside className='toc__sidebar absolute inset-y-0 left-[calc(100%+32px)] w-[190px]'>
+            <nav
+              className='toc sticky top-9 flex max-h-[calc(100svh-72px)] flex-col gap-2 overflow-auto border-l border-line text-[13px] text-muted'
+              aria-label={title}
+              ref={desktop}
+            >
               {links}
             </nav>
           </aside>
-          <details className='inlineOutline' ref={inline}>
-            <summary>
+          <details
+            className='toc__inline -mt-4.5 mb-5.5 hidden text-[14px] text-muted'
+            ref={inline}
+          >
+            <summary className='flex min-h-10 items-center gap-2'>
               <List size={16} aria-hidden />
               {title}
               <ChevronDown size={16} aria-hidden />
             </summary>
-            <nav className='chapters' aria-label={title}>
+            <nav className='toc flex flex-col pt-1 pb-3' aria-label={title}>
               {links}
             </nav>
           </details>

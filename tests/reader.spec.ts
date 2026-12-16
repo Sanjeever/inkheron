@@ -137,7 +137,9 @@ test('read a long article, change access and resume reading', async ({
     await reader.getByRole('button', { name: '衬线', exact: true }).click()
     await reader.getByRole('button', { name: '宽松' }).click()
     await expect(article).toHaveCSS('font-size', '19px')
-    await expect(reader.locator('.fontSize output')).toHaveText('19px')
+    await expect(reader.locator('.reading-menu__size output')).toHaveText(
+      '19px'
+    )
     await expect(article).toHaveAttribute('data-spacing', 'loose')
     await expect(reader.locator('.paper')).toHaveAttribute('data-width', 'wide')
     await reader.screenshot({
@@ -169,7 +171,9 @@ test('read a long article, change access and resume reading', async ({
       animations: 'disabled',
     })
     await expect(article).toHaveCSS('font-size', '17px')
-    await expect(reader.locator('.fontSize output')).toHaveText('17px')
+    await expect(reader.locator('.reading-menu__size output')).toHaveText(
+      '17px'
+    )
     await reader.getByRole('button', { name: '重置' }).click()
     await expect(article).toHaveCSS('font-size', '16px')
     expect(

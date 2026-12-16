@@ -95,7 +95,7 @@ export function ReadingSettings({
   return (
     <details
       ref={menu}
-      className='readingMenu'
+      className='reading-menu relative'
       onKeyDown={e => {
         if (e.key === 'Escape' && menu.current) {
           menu.current.open = false
@@ -103,19 +103,27 @@ export function ReadingSettings({
         }
       }}
     >
-      <summary className='button button--icon' aria-label={title} title={title}>
+      <summary
+        className='button button--icon list-none'
+        aria-label={title}
+        title={title}
+      >
         <Type size={17} />
       </summary>
-      <div className='readingOptions'>
-        <div className='row between'>
-          <h2>{title}</h2>
-          <button type='button' onClick={() => set(defaultReading)}>
+      <div className='reading-menu__panel absolute top-[calc(100%+10px)] right-0 z-4 grid max-h-[calc(100dvh-80px)] w-[min(326px,100vw-32px)] gap-[15px] overflow-auto overscroll-contain rounded-[10px] border border-line bg-overlay p-4.5 text-[13px] text-fg shadow-overlay'>
+        <div className='flex items-center justify-between gap-2.5'>
+          <h2 className='text-[14px]'>{title}</h2>
+          <button
+            className='text-muted'
+            type='button'
+            onClick={() => set(defaultReading)}
+          >
             {t('重置', 'Reset')}
           </button>
         </div>
-        <div className='row between'>
-          <span>{t('字号', 'Size')}</span>
-          <div className='row fontSize'>
+        <div className='flex items-center justify-between gap-2.5'>
+          <span className='text-muted'>{t('字号', 'Size')}</span>
+          <div className='reading-menu__size flex items-center gap-[7px]'>
             <button
               className='button button--icon'
               aria-label={t('减小字号', 'Smaller text')}
@@ -124,7 +132,9 @@ export function ReadingSettings({
             >
               <Minus size={15} />
             </button>
-            <output>{baseSize + value.size}px</output>
+            <output className='min-w-[3ch] text-center font-mono leading-[normal]'>
+              {baseSize + value.size}px
+            </output>
             <button
               className='button button--icon'
               aria-label={t('增大字号', 'Larger text')}
@@ -136,11 +146,20 @@ export function ReadingSettings({
           </div>
         </div>
         {options.map(([key, label, choices]) => (
-          <div key={key} className={'row between readingChoice ' + key}>
-            <span>{label}</span>
-            <div role='group' aria-label={label}>
+          <div
+            key={key}
+            className='reading-menu__row flex items-center justify-between gap-2.5'
+            data-option={key}
+          >
+            <span className='text-muted'>{label}</span>
+            <div
+              className='reading-menu__choices grid w-[73%] grid-cols-3 rounded-lg bg-surface p-0.5 text-muted'
+              role='group'
+              aria-label={label}
+            >
               {choices.map(([id, text]) => (
                 <button
+                  className='min-h-8 rounded-control text-[12px] enabled:hover:text-fg'
                   key={id}
                   aria-pressed={id === value[key]}
                   onClick={() => set({ [key]: id })}
@@ -216,7 +235,7 @@ export function ResumeReading({ id, lang }: { id: string; lang: Locale }) {
   }, [key])
   if (!saved) return null
   return (
-    <div className='resume row'>
+    <div className='resume fixed bottom-[max(20px,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-[10px] border border-line bg-overlay py-1 pr-[5px] pl-3.5 text-[13px] whitespace-nowrap shadow-overlay'>
       <button
         onClick={() => {
           const rect = document
