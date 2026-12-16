@@ -25,6 +25,7 @@
   --quick: 130ms cubic-bezier(0.2, 0, 0, 1);
   --enter: 170ms cubic-bezier(0.16, 1, 0.3, 1);
   --mono: 'Geist Mono Variable', monospace;
+  --sans: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --serif:
     Charter, 'Bitstream Charter', Georgia, 'Songti SC', 'Noto Serif CJK SC',
     serif;
@@ -42,11 +43,7 @@
 body {
   background: var(--bg);
   color: var(--fg);
-  font:
-    14px/1.55 'Geist Variable',
-    'PingFang SC',
-    'Microsoft YaHei',
-    sans-serif;
+  font: 14px/1.55 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
 button,
@@ -1640,6 +1637,13 @@ dialog::backdrop {
 }
 html:has(.reader) {
   scrollbar-gutter: stable;
+  --bg: light-dark(#fcfbf8, #151817);
+  --fg: light-dark(#202925, #eeeae1);
+  --muted: light-dark(#606963, #abb4ae);
+  --line: light-dark(#e5e4dd, #333a36);
+  --surface: light-dark(#f3f2ec, #202523);
+  --accent: light-dark(#236761, #91cec3);
+  --selected: light-dark(#e1efea, #253f3b);
 }
 .mast {
   display: grid;
@@ -1767,7 +1771,7 @@ html:has(.reader) {
   font-family: var(--serif);
 }
 .reader .paper .prose[data-font='sans'] {
-  font-family: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--sans);
 }
 .reader .paper .prose[data-spacing='tight'] {
   line-height: 1.55;
@@ -1799,10 +1803,15 @@ html:has(.reader) {
   max-width: 820px;
 }
 .paper > h1:not(.sr-only) {
-  font: 600 clamp(32px, 4vw, 42px)/1.32 var(--serif);
+  font: 600 clamp(32px, 4vw, 46px)/1.22 var(--serif);
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
   text-wrap: balance;
+}
+.paper > h1:not(.sr-only):lang(zh-CN) {
+  font-size: clamp(30px, 4vw, 40px);
+  line-height: 1.4;
+  letter-spacing: 0.015em;
 }
 .archiveYears {
   margin-top: 18px;
@@ -1901,11 +1910,7 @@ html:has(.reader) {
   font: 17px/1.65 var(--serif);
 }
 .story p:lang(zh-CN) {
-  font:
-    15px/1.85 'Geist Variable',
-    'PingFang SC',
-    'Microsoft YaHei',
-    sans-serif;
+  font: 15px/1.85 var(--sans);
 }
 .storyMeta {
   display: flex;
@@ -1923,14 +1928,15 @@ html:has(.reader) {
   flex-wrap: wrap;
   overflow-wrap: anywhere;
   gap: 4px 12px;
-  margin: 14px 0 28px;
-  padding-bottom: 22px;
+  margin: 16px 0 32px;
+  padding-bottom: 24px;
   border-bottom: 1px solid var(--line);
 }
 .byline a {
-  color: var(--accent);
+  color: var(--muted);
 }
 .byline a:hover {
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -1998,6 +2004,40 @@ html:has(.reader) {
 }
 .inlineOutline .chapters a {
   padding-block: 8px;
+}
+.reader .prose :is(h1, h2, h3, h4) {
+  text-wrap: balance;
+  line-height: 1.35;
+}
+.reader .prose :is(h1, h2) {
+  font-size: 1.5em;
+  letter-spacing: -0.018em;
+}
+.reader .prose:lang(zh-CN) :is(h1, h2) {
+  font-size: 1.4em;
+  line-height: 1.5;
+  letter-spacing: 0.015em;
+}
+.reader .prose:lang(zh-CN)[data-font='auto'] :is(h1, h2) {
+  font-family: var(--serif);
+}
+.reader .prose p {
+  text-wrap: pretty;
+}
+.reader .prose :is(ul, ol) :is(ul, ol) {
+  margin-bottom: 0;
+}
+.reader .prose :is(blockquote, details, .tip) > :last-child {
+  margin-bottom: 0;
+}
+.reader .prose blockquote {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--bg));
+  color: color-mix(in srgb, var(--fg) 80%, var(--bg));
+}
+.reader .prose .captioned small {
+  font: 13px/1.6 var(--sans);
+  margin-top: 10px;
+  text-wrap: balance;
 }
 .reader .prose pre {
   display: grid;
@@ -2081,7 +2121,7 @@ html:has(.reader) {
   overflow-wrap: anywhere;
 }
 .prose:lang(zh-CN) {
-  font-family: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--sans);
   line-height: 1.92;
 }
 .prose :is(h1, h2, h3, h4) {

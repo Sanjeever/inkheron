@@ -16,6 +16,7 @@
 ### Changed
 
 - The homepage now shows dated posts with author-written descriptions. The archive keeps its compact year index.
+- Reading pages use warmer light and dark palettes, with distinct heading styles for English and Chinese and tighter spacing in nested lists and callouts.
 - Long articles and archives render as complete HTML documents to reduce response processing time.
 - The archive loads titles from an index, sends the list once and has a distinct page title. Apply [migration 0004](migrations/0004_archive_title.sql) before updating the Worker. The standard deployment command runs it automatically.
 - Reading pages load KaTeX styles for articles with math and defer the Mermaid renderer until a diagram is near the viewport.
