@@ -22,6 +22,10 @@
 - InkHeron now delivers rolling updates through `main`. [Sync your fork](README.md#update-your-blog) when ready to upgrade.
 - New installations need one Worker secret. Keep your existing `OPAQUE_SERVER_SETUP` when upgrading. Migration `0003` adds site settings. The site logo now doubles as the favicon.
 
+### Fixed
+
+- Editor menus stay within the viewport and settings remain accessible when the publish button wraps. Escape closes the topmost menu first.
+
 ### Removed
 
 - **Breaking change.** Comments, reading passwords and custom path templates have been retired. Existing protected entries stay hidden until you choose visibility and republish. Posts use `/posts/{slug}` on their next publication and retain redirects. Back up before updating. Existing comments remain in storage and encrypted backups.

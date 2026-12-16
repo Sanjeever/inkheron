@@ -121,15 +121,27 @@ export default function Editor({
       ? 'write'
       : 'live'
   })
+  const header = useRef<HTMLElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
   const [compact, setCompact] = useState(false)
   const [canSplit, allowSplit] = useState(false)
   const mode = preferredMode === 'split' && !canSplit ? 'write' : preferredMode
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => {
-      setCompact(entry.contentRect.width <= 610)
-      allowSplit(entry.borderBoxSize[0].inlineSize > 760)
+    const observer = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        const size = entry.borderBoxSize[0]
+        if (entry.target === header.current) {
+          entry.target.parentElement!.style.setProperty(
+            '--header-height',
+            size.blockSize + 'px'
+          )
+        } else {
+          setCompact(entry.contentRect.width <= 610)
+          allowSplit(size.inlineSize > 760)
+        }
+      }
     })
+    observer.observe(header.current!, { box: 'border-box' })
     observer.observe(sheet.current!, { box: 'border-box' })
     return () => observer.disconnect()
   }, [])
@@ -548,7 +560,10 @@ export default function Editor({
         e.preventDefault()
         if (!recovery) act(save)
       }
-      if (e.key === 'Escape') {
+      if (
+        e.key === 'Escape' &&
+        !document.querySelector(':popover-open, :modal')
+      ) {
         dismiss()
       }
     }
@@ -623,6 +638,7 @@ export default function Editor({
         }
       >
         <Undo size={16} />
+        {compact && <span>{t('撤销', 'Undo')}</span>}
       </button>
       <button
         className='icon'
@@ -635,6 +651,7 @@ export default function Editor({
         }
       >
         <Redo size={16} />
+        {compact && <span>{t('重做', 'Redo')}</span>}
       </button>
       <button
         className='icon'
@@ -667,6 +684,7 @@ export default function Editor({
         }}
       >
         <ListTree size={16} />
+        {compact && <span>{t('大纲', 'Outline')}</span>}
       </button>
     </>
   )
@@ -699,7 +717,7 @@ export default function Editor({
           }}
         />
       )}
-      <header className='row between'>
+      <header className='row between' ref={header}>
         <div className='row editStatus'>
           <button
             aria-label={t('返回', 'Back')}

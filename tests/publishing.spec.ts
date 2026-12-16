@@ -900,6 +900,27 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await page.getByRole('button', { name: 'Change visibility' }).click()
     const audience = page.getByRole('combobox', { name: 'Visibility' })
     await expect(audience).toBeFocused()
+    await page.setViewportSize({ width: 320, height: 480 })
+    await audience.selectOption('unlisted')
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const bottom = document
+            .querySelector('.editor header')!
+            .getBoundingClientRect().bottom
+          return (
+            document.querySelector('.panel')!.getBoundingClientRect().top -
+            bottom
+          )
+        })
+      )
+      .toBe(0)
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await expect(page.locator('#editor-options')).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#editor-options')).toBeHidden()
+    await expect(audience).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
     await audience.selectOption('private')
     await page.getByLabel('Publish at').fill('2042-03-04T17:30')
     await page.goBack()
