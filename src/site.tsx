@@ -4,10 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  CornerDownLeft,
   Languages,
   LayoutDashboard,
-  LoaderCircle,
   Menu,
   Rss,
   Search,
@@ -23,7 +21,9 @@ import {
 } from './shared/paths'
 import { Theme, words, Logo, useNavigationMenu } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
-type ArchivePost = Pick<PublicItem, 'path' | 'published_at' | 'title'>
+import { Archive, type ArchiveData } from './archive'
+import { SearchDialog } from './search-dialog'
+
 export type SiteData = {
   next?: string
   before?: string
@@ -32,7 +32,7 @@ export type SiteData = {
   lang: Locale
   path: string
   items: (PublicItem & { description?: string })[]
-  archive?: ArchivePost[] | { __html: string }
+  archive?: ArchiveData
   group?: {
     title: string
     entries?: { name: string; total: number }[]
@@ -65,80 +65,6 @@ export function PublicSite({ data }: { data: SiteData | null }) {
   return <Paper {...data} />
 }
 
-function Archive({
-  archive,
-  lang,
-  timezone,
-  date,
-}: {
-  archive: NonNullable<SiteData['archive']>
-  lang: Locale
-  timezone: string
-  date: (time: number) => string
-}) {
-  if (!Array.isArray(archive))
-    return <div id='archive' dangerouslySetInnerHTML={archive} />
-  const t = words(lang)
-  const year = new Intl.DateTimeFormat('en', {
-    timeZone: timezone,
-    year: 'numeric',
-  }).format
-  const years = new Map<string, ArchivePost[]>()
-  for (const post of archive) {
-    const key = year(post.published_at)
-    const posts = years.get(key)
-    if (posts) posts.push(post)
-    else years.set(key, [post])
-  }
-  return (
-    <div id='archive'>
-      {years.size > 1 && (
-        <nav
-          className='archiveYears row'
-          aria-label={t('按年份跳转', 'Jump to year')}
-        >
-          {Array.from(years, ([key, posts]) => (
-            <a href={'#year-' + key} key={key}>
-              {key} <small>({posts.length})</small>
-            </a>
-          ))}
-        </nav>
-      )}
-      {!archive.length && (
-        <p className='empty'>{t('尚未发布内容', 'Nothing published yet')}</p>
-      )}
-      {Array.from(years, ([key, posts]) => (
-        <div key={key}>
-          <h2 className='year' id={'year-' + key}>
-            {key}
-            <small>{posts.length}</small>
-          </h2>
-          {posts.map(post => (
-            <a key={post.path} href={post.path} className='post index'>
-              <h3>{post.title}</h3>
-              <time dateTime={new Date(post.published_at).toISOString()}>
-                {date(post.published_at)}
-              </time>
-            </a>
-          ))}
-        </div>
-      ))}
-    </div>
-  )
-}
-type Result = { id: string; path: string; title: string; excerpt: string }
-function Highlight({ text, query }: { text: string; query: string }) {
-  const word = query.trim().toLowerCase()
-  const index = text.toLowerCase().indexOf(word)
-  if (index < 0 || !word) return text
-  return (
-    <>
-      {text.slice(0, index)}
-      <mark>{text.slice(index, index + word.length)}</mark>
-      {text.slice(index + word.length)}
-    </>
-  )
-}
 function Paper({
   site,
   lang,
@@ -164,14 +90,6 @@ function Paper({
   const dialog = useRef<HTMLDialogElement>(null)
   const { menu, setMenu, menuButton, navigation, closeMenu } =
     useNavigationMenu('(max-width: 1140px)')
-  const [response, setResponse] = useState<{
-    term: string
-    items: Result[] | null
-  }>()
-  const [query, search] = useState('')
-  const term = query.trim()
-  const pending = !!term && term !== response?.term
-  const SearchIcon = pending ? LoaderCircle : Search
   const markup = useMemo(
     () => ({ __html: article?.html ?? '' }),
     [article?.html]
@@ -219,31 +137,6 @@ function Paper({
     if (dialog.current?.open) dialog.current.querySelector('input')?.select()
     else dialog.current?.showModal()
   }
-  useEffect(() => {
-    if (!term) {
-      setResponse(undefined)
-      return
-    }
-    const controller = new AbortController()
-    const timer = setTimeout(() => {
-      fetch(
-        '/api/v1/search?' + new URLSearchParams({ locale: lang, q: term }),
-        { signal: controller.signal }
-      )
-        .then(async r => {
-          if (!r.ok) throw new Error()
-          const items = (await r.json()) as Result[]
-          if (!controller.signal.aborted) setResponse({ term, items })
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setResponse({ term, items: null })
-        })
-    }, 220)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [term, lang])
   useEffect(() => {
     document.documentElement.lang = lang
     const listener = (event: KeyboardEvent) => {
@@ -528,85 +421,7 @@ function Paper({
           </div>
         </footer>
       </main>
-      <dialog
-        ref={dialog}
-        className='searchBox'
-        aria-label={t('搜索', 'Search')}
-        onClose={() => search('')}
-        onKeyDown={event => {
-          if (event.nativeEvent.isComposing) return
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            event.currentTarget.close()
-            return
-          }
-          if (pending || !term) return
-          if (
-            event.key === 'Enter' &&
-            event.target instanceof HTMLInputElement
-          ) {
-            event.preventDefault()
-            event.currentTarget.querySelector('a')?.click()
-            return
-          }
-          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-          const items = Array.from(
-            event.currentTarget.querySelectorAll<HTMLElement>('input, a')
-          )
-          const index = items.indexOf(event.target as HTMLElement)
-          if (index < 0 || items.length < 2) return
-          event.preventDefault()
-          items[
-            (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) %
-              items.length
-          ].focus()
-        }}
-      >
-        <div className='row'>
-          <SearchIcon
-            size={18}
-            aria-hidden
-            className={pending ? 'loading' : undefined}
-          />
-          <input
-            type='search'
-            maxLength={96}
-            aria-label={t('搜索', 'Search')}
-            placeholder={t('搜索本站', 'Search')}
-            value={query}
-            onChange={e => search(e.target.value)}
-          />
-          <button
-            className='searchClose'
-            onClick={() => dialog.current?.close()}
-          >
-            {t('关闭', 'Close')}
-          </button>
-        </div>
-        <div className='searchResults' aria-busy={pending} inert={pending}>
-          {response?.items === null && (
-            <p role='alert'>
-              {t('无法加载搜索索引', 'Could not load the search index')}
-            </p>
-          )}
-          {response?.items?.length === 0 && (
-            <p role='status'>{t('没有匹配的内容', 'No matches')}</p>
-          )}
-          {response?.items?.map(x => (
-            <a key={x.id} href={x.path}>
-              <span>
-                <Highlight text={x.title || x.path} query={response.term} />
-                {x.excerpt && (
-                  <small>
-                    <Highlight text={x.excerpt} query={response.term} />
-                  </small>
-                )}
-              </span>
-              <CornerDownLeft size={15} aria-hidden />
-            </a>
-          ))}
-        </div>
-      </dialog>
+      <SearchDialog lang={lang} dialog={dialog} />
       <dialog
         ref={viewer}
         className='zoom'
