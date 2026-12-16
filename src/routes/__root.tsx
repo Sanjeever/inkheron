@@ -9,6 +9,7 @@ import {
   Outlet,
 } from '@tanstack/react-router'
 import sheet from '../styles.css?url'
+import mathSheet from 'katex/dist/katex.min.css?url'
 import type { SiteData } from '../site'
 import { siteIcon } from '../shared/paths'
 function ReadingHead() {
@@ -43,6 +44,9 @@ export const Route = createRootRouteWithContext<{
           <link rel='icon' href={siteIcon(data?.site.logo_id ?? null)} />
           <script dangerouslySetInnerHTML={{ __html: theme }} />
           {reading ? <ReadingHead /> : <HeadContent />}
+          {data?.article?.html.includes('class="katex') && (
+            <link rel='stylesheet' href={mathSheet} />
+          )}
         </head>
         <body>
           <Outlet />

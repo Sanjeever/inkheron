@@ -76,6 +76,7 @@ D1 迁移成功后仍可能部署失败，回退 Worker 也不会撤销迁移，
 [可视化编辑器](../src/client/visual-document.ts) 与发布流程共用 [Markdown 扩展](../src/shared/markdown-extensions.ts)。
 切换模式前校验文档转回 Markdown 后的排版。公式和图表节点保存源码，提示块与折叠块内可直接编辑正文。
 
+文章含有渲染后的公式时，服务端在 HTML 中引入 KaTeX 样式，禁用 JavaScript 后仍能显示公式。
 Markdown 预览在后台线程运行。[Mermaid 图表](../src/client/diagrams.ts) 使用有超时限制的独立线程，
 生成的 SVG 以图片方式显示。阅读页在图表接近视口时加载渲染器，加载前和渲染失败时保留源码。
 

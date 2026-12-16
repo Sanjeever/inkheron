@@ -362,6 +362,10 @@ test('start writing on a single-language site and opt in to translations', async
     await expect(page.locator('article img.diagram')).toBeVisible()
     expect(workers).toHaveLength(1)
     await expect(page.locator('article .katex-display')).toBeVisible()
+    await expect(page.locator('article .katex').first()).toHaveCSS(
+      'font-family',
+      /KaTeX_Main/
+    )
     await expect(page.locator('article .captioned img')).toHaveJSProperty(
       'naturalWidth',
       960

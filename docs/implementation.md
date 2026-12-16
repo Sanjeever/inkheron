@@ -105,6 +105,8 @@ parser's [Markdown extensions](../src/shared/markdown-extensions.ts). It checks
 conversion back to Markdown before switching modes. Formulas and diagrams keep
 their source in the document. Tips and details contain editable blocks.
 
+Reading pages link the KaTeX stylesheet in the HTML when the published
+article contains rendered math. Formulas work with JavaScript disabled.
 Markdown previews run off the main thread. [Mermaid diagrams](../src/client/diagrams.ts)
 use a separate, time-limited worker and render SVGs as images. Reading pages
 load the renderer when a diagram approaches the viewport. The source

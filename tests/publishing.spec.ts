@@ -734,7 +734,10 @@ test('install, sign in, publish a revision and restrict its image', async ({
   expect(longResponse.status()).toBe(200)
   const documentHtml = await longResponse.text()
   expect(documentHtml.length).toBeGreaterThan(40000)
-  if (!sample) expect(documentHtml.split('清晨的渡船').length - 1).toBe(1600)
+  if (!sample) {
+    expect(documentHtml.split('清晨的渡船').length - 1).toBe(1600)
+    expect(documentHtml).not.toMatch(/href="[^"]*katex[^"]*\.css"/)
+  }
   const searchUrl =
     '/api/v1/search?locale=zh-CN&q=' +
     encodeURIComponent(content.title.slice(0, 3))

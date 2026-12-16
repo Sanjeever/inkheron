@@ -23,7 +23,6 @@ import {
 } from './shared/paths'
 import { Theme, words, Logo, useNavigationMenu } from './shared/ui'
 import { defaultReading, ReadingSettings, ResumeReading } from './reading'
-import 'katex/dist/katex.min.css'
 export type SiteData = {
   next?: string
   before?: string
