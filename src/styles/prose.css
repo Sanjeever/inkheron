@@ -1,0 +1,162 @@
+.prose img.diagram {
+  background: white;
+  border-radius: 6px;
+  padding: 12px;
+}
+.prose th {
+  background: var(--surface);
+  font-weight: 550;
+}
+.prose .katex-error {
+  color: var(--alert) !important;
+}
+.prose .captioned {
+  display: block;
+  margin: 1em auto;
+  text-align: center;
+}
+.prose .captioned img {
+  margin: 0 auto;
+}
+.prose .captioned small {
+  display: block;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.prose {
+  min-width: 0;
+  font: 18px/1.8 var(--serif);
+  overflow-wrap: anywhere;
+}
+.prose:lang(zh-CN) {
+  font-family: var(--sans);
+  line-height: 1.92;
+}
+.prose :is(h1, h2, h3, h4) {
+  font-size: 1.4em;
+  font-weight: 620;
+  margin: 1.7em 0 0.6em;
+  line-height: 1.4;
+  scroll-margin-top: 28px;
+}
+.prose h3,
+.prose h4 {
+  font-size: 1.14em;
+}
+.prose :is(p, ul, ol, blockquote, pre, table, details, .tip) {
+  margin: 0 0 1.2em;
+}
+.prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prose hr {
+  margin: 2em auto;
+  width: 30%;
+  border-color: var(--line);
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.5em;
+  list-style: revert;
+}
+.prose blockquote {
+  padding-left: 1.1em;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+}
+.prose img {
+  max-width: 100%;
+  height: auto;
+  margin: 1.5em auto;
+}
+.prose img[role='button'] {
+  cursor: zoom-in;
+  border-radius: var(--radius);
+}
+.prose code {
+  font: 0.85em/1.65 var(--mono);
+  background: var(--surface);
+  padding: 0.1em 0.25em;
+  border-radius: 4px;
+}
+.prose pre,
+.prose details,
+.prose .tip {
+  overflow: auto;
+  padding: 16px 20px;
+  background: var(--surface);
+  border-radius: 8px;
+}
+.prose pre code {
+  padding: 0;
+  font-size: 14px;
+}
+.prose summary {
+  cursor: pointer;
+}
+.prose table {
+  display: block;
+  overflow: auto;
+  overflow-wrap: normal;
+  font-size: 16px;
+}
+.prose td,
+.prose th {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+}
+.prose .katex-display {
+  margin-block: 0.4em;
+  padding-block: 0.6em;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.prose .katex-display > .katex {
+  min-width: max-content;
+}
+@media (max-width: 760px) {
+  .prose {
+    font-size: 16px;
+  }
+}
+.prose :is(h1, h2, h3):first-child {
+  margin-top: 0;
+}
+.tok-keyword,
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-doctag,
+.hljs-operator {
+  color: light-dark(#983845, #ff9292);
+}
+.tok-url,
+.tok-link,
+.tok-string,
+.hljs-string,
+.hljs-regexp {
+  color: var(--accent);
+}
+.tok-comment,
+.tok-meta,
+.hljs-comment,
+.hljs-meta {
+  color: var(--muted);
+}
+.tok-definition,
+.tok-typeName,
+.hljs-title,
+.hljs-type,
+.hljs-built_in,
+.hljs-name {
+  color: light-dark(#7049a5, #c8a9ff);
+}
+.tok-number,
+.tok-bool,
+.hljs-attr,
+.hljs-attribute,
+.hljs-literal,
+.hljs-number {
+  color: light-dark(#126b63, #80d5c8);
+}

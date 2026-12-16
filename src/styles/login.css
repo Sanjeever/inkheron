@@ -1,0 +1,87 @@
+.startup.logo {
+  flex-direction: column;
+  gap: 20px;
+  font-size: 22px;
+}
+.startup > [aria-hidden] {
+  position: relative;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .startup img {
+    animation: heronFloat 2.4s ease-in-out infinite;
+  }
+  .startup > [aria-hidden]::before,
+  .startup > [aria-hidden]::after {
+    content: '';
+    position: absolute;
+    top: calc(100% - 2px);
+    left: -50%;
+    width: 200%;
+    height: 14px;
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    animation: heronRipple 2.4s ease-out infinite;
+  }
+  .startup > [aria-hidden]::after {
+    animation-delay: -1.2s;
+  }
+}
+@keyframes heronFloat {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes heronRipple {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  to {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+}
+.login form {
+  width: min(100%, 370px);
+}
+.login h1 {
+  text-align: center;
+  margin: 4px 0 8px;
+}
+.login button.primary {
+  margin-top: 4px;
+}
+.login .setup {
+  width: min(100%, 520px);
+  gap: 14px;
+}
+.setupOptions summary {
+  font-size: 14px;
+  color: var(--muted);
+}
+.setupOptions .pair {
+  margin-top: 12px;
+}
+@media (min-width: 568px) {
+  .login .setup {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .setup > :not(label:has([name='password'], [name='confirmation'])) {
+    grid-column: 1 / -1;
+  }
+}
+.tools {
+  position: absolute;
+  right: 26px;
+  top: 20px;
+  font-size: 13px;
+}
+@media (max-width: 567px) {
+  .setup .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
