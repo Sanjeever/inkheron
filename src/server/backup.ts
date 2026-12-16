@@ -10,7 +10,7 @@ import {
   archiveImage,
   restorePlan,
 } from '../shared/archive'
-import { HttpError, json } from './auth'
+import { HttpError, json } from './http'
 import { renderRevision } from './content'
 import { profileColumns, decodeSite, type SiteRow } from './site'
 import { readImage } from './media'

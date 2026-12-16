@@ -5,24 +5,8 @@ import { ready, server } from 'opaque-worker'
 import { siteProfile } from '../shared/content'
 import { samplePosts } from '../shared/samples'
 import { siteQuery, decodeSite, type SiteRow } from './site'
+import { HttpError, json } from './http'
 
-export class HttpError extends Error {
-  constructor(
-    public status: number,
-    code: string
-  ) {
-    super(code)
-  }
-}
-export const json = (
-  data: unknown,
-  status = 200,
-  headers: Record<string, string> = {}
-) =>
-  Response.json(data, {
-    status,
-    headers: { 'Cache-Control': 'private, no-store', ...headers },
-  })
 const hash = (input: string) => createHash('sha256').update(input).digest('hex')
 const cookieName = 'inkheron_session'
 const ttl = 30 * 86400

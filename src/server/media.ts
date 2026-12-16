@@ -2,7 +2,8 @@ import { env } from 'cloudflare:workers'
 import { imageSize } from 'image-size'
 import { z } from 'zod'
 import { imageLimit, imageTypes } from '../shared/images'
-import { HttpError, json, signedIn } from './auth'
+import { signedIn } from './auth'
+import { HttpError, json } from './http'
 import { cachedObject } from './cache'
 
 const siteImage =

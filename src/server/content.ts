@@ -16,7 +16,7 @@ import {
   type Article,
 } from '../shared/content'
 import { render, excerptText } from '../shared/markdown'
-import { HttpError, json } from './auth'
+import { HttpError, json } from './http'
 import { site } from './schema'
 import { siteQuery, profileColumns, decodeSite, type SiteRow } from './site'
 import { cachedObject } from './cache'

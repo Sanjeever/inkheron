@@ -5,7 +5,8 @@ import {
 } from '@tanstack/react-start/server'
 import { download, manageMedia } from './server/media'
 import { z } from 'zod'
-import { auth, checkOrigin, HttpError, json, signedIn } from './server/auth'
+import { auth, checkOrigin, signedIn } from './server/auth'
+import { HttpError, json } from './server/http'
 import {
   manage,
   feedPosts,

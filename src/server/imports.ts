@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { z } from 'zod'
 import { draft, pathFor, slugify } from '../shared/content'
 import { readSite, save } from './content'
-import { HttpError, json } from './auth'
+import { HttpError, json } from './http'
 const info = draft
   .pick({
     id: true,
