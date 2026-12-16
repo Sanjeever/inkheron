@@ -327,6 +327,24 @@ test('start writing on a single-language site and opt in to translations', async
       0
     )
   }
+  await test.step('keep typing while the previous draft is being saved', async () => {
+    await page.route(
+      '**/api/v1/posts',
+      async route => {
+        await title.fill('Rain at the window, revised')
+        await route.continue()
+      },
+      { times: 1 }
+    )
+    await page.keyboard.press('ControlOrMeta+s')
+    const status = page.locator('.editor header small')
+    await expect(status).toHaveText('Saved on this device')
+    await page.keyboard.press('ControlOrMeta+s')
+    await expect(status).toHaveText('Draft saved')
+    await page.reload()
+    await expect(title).toHaveValue('Rain at the window, revised')
+    await expect(page.getByText('Unsynced draft found')).toHaveCount(0)
+  })
   await test.step('load and publish the Chinese sample from an empty translation', async () => {
     await page.setViewportSize({ width: 1280, height: 850 })
     await page.getByLabel('Back', { exact: true }).click()
@@ -355,13 +373,27 @@ test('start writing on a single-language site and opt in to translations', async
       page.getByRole('button', { name: 'Load sample post' })
     ).toHaveCount(0)
     await page.keyboard.press('Escape')
+    await page.route(
+      '**/api/v1/posts/*/publish',
+      async route => {
+        await title.fill('窗边的第二场雨')
+        await route.continue()
+      },
+      { times: 1 }
+    )
     await page.getByRole('button', { name: 'Publish · Public' }).click()
     const link = page.getByRole('link', { name: 'View', exact: true })
     await expect(link).toBeVisible()
+    await expect(title).toHaveValue('窗边的第二场雨')
+    await page.keyboard.press('ControlOrMeta+s')
+    await expect(page.locator('.editor header small')).toHaveText(
+      'Changes saved, not published'
+    )
     await page.setViewportSize({ width: 390, height: 640 })
     const workers: string[] = []
     page.on('worker', worker => workers.push(worker.url()))
     await page.goto((await link.getAttribute('href'))!)
+    await expect(page.locator('h1')).toHaveText('窗边的第一场雨')
     await expect(page.locator('article .copyCode').first()).toBeVisible()
     expect(workers).toHaveLength(0)
     await page
