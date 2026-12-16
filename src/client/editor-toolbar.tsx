@@ -134,7 +134,7 @@ export function EditorToolbar({
         </button>
         <div
           popover='auto'
-          className='editorOptions'
+          className='editor-menu'
           id={id}
           onClick={e => {
             if ((e.target as Element).closest('button'))
@@ -150,7 +150,7 @@ export function EditorToolbar({
     <>
       {formats.slice(6).map(formatButton)}
       <button
-        className='button button--icon undo'
+        className='button button--icon editor-toolbar__undo'
         aria-label={t('撤销', 'Undo')}
         title={t('撤销', 'Undo') + ' · Ctrl/⌘ Z'}
         onClick={() =>
@@ -212,9 +212,14 @@ export function EditorToolbar({
   )
   return (
     <>
-      <div className='row editActions'>
+      <div className='editor-toolbar mt-4 mb-6 flex flex-wrap items-center gap-1 border-b border-line pb-3 text-[13px] text-muted'>
         {showLanguage && (
-          <span lang={data.locale}>{data.locale === 'en' ? 'EN' : '中文'}</span>
+          <span
+            className='mr-1 border-r border-line pr-3 font-mono text-[12px] leading-[normal] whitespace-nowrap'
+            lang={data.locale}
+          >
+            {data.locale === 'en' ? 'EN' : '中文'}
+          </span>
         )}
         {!preview && (
           <>
@@ -236,7 +241,7 @@ export function EditorToolbar({
               : extras}
             <button
               ref={mediaButton}
-              className='button button--icon fileAction'
+              className='button button--icon editor-toolbar__media gap-[5px] px-[5px]'
               aria-label={t('插入图片', 'Insert image')}
               title={t('插入图片', 'Insert image')}
               disabled={busy}
@@ -250,7 +255,7 @@ export function EditorToolbar({
         )}
       </div>
       {!!outline.length && !preview && (
-        <nav className='stack outline'>
+        <nav className='editor__outline my-4 flex max-h-[38vh] flex-col items-start gap-[17px] overflow-auto'>
           {outline.map(h => (
             <button
               key={h.line}

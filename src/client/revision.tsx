@@ -38,7 +38,7 @@ export function RevisionPreview({
   }, [])
   return (
     <dialog
-      className='revision'
+      className='revision m-auto max-h-[86dvh] w-[min(960px,94vw)] flex-col open:flex'
       ref={dialog}
       aria-labelledby='revision-title'
       aria-describedby='revision-direction'
@@ -47,11 +47,16 @@ export function RevisionPreview({
         if (e.key === 'Escape') e.stopPropagation()
       }}
     >
-      <div className='revisionHead'>
+      <div className='grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 px-(--inset) py-4'>
         <h2 id='revision-title'>{t('历史版本', 'Revision history')}</h2>
-        <small id='revision-direction'>v{version}</small>
+        <small className='col-start-1' id='revision-direction'>
+          v{version}
+        </small>
       </div>
-      <div className='revisionArticle stack' tabIndex={0}>
+      <div
+        className='flex flex-col gap-[17px] overflow-auto overscroll-contain px-[clamp(18px,6vw,80px)] py-(--inset) wrap-anywhere'
+        tabIndex={0}
+      >
         <h2>{revision.title}</h2>
         {revision.description && <p>{revision.description}</p>}
         {revision.tags && <small>{revision.tags}</small>}
@@ -61,9 +66,9 @@ export function RevisionPreview({
           markdown={revision.markdown}
         />
       </div>
-      <div className='revisionActions row'>
+      <div className='flex flex-wrap items-center justify-end gap-2.5 border-t border-line px-(--inset) py-4'>
         {same && (
-          <small>
+          <small className='mr-auto'>
             {t('与当前草稿一致。', 'This matches the current draft.')}
           </small>
         )}

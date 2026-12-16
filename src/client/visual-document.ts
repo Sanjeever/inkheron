@@ -167,9 +167,13 @@ export const visualSchema = new Schema({
       source_block: {
         ...common.nodes.code_block.spec,
         attrs: {},
-        toDOM: () => ['pre', { class: 'sourceBlock' }, ['code', 0]],
+        toDOM: () => ['pre', { class: 'visual__source' }, ['code', 0]],
         parseDOM: [
-          { tag: 'pre.sourceBlock', priority: 60, preserveWhitespace: 'full' },
+          {
+            tag: 'pre.visual__source',
+            priority: 60,
+            preserveWhitespace: 'full',
+          },
         ],
       },
       table: {

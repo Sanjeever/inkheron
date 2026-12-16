@@ -73,7 +73,7 @@ export function EditorOptions({
         <Ellipsis size={17} />
       </button>
       <div
-        className='editorOptions'
+        className='editor-menu'
         id='editor-options'
         popover='auto'
         ref={more}
@@ -91,7 +91,8 @@ export function EditorOptions({
             title={label}
             aria-label={label}
             aria-pressed={mode === id}
-            className={'button button--icon ' + id}
+            className='button button--icon'
+            data-mode={id}
             onClick={() => {
               more.current?.hidePopover()
               if (id !== 'split') localStorage.setItem('inkheron.editor', id)

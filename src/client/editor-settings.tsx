@@ -71,8 +71,8 @@ export function EditorSettings({
   }, [savedDraft, path, lang])
   return (
     <>
-      <aside className='panel stack'>
-        <div className='row between'>
+      <aside className='editor-panel'>
+        <div className='editor-panel__header flex items-center justify-between gap-2.5'>
           <h2>{settingsLabel}</h2>
           <button
             className='button button--icon'
@@ -131,7 +131,7 @@ export function EditorSettings({
           />
         </label>
         <details>
-          <summary>
+          <summary className='font-medium'>
             {data.kind === 'page'
               ? t('页面地址', 'Page address')
               : t('文章地址', 'Post address')}
@@ -142,6 +142,7 @@ export function EditorSettings({
                 ? t('页面地址', 'Page address')
                 : t('文章地址', 'Post address')
             }
+            className='mt-2'
             value={data.slug}
             placeholder={slugify(data.title)}
             onChange={e => change({ slug: e.target.value })}
@@ -158,11 +159,12 @@ export function EditorSettings({
         )}
         {history.length > 0 && (
           <details>
-            <summary>
+            <summary className='font-medium'>
               {t('历史版本', 'Revision history')} · {history.length}
             </summary>
             {history.map(h => (
               <button
+                className='flex min-h-9 w-full justify-between'
                 key={h.id}
                 disabled={busy || !!recovery}
                 onClick={() =>

@@ -1,4 +1,4 @@
-.panel .library {
+.editor-panel .library {
   margin-top: 0;
 }
 .library [role='alert'] {
@@ -16,7 +16,7 @@
 .library__actions button {
   min-height: 36px;
 }
-.panel .library__gallery {
+.editor-panel .library__gallery {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 @media (max-width: 760px) {

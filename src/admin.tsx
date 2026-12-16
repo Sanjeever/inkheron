@@ -101,7 +101,7 @@ export function Admin() {
     return (
       <main className='grid min-h-svh place-items-center px-6 py-17'>
         {error ? (
-          <div className='stack'>
+          <div className='flex flex-col gap-[17px]'>
             <p role='alert'>{error}</p>
             <button className='button button--secondary' onClick={closeEditor}>
               {t('返回', 'Back')}

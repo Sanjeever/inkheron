@@ -37,13 +37,13 @@ export function ExpressionDialog({
   return (
     <dialog
       ref={dialog}
-      className='insertDialog'
+      className='m-auto max-h-[90dvh] w-[min(94vw,500px)] p-5'
       aria-labelledby='expression-title'
       onCancel={dismiss}
       onKeyDown={e => e.stopPropagation()}
     >
       <form
-        className='stack'
+        className='flex flex-col gap-[17px]'
         onSubmit={e => {
           e.preventDefault()
           const input = e.currentTarget.elements.namedItem(
@@ -96,7 +96,7 @@ export function ExpressionDialog({
           {diagram ? 'Mermaid' : 'LaTeX'}
           <textarea
             name='source'
-            className='expressionSource'
+            className='font-mono text-[14px] leading-[1.6]'
             rows={diagram ? 10 : 4}
             spellCheck={false}
             required
@@ -104,7 +104,7 @@ export function ExpressionDialog({
             onInput={e => e.currentTarget.setCustomValidity('')}
           />
         </label>
-        <div className='row'>
+        <div className='flex items-center justify-end gap-2.5'>
           <button
             type='button'
             className='button button--secondary'

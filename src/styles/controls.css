@@ -85,19 +85,6 @@ a:hover {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-.row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.between {
-  justify-content: space-between;
-}
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 17px;
-}
 label {
   @apply grid min-w-0 gap-1.5 text-[13px] font-medium;
 }
@@ -106,10 +93,18 @@ select,
 textarea {
   @apply w-full min-w-0 rounded-control border border-control bg-bg px-[11px] py-2 text-[14px] font-normal shadow-control;
 }
-:where(input:not([type='checkbox'], .title), select, textarea):enabled:hover {
+:where(
+    input:not([type='checkbox']),
+    select,
+    textarea:not(.editor__title)
+  ):enabled:hover {
   border-color: color-mix(in srgb, var(--muted) 45%, var(--control));
 }
-:where(input:not([type='checkbox'], .title), select, textarea):enabled:focus {
+:where(
+    input:not([type='checkbox']),
+    select,
+    textarea:not(.editor__title)
+  ):enabled:focus {
   border-color: var(--accent);
   outline: 2px solid transparent;
   box-shadow: 0 0 0 3px var(--focus);

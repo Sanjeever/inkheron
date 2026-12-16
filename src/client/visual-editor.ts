@@ -177,7 +177,7 @@ export function openVisual(
     ) => {
       const dom = document.createElement('button')
       dom.type = 'button'
-      dom.className = 'expression ' + kind
+      dom.className = 'expression expression--' + kind.replace('_', '-')
       dom.setAttribute(
         'aria-label',
         kind === 'diagram'

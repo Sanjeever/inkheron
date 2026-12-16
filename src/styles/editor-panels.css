@@ -1,152 +1,59 @@
-.insertDialog .expressionSource {
-  font: 14px/1.6 var(--mono);
-}
-.tableInputs th {
-  font-weight: normal;
-  padding-bottom: 4px;
-}
-.panel {
-  position: fixed;
+@reference '../styles.css';
+
+.editor-panel {
+  @apply fixed z-3 flex flex-col overflow-auto overscroll-contain border-l border-line bg-surface wrap-anywhere;
   inset: var(--header-height) 0 0 auto;
   width: min(100%, var(--panel-width));
-  z-index: 3;
-  background: var(--surface);
-  border-left: 1px solid var(--line);
-  overflow: auto;
   padding: 16px 22px;
   gap: 12px;
-  overscroll-behavior: contain;
 }
-.panel > .row:first-child {
-  position: sticky;
+.editor-panel__header {
+  @apply sticky z-1 -mt-2 border-b border-line bg-surface py-2;
   top: -16px;
-  background: var(--surface);
-  z-index: 1;
-  padding-block: 8px;
-  margin-top: -8px;
-  border-bottom: 1px solid var(--line);
 }
-.panel textarea {
+.editor-panel textarea {
   min-height: 68px;
 }
-.panel > * {
-  flex-shrink: 0;
-}
-.panel > .row > .button--secondary {
-  flex: 1;
-}
-.panel details summary {
-  cursor: pointer;
-  font-weight: 500;
-}
-.panel details button {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 36px;
-}
-.panel .row > span {
+.editor-panel > * {
   flex-shrink: 0;
 }
 .revision {
-  width: min(960px, 94vw);
   --inset: clamp(10px, 3vw, 20px);
-  max-height: 86dvh;
 }
-.insertDialog,
-.revision {
-  margin: auto;
-}
-.insertDialog {
-  width: min(94vw, 500px);
-  max-height: 90dvh;
-  padding: 20px;
-}
-.insertDialog .row:last-child {
-  justify-content: flex-end;
-}
-.tableInputs + .row {
-  flex-wrap: wrap;
-}
-.tableInputs + .row .button--danger {
-  margin-inline-start: auto;
-}
-.tableInputs {
-  overflow: auto;
-  padding: 3px;
-}
-.tableInputs table {
-  width: 100%;
-}
-.tableInputs input {
-  min-width: 120px;
-}
-.tableInputs tr:first-child input {
+.table-inputs tr:first-child input {
   font-weight: 600;
   background: var(--surface);
 }
-.revision[open] {
-  display: flex;
-  flex-direction: column;
-}
-.revisionHead,
-.revisionActions {
-  padding: 16px var(--inset);
-  flex-wrap: wrap;
-}
-.revisionHead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  column-gap: 16px;
-}
-.revisionHead small {
-  grid-column: 1;
-  color: var(--muted);
-}
-.revisionActions {
-  justify-content: flex-end;
-  border-top: 1px solid var(--line);
-}
-.revisionActions small {
-  margin-right: auto;
-}
-.revisionArticle {
-  overflow: auto;
-  overflow-wrap: anywhere;
-  overscroll-behavior: contain;
-  padding: var(--inset) clamp(18px, 6vw, 80px);
-}
 @media (max-height: 680px) {
-  .panel > .row:first-child {
+  .editor-panel__header {
     top: -10px;
   }
-  .panel {
+  .editor-panel {
     padding: 10px 18px;
     gap: 9px;
   }
-  .panel label {
+  .editor-panel label {
     gap: 3px;
   }
-  .panel :is(input:not([type='checkbox']), select, textarea) {
+  .editor-panel :is(input:not([type='checkbox']), select, textarea) {
     padding-block: 6px;
   }
-  .panel textarea {
+  .editor-panel textarea {
     min-height: 54px;
   }
-  .sheet .editActions {
+  .editor__sheet .editor-toolbar {
     margin-block: 12px 18px;
   }
 }
 @media (max-width: 760px) {
-  .panel {
+  .editor-panel {
     width: 100%;
     border-left: none;
   }
-  .editor:has(> .panel) .sheet {
+  .editor:has(> .editor-panel) .editor__sheet {
     visibility: hidden;
   }
-  html:has(.editor > .panel) {
+  html:has(.editor > .editor-panel) {
     overflow: hidden;
   }
 }

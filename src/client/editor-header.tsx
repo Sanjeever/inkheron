@@ -44,8 +44,11 @@ export function EditorHeader({
     return () => clearTimeout(timer)
   }, [copied])
   return (
-    <header className='row between' ref={header}>
-      <div className='row editStatus'>
+    <header
+      className='editor__header sticky top-0 z-5 flex items-center justify-between gap-2.5 border-b border-line bg-bg px-6 py-3'
+      ref={header}
+    >
+      <div className='editor__status flex items-center gap-2.5'>
         <button
           aria-label={t('返回', 'Back')}
           className='button button--icon'
@@ -55,14 +58,21 @@ export function EditorHeader({
         >
           <ArrowLeft size={18} />
         </button>
-        <small role='status'>{status}</small>
+        <small className='tabular-nums' role='status'>
+          {status}
+        </small>
         {livePath && (
-          <a href={livePath} target='_blank' rel='noreferrer'>
+          <a
+            className='inline-flex min-h-8 items-center gap-0.5 text-[13px] font-medium text-accent hover:underline hover:underline-offset-[3px]'
+            href={livePath}
+            target='_blank'
+            rel='noreferrer'
+          >
             {t('查看', 'View')} <ArrowUpRight size={13} aria-hidden />
           </a>
         )}
       </div>
-      <div className='row'>
+      <div className='editor__actions flex items-center gap-2.5'>
         {children}
         <button
           className='button button--icon'
@@ -99,9 +109,9 @@ export function EditorHeader({
             </button>
           )
         ) : (
-          <div className='publishActions'>
+          <div className='flex'>
             <button
-              className='button button--primary'
+              className='button button--primary rounded-r-none'
               disabled={busy || !!recovery}
               onClick={() => {
                 setCopied(false)
@@ -111,7 +121,7 @@ export function EditorHeader({
               {publishLabel}
             </button>
             <button
-              className='button button--primary button--icon'
+              className='button button--primary button--icon rounded-l-none border-l-muted px-1'
               aria-label={t('更改访问权限', 'Change visibility')}
               title={t('更改访问权限', 'Change visibility')}
               onClick={() => onSettings(true, true)}

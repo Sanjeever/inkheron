@@ -52,8 +52,10 @@ export async function openEditor(page: Page) {
   const { newPost } = await installSite(page)
   await newPost.click()
   await expect(page.locator('.visual')).toBeVisible()
-  const body = page.locator('.panes .visual, .panes .cm-content')
-  await expect(page.locator('.sheet.live')).toBeVisible()
+  const body = page.locator(
+    '.editor__panes .visual, .editor__panes .cm-content'
+  )
+  await expect(page.locator('.editor__sheet[data-mode=live]')).toBeVisible()
   async function chooseMode(name: string) {
     await page.getByRole('button', { name: 'More', exact: true }).click()
     await page.getByRole('button', { name, exact: true }).click()

@@ -291,7 +291,7 @@ export default function Editor({
     showPanel(false)
   }
   return (
-    <main className='editor'>
+    <main className='editor flex min-h-dvh flex-col'>
       {expression && visual.current && (
         <ExpressionDialog
           view={visual.current}
@@ -359,7 +359,7 @@ export default function Editor({
         />
       </EditorHeader>
       {sourceOnly && mode === 'write' && (
-        <small className='notice'>
+        <small className='editor__notice'>
           {t(
             '为保留原文排版，已打开 Markdown 源码。',
             'Opened Markdown source to preserve the original formatting.'
@@ -380,10 +380,15 @@ export default function Editor({
           }}
         />
       )}
-      <div className={'sheet ' + mode} ref={sheet} inert={!!recovery}>
+      <div
+        className='editor__sheet @container mx-auto flex w-full max-w-[820px] flex-1 flex-col px-7.5 pt-[clamp(20px,5vh,54px)] pb-6 data-[mode=split]:max-w-[1580px]'
+        data-mode={mode}
+        ref={sheet}
+        inert={!!recovery}
+      >
         <textarea
           rows={1}
-          className='title'
+          className='editor__title field-sizing-content min-h-[1.35em] flex-none resize-none overflow-hidden rounded-none border-0 p-0 pb-[0.1em] text-[clamp(27px,3vw,38px)] leading-[1.35] font-[590] tracking-[-0.03em] shadow-none'
           aria-label={t('标题', 'Title')}
           placeholder={t('标题', 'Title')}
           value={data.title}
@@ -417,9 +422,9 @@ export default function Editor({
             browse(!media)
           }}
         />
-        <div className='panes'>
+        <div className='editor__panes flex min-w-0 flex-1 flex-col'>
           <div
-            className='source'
+            className='flex min-w-0 flex-1 flex-col'
             lang={data.locale}
             ref={host}
             hidden={mode === 'preview'}
@@ -434,8 +439,8 @@ export default function Editor({
         </div>
       </div>
       {media && (
-        <aside className='panel stack'>
-          <div className='row between'>
+        <aside className='editor-panel'>
+          <div className='editor-panel__header flex items-center justify-between gap-2.5'>
             <h2>{t('媒体库', 'Media')}</h2>
             <button
               className='button button--icon'

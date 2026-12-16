@@ -113,14 +113,14 @@ export function Insert({
   }
   return (
     <dialog
-      className='insertDialog'
+      className='m-auto max-h-[90dvh] w-[min(94vw,500px)] p-5'
       ref={dialog}
       onCancel={close}
       aria-labelledby='insert-title'
       onKeyDown={event => event.stopPropagation()}
     >
       <form
-        className='stack'
+        className='flex flex-col gap-[17px]'
         onSubmit={event => {
           event.preventDefault()
           if (kind === 'link') {
@@ -177,14 +177,14 @@ export function Insert({
           </>
         ) : (
           <>
-            <div className='tableInputs'>
-              <table>
+            <div className='table-inputs overflow-auto p-[3px]'>
+              <table className='w-full'>
                 <thead>
                   <tr>
                     {rows[0].map((_, i) => {
                       const marker = existing?.divider[i] ?? '---'
                       return (
-                        <th key={i}>
+                        <th className='pb-1 font-normal' key={i}>
                           <Select
                             name='alignment'
                             aria-label={t(
@@ -213,6 +213,7 @@ export function Insert({
                               `第 ${i + 1} 行第 ${j + 1} 列`,
                               `Row ${i + 1} column ${j + 1}`
                             )}
+                            className='min-w-30'
                             value={cell}
                             placeholder={i === 0 ? t('表头', 'Heading') : ''}
                             onChange={event =>
@@ -234,7 +235,7 @@ export function Insert({
                 </tbody>
               </table>
             </div>
-            <div className='row'>
+            <div className='flex flex-wrap items-center gap-2.5'>
               <button
                 type='button'
                 onClick={() => change([...rows, rows[0].map(() => '')])}
@@ -250,7 +251,7 @@ export function Insert({
               {existing && (
                 <button
                   type='button'
-                  className='button button--secondary button--danger'
+                  className='button button--secondary button--danger ms-auto'
                   onClick={() => {
                     if (!visual) return apply('')
                     visual.dispatch(removeTable(visual.state, existing))
@@ -263,7 +264,7 @@ export function Insert({
             </div>
           </>
         )}
-        <div className='row'>
+        <div className='flex items-center justify-end gap-2.5'>
           <button
             type='button'
             className='button button--secondary'

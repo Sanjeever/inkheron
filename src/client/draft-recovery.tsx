@@ -24,7 +24,7 @@ export function DraftRecovery({
   return (
     <>
       {conflict && (
-        <div className='row notice'>
+        <div className='editor__notice flex items-center gap-2.5'>
           <button
             className='button button--secondary'
             disabled={busy}
@@ -38,10 +38,10 @@ export function DraftRecovery({
         </div>
       )}
       {recovery && (
-        <div className='row notice'>
+        <div className='editor__notice flex items-center gap-2.5'>
           {t('本机有未同步的草稿', 'Unsynced draft found')}
           {recovery.version !== data.version && (
-            <details className='localCopy'>
+            <details className='editor__local-copy max-h-[30vh] basis-full overflow-auto text-left'>
               <summary>{t('本地版本', 'Local draft')}</summary>
               <strong>{recovery.title}</strong>
               <pre>{recovery.markdown}</pre>

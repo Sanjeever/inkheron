@@ -21,14 +21,14 @@ test('publish and withdraw an illustrated post, then recover offline edits', asy
   )
   await chooseMode('Visual editor')
   await expect(body.locator('.tip')).toContainText('Edit here')
-  await expect(body.locator('.sourceBlock')).toContainText('::: custom')
+  await expect(body.locator('.visual__source')).toContainText('::: custom')
   await body.locator('p').last().click()
   await page.keyboard.press('End')
   await page.keyboard.type(' ')
   await page.keyboard.press('ControlOrMeta+Shift+m')
   await page.getByLabel('LaTeX').fill('a+b')
   await page.getByRole('button', { name: 'Apply', exact: true }).click()
-  await expect(body.locator('.math_inline .katex')).toBeVisible()
+  await expect(body.locator('.expression--math-inline .katex')).toBeVisible()
   await chooseMode('Source')
   await expect(body).toContainText('Outside $a+b$')
   await expect(body).toContainText('::: custom')
@@ -37,9 +37,9 @@ test('publish and withdraw an illustrated post, then recover offline edits', asy
   await expect(page.locator('article img.diagram')).toBeVisible()
   await page.setViewportSize({ width: 850, height: 720 })
   await page.getByLabel('Post settings').click()
-  const sourceMode = page.locator('#editor-options .write')
+  const sourceMode = page.locator('#editor-options [data-mode=write]')
   await expect(sourceMode).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.panes article')).toHaveCount(0)
+  await expect(page.locator('.editor__panes article')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.locator('article img.diagram')).toBeVisible()
   await page.setViewportSize({ width: 320, height: 640 })
@@ -250,7 +250,7 @@ test('publish and withdraw an illustrated post, then recover offline edits', asy
   await newPost.click()
   await page.getByRole('button', { name: 'Insert image', exact: true }).click()
   await page.getByRole('button', { name: 'sample.png' }).click()
-  await expect(page.locator('.panel')).toContainText('History')
+  await expect(page.locator('.editor-panel')).toContainText('History')
   await page.getByRole('button', { name: 'Use image' }).click()
   await expect(body).toBeFocused()
   await expect(body.locator('img[src]')).toHaveAttribute('src', image)
@@ -320,8 +320,8 @@ test('publish and withdraw an illustrated post, then recover offline edits', asy
             .querySelector('.editor header')!
             .getBoundingClientRect().bottom
           return (
-            document.querySelector('.panel')!.getBoundingClientRect().top -
-            bottom
+            document.querySelector('.editor-panel')!.getBoundingClientRect()
+              .top - bottom
           )
         })
       )
@@ -375,9 +375,11 @@ test('publish and withdraw an illustrated post, then recover offline edits', asy
     await page.getByText('Compare server draft').click()
     await expect(body).toHaveText('Second device')
     await page.getByText('Local draft', { exact: true }).click()
-    await expect(page.locator('.localCopy pre')).toHaveText('Local changes')
+    await expect(page.locator('.editor__local-copy pre')).toHaveText(
+      'Local changes'
+    )
     await page.getByText('Use server').click()
-    await expect(page.locator('.localCopy')).toHaveCount(0)
+    await expect(page.locator('.editor__local-copy')).toHaveCount(0)
     await expect(body).toHaveText('Second device')
   })
   await page.context().setOffline(true)

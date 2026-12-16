@@ -44,7 +44,6 @@ body {
 }
 small,
 time,
-.editActions,
 footer {
   font-size: 13px;
   color: var(--muted);
@@ -75,7 +74,7 @@ p[role='alert'] {
     animation: fadeIn var(--quick);
   }
   .dashboard details[open] > :not(summary),
-  .editor .outline,
+  .editor .editor__outline,
   .library__detail,
   .reading-menu__panel,
   .resume,
@@ -83,7 +82,7 @@ p[role='alert'] {
   dialog[open] {
     animation: appear var(--enter);
   }
-  .editor .panel {
+  .editor .editor-panel {
     animation: revealPanel var(--enter);
   }
   :is(.button--primary, .button--secondary, .button--icon):not(

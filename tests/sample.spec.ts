@@ -165,7 +165,7 @@ test('start writing on a single-language site and opt in to translations', async
       await page.getByLabel('Page settings').click()
       await page.getByText('Revision history · 2').click()
       await page
-        .locator('.panel details button')
+        .locator('.editor-panel details button')
         .filter({ hasText: /v\d+/ })
         .last()
         .click()
@@ -216,7 +216,7 @@ test('start writing on a single-language site and opt in to translations', async
   await post.click()
   const title = page.getByLabel('Title', { exact: true })
   await expect(title).toBeEditable()
-  const preview = page.locator('.sheet.preview article')
+  const preview = page.locator('.editor__sheet[data-mode=preview] article')
   await expect(preview.locator('img.diagram')).toBeVisible()
   await expect(preview.locator('.captioned img')).toHaveJSProperty(
     'naturalWidth',
@@ -228,30 +228,32 @@ test('start writing on a single-language site and opt in to translations', async
   await expect(preview.locator('pre .hljs-keyword').first()).toBeVisible()
   await preview.locator('summary').click()
   await expect(preview.locator('details p')).toBeVisible()
-  await expect(page.locator('.sheet.preview')).toBeVisible()
+  await expect(page.locator('.editor__sheet[data-mode=preview]')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320
   )
   await preview.locator('.captioned img').scrollIntoViewIfNeeded()
   await page.screenshot({ path: testInfo.outputPath('sample-mobile.png') })
   await page.setViewportSize({ width: 1280, height: 850 })
-  await page.locator('.editor .title').scrollIntoViewIfNeeded()
+  await page.locator('.editor .editor__title').scrollIntoViewIfNeeded()
   await page.screenshot({ path: testInfo.outputPath('sample.png') })
   await page.getByRole('button', { name: 'Resume editing' }).click()
   const visual = page.locator('.visual')
   await expect(visual).toBeVisible()
-  await expect(visual.locator('.math_inline .katex')).toHaveCount(2)
-  await expect(visual.locator('.math_block .katex-display')).toBeVisible()
+  await expect(visual.locator('.expression--math-inline .katex')).toHaveCount(2)
+  await expect(
+    visual.locator('.expression--math-block .katex-display')
+  ).toBeVisible()
   await expect(visual.locator('img.diagram')).toBeVisible()
   await test.step('edit and reopen the illustrated post in visual mode', async () => {
     const apply = page.getByRole('button', { name: 'Apply', exact: true })
-    await visual.locator('.math_inline').first().press('Enter')
+    await visual.locator('.expression--math-inline').first().press('Enter')
     await page.getByLabel('LaTeX').fill('r = 9')
     await apply.click()
-    await visual.locator('.math_block').click()
+    await visual.locator('.expression--math-block').click()
     await page.getByLabel('LaTeX').fill('V = 81\\pi')
     await apply.click()
-    await visual.locator('.math_block').scrollIntoViewIfNeeded()
+    await visual.locator('.expression--math-block').scrollIntoViewIfNeeded()
     await page.screenshot({ path: testInfo.outputPath('visual-math.png') })
     await visual.locator('img.diagram').click()
     await page
@@ -292,22 +294,22 @@ test('start writing on a single-language site and opt in to translations', async
     await expect(visual.locator('details p')).toContainText('Updated.')
     await expect(visual.locator('td').first()).toHaveCSS('text-align', 'center')
     await expect(visual.locator('td').nth(1)).toHaveCSS('text-align', 'right')
-    await expect(visual.locator('.math_block annotation')).toHaveText(
-      'V = 81\\pi'
-    )
+    await expect(
+      visual.locator('.expression--math-block annotation')
+    ).toHaveText('V = 81\\pi')
     await expect(visual.locator('img.diagram')).toHaveAttribute(
       'alt',
       /Evening/
     )
     await visual.locator('img.diagram').scrollIntoViewIfNeeded()
     await page.screenshot({ path: testInfo.outputPath('visual-diagram.png') })
-    await page.locator('.editor .title').scrollIntoViewIfNeeded()
+    await page.locator('.editor .editor__title').scrollIntoViewIfNeeded()
   })
   expect(
     await page.evaluate(() => localStorage.getItem('inkheron.editor'))
   ).not.toBe('write')
   await page.setViewportSize({ width: 320, height: 640 })
-  await expect(page.locator('.editActions > span')).toHaveText('EN')
+  await expect(page.locator('.editor-toolbar > span')).toHaveText('EN')
   await expect(page.getByLabel('Insert image')).toBeInViewport({ ratio: 1 })
   await page.getByLabel('More formatting').click()
   await expect(

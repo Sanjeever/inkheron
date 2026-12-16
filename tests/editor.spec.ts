@@ -9,8 +9,8 @@ test('edit paragraphs, lists and tables across visual and source modes', async (
   await expect(page.locator('.visual')).toBeVisible()
   await fitsScreen(page)
   await page.getByLabel('Post settings').click()
-  const sheet = await page.locator('.sheet').boundingBox()
-  const settings = await page.locator('.panel').boundingBox()
+  const sheet = await page.locator('.editor__sheet').boundingBox()
+  const settings = await page.locator('.editor-panel').boundingBox()
   expect(sheet!.x + sheet!.width).toBeLessThanOrEqual(settings!.x)
   await expect(
     page.getByRole('button', { name: 'Close', exact: true })
@@ -18,7 +18,7 @@ test('edit paragraphs, lists and tables across visual and source modes', async (
   await page.keyboard.press('Escape')
   await expect(page.getByLabel('Post settings')).toBeFocused()
   await page.getByLabel('Title', { exact: true }).fill('A first entry')
-  await expect(page.locator('.sheet.live')).toBeVisible()
+  await expect(page.locator('.editor__sheet[data-mode=live]')).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(body).toBeFocused()
   await test.step('write paragraphs, verse and lists and paste formatted text', async () => {

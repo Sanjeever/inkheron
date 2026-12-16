@@ -30,13 +30,13 @@ export function ImageDetails({
   return (
     <dialog
       ref={dialog}
-      className='insertDialog'
+      className='m-auto max-h-[90dvh] w-[min(94vw,500px)] p-5'
       aria-labelledby='image-title'
       onCancel={dismiss}
       onKeyDown={e => e.stopPropagation()}
     >
       <form
-        className='stack'
+        className='flex flex-col gap-[17px]'
         onSubmit={event => {
           event.preventDefault()
           const data = new FormData(event.currentTarget)
@@ -71,7 +71,7 @@ export function ImageDetails({
             placeholder={t('自动', 'Auto')}
           />
         </label>
-        <div className='row'>
+        <div className='flex items-center justify-end gap-2.5'>
           <button
             type='button'
             className='button button--secondary'
