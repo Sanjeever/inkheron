@@ -96,6 +96,11 @@ check language and visibility even when an index already contains the text.
 Public articles expose canonical URLs, social metadata and alternates for
 public translations through the [reading route](../src/routes/$.tsx).
 
+The [visual editor](../src/client/visual-document.ts) shares the publication
+parser's [Markdown extensions](../src/shared/markdown-extensions.ts). It checks
+conversion back to Markdown before switching modes. Formulas and diagrams keep
+their source in the document. Tips and details contain editable blocks.
+
 Markdown previews run off the main thread. [Mermaid diagrams](../src/client/diagrams.ts)
 use a separate, time-limited worker and render SVGs as images. The source
 remains readable if rendering fails.

@@ -43,13 +43,17 @@ Select **Admin dashboard** next to RSS in the footer to open `/admin`.
 
 Choose **Write post** to open the visual editor. Try the illustrated draft during
 setup or choose **More → Load sample post** in a blank new post.
-Edit table cells directly. Use the table menu to add rows and columns or delete
+Edit table cells directly. Use the table menu to align columns, add rows and columns or delete
 the table. Select an image to edit its caption, alt text and width.
 **More** includes **Source** and, on wider screens, **Split**.
 In ordinary paragraphs, Enter starts a
 paragraph and Shift+Enter inserts a line break. Use Ctrl or ⌘ with B, I, K or E
-for bold, italic, links or inline code. Use a `mermaid` fence for diagrams.
-Source stays visible if rendering fails.
+for bold, italic, links or inline code.
+
+Use **More → Math** to insert an inline or display formula. Select a formula
+or diagram to edit its LaTeX or Mermaid source. To add a diagram, enter a
+`mermaid` fence in Source. Edit `::: tip` and `::: details` content directly
+in the visual editor. Unknown containers stay editable as Markdown blocks.
 
 You can keep writing offline in an open editor. Let local changes sync before
 switching devices. In Trash, select entries to restore or permanently delete.

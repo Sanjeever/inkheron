@@ -3,10 +3,15 @@ import { syntaxTree } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { Locale } from '../shared/content'
-import { words } from '../shared/ui'
+import { Select, words } from '../shared/ui'
 import { cellsInRow } from './source-format'
 import type { EditorView as VisualView } from 'prosemirror-view'
-import { cellSource, visualParser, visualSchema } from './visual-document'
+import {
+  cellSource,
+  dividerFor,
+  parseVisual,
+  visualSchema,
+} from './visual-document'
 import { removeTable, tableAtCell } from './visual-editor'
 
 function selectedTable(view: VisualView) {
@@ -14,7 +19,7 @@ function selectedTable(view: VisualView) {
   if (!range) return
   return {
     rows: range.table.children.map(row => row.children.map(cellSource)),
-    divider: [],
+    divider: range.table.firstChild!.children.map(dividerFor),
     from: range.from,
     to: range.to,
   }
@@ -90,7 +95,7 @@ export function Insert({
   function apply(insert: string) {
     const start = existing?.from ?? from
     if (visual) {
-      const table = visualParser.parse(insert).firstChild!
+      const table = parseVisual(insert).firstChild!
       const tr = visual.state.tr
       if (existing) tr.replaceWith(existing.from, existing.to, table)
       else tr.replaceSelectionWith(table)
@@ -142,11 +147,8 @@ export function Insert({
           const lines = rows.map(row =>
             row.map(cell => cell.replace(/(?<!\\)\|/g, '\\|'))
           )
-          lines.splice(
-            1,
-            0,
-            rows[0].map((_, i) => existing?.divider[i] ?? '---')
-          )
+          const fields = new FormData(event.currentTarget)
+          lines.splice(1, 0, fields.getAll('alignment').map(String))
           const table = lines
             .map(row => '| ' + row.join(' | ') + ' |')
             .join('\n')
@@ -177,6 +179,30 @@ export function Insert({
           <>
             <div className='tableInputs'>
               <table>
+                <thead>
+                  <tr>
+                    {rows[0].map((_, i) => {
+                      const marker = existing?.divider[i] ?? '---'
+                      return (
+                        <th key={i}>
+                          <Select
+                            name='alignment'
+                            aria-label={t(
+                              `第 ${i + 1} 列对齐`,
+                              `Column ${i + 1} alignment`
+                            )}
+                            defaultValue={marker.replace(/-+/, '---')}
+                          >
+                            <option value='---'>{t('默认', 'Default')}</option>
+                            <option value=':---'>{t('左对齐', 'Left')}</option>
+                            <option value=':---:'>{t('居中', 'Center')}</option>
+                            <option value='---:'>{t('右对齐', 'Right')}</option>
+                          </Select>
+                        </th>
+                      )
+                    })}
+                  </tr>
+                </thead>
                 <tbody>
                   {rows.map((row, i) => (
                     <tr key={i}>

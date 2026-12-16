@@ -61,7 +61,8 @@ import { api, explain } from './api'
 import { downloadDraft, fromMarkdown } from './files'
 import { formatLines } from './source-format'
 import { visualDocument, visualSchema } from './visual-document'
-import { openVisual, formatVisual } from './visual-editor'
+import { openVisual, formatVisual, type Expression } from './visual-editor'
+import { ExpressionDialog } from './expression-dialog'
 import { ImageDetails } from './image-details'
 import { Insert } from './insert'
 import { RevisionPreview, type Revision } from './revision'
@@ -134,7 +135,8 @@ export default function Editor({
   }, [])
   const visual = useRef<ReturnType<typeof openVisual> | null>(null)
   const [imagePosition, editImage] = useState<number>()
-  const [sourceOnly, setSourceOnly] = useState(preferredMode === 'preview')
+  const [sourceOnly, setSourceOnly] = useState(false)
+  const [expression, editExpression] = useState<Expression>()
   const [panel, showPanel] = useState(false)
   const [media, browse] = useState(false)
   const closePanel = useRef<HTMLButtonElement>(null)
@@ -188,9 +190,7 @@ export default function Editor({
   const lastStored = useRef(data)
   const file = useRef<HTMLInputElement>(null)
   const more = useRef<HTMLDivElement>(null)
-  const previousMode = useRef<Mode>(
-    preferredMode === 'preview' ? 'write' : 'live'
-  )
+  const previousMode = useRef<Mode>('live')
   const visualMode =
     mode === 'live' || (mode === 'preview' && previousMode.current === 'live')
   const [outline, expand] = useState<{ line: number; text: string }[]>([])
@@ -215,6 +215,10 @@ export default function Editor({
       return true
     }
     if (visual.current) {
+      if (left === '$') {
+        editExpression({ kind: 'math_inline' })
+        return true
+      }
       formatVisual(visual.current, left)
       return true
     }
@@ -466,13 +470,14 @@ export default function Editor({
       const view = openVisual(
         host.current!,
         doc,
-        t('正文', 'Body'),
+        lang,
         markdown => {
           if (markdown !== current.current.markdown) change({ markdown }, true)
         },
         pasteImage,
         setInsert,
-        editImage
+        editImage,
+        editExpression
       )
       visual.current = view
       return () => {
@@ -667,6 +672,14 @@ export default function Editor({
   )
   return (
     <main className='editor'>
+      {expression && visual.current && (
+        <ExpressionDialog
+          view={visual.current}
+          lang={lang}
+          request={expression}
+          close={() => editExpression(undefined)}
+        />
+      )}
       {imagePosition !== undefined && visual.current && (
         <ImageDetails
           view={visual.current}
@@ -788,22 +801,20 @@ export default function Editor({
               </button>
             ))}
             {mode !== 'preview' &&
-              advancedFormats
-                .filter(([, , , left]) => mode !== 'live' || left !== '$')
-                .map(([Icon, name, key, left, right]) => (
-                  <button
-                    key={key}
-                    className='icon'
-                    onClick={() => {
-                      more.current?.hidePopover()
-                      dismiss()
-                      wrap(left, right)
-                    }}
-                  >
-                    <Icon size={16} />
-                    {name}
-                  </button>
-                ))}
+              advancedFormats.map(([Icon, name, key, left, right]) => (
+                <button
+                  key={key}
+                  className='icon'
+                  onClick={() => {
+                    more.current?.hidePopover()
+                    dismiss()
+                    wrap(left, right)
+                  }}
+                >
+                  <Icon size={16} />
+                  {name}
+                </button>
+              ))}
             {!savedDraft && !changed && data.kind === 'post' && (
               <button
                 className='icon'
@@ -811,8 +822,7 @@ export default function Editor({
                   more.current?.hidePopover()
                   dismiss()
                   change(samplePosts[data.locale])
-                  previousMode.current = 'write'
-                  setSourceOnly(true)
+                  previousMode.current = 'live'
                   setMode('preview')
                 }}
               >

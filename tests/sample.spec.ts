@@ -238,8 +238,68 @@ test('start writing on a single-language site and opt in to translations', async
   await page.locator('.editor .title').scrollIntoViewIfNeeded()
   await page.screenshot({ path: testInfo.outputPath('sample.png') })
   await page.getByRole('button', { name: 'Resume editing' }).click()
-  await expect(page.locator('.cm-content')).toContainText('::: tip')
-  await expect(page.getByText(/Opened Markdown source/)).toBeVisible()
+  const visual = page.locator('.visual')
+  await expect(visual).toBeVisible()
+  await expect(visual.locator('.math_inline .katex')).toHaveCount(2)
+  await expect(visual.locator('.math_block .katex-display')).toBeVisible()
+  await expect(visual.locator('img.diagram')).toBeVisible()
+  await test.step('edit and reopen the illustrated post in visual mode', async () => {
+    const apply = page.getByRole('button', { name: 'Apply', exact: true })
+    await visual.locator('.math_inline').first().press('Enter')
+    await page.getByLabel('LaTeX').fill('r = 9')
+    await apply.click()
+    await visual.locator('.math_block').click()
+    await page.getByLabel('LaTeX').fill('V = 81\\pi')
+    await apply.click()
+    await visual.locator('.math_block').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: testInfo.outputPath('visual-math.png') })
+    await visual.locator('img.diagram').click()
+    await page
+      .getByLabel('Mermaid')
+      .fill('graph TD\n  A[Morning] --> B[Evening]')
+    await apply.click()
+    await expect(visual.locator('img.diagram')).toHaveAttribute(
+      'alt',
+      /Evening/
+    )
+    await visual.locator('.tip p').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' Note.')
+    await visual.locator('summary').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' (units)')
+    await visual.locator('details p').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' Updated.')
+    await visual.locator('td').first().click()
+    await page.getByRole('button', { name: 'Table', exact: true }).click()
+    await expect(page.getByLabel('Column 2 alignment')).toHaveValue('---:')
+    await page.getByLabel('Column 1 alignment').selectOption(':---:')
+    await page.getByRole('button', { name: 'Update table' }).click()
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('button', { name: 'Source', exact: true }).click()
+    const source = page.locator('.cm-content')
+    await expect(source).toContainText('$r = 9$')
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('button', { name: 'Visual editor' }).click()
+    await expect(page.getByText('Draft saved', { exact: true })).toBeVisible()
+    await page.reload()
+    await expect(visual.locator('.tip')).toContainText('Note.')
+    await expect(visual.locator('summary')).toContainText('(units)')
+    await expect(visual.locator('details p')).toContainText('Updated.')
+    await expect(visual.locator('td').first()).toHaveCSS('text-align', 'center')
+    await expect(visual.locator('td').nth(1)).toHaveCSS('text-align', 'right')
+    await expect(visual.locator('.math_block annotation')).toHaveText(
+      'V = 81\\pi'
+    )
+    await expect(visual.locator('img.diagram')).toHaveAttribute(
+      'alt',
+      /Evening/
+    )
+    await visual.locator('img.diagram').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: testInfo.outputPath('visual-diagram.png') })
+    await page.locator('.editor .title').scrollIntoViewIfNeeded()
+  })
   expect(
     await page.evaluate(() => localStorage.getItem('inkheron.editor'))
   ).not.toBe('write')
@@ -252,6 +312,9 @@ test('start writing on a single-language site and opt in to translations', async
   ).toBeInViewport()
   await page.keyboard.press('Escape')
   await page.screenshot({ path: testInfo.outputPath('narrow-editor.png') })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320
+  )
   await expect(page.getByRole('button', { name: 'Publish' })).toBeInViewport({
     ratio: 1,
   })
@@ -274,6 +337,10 @@ test('start writing on a single-language site and opt in to translations', async
       '早上六点半'
     )
     await page.screenshot({ path: testInfo.outputPath('sample-zh.png') })
+    await page.getByRole('button', { name: 'Resume editing' }).click()
+    await expect(visual.locator('.tip')).toContainText('最后一次读数')
+    await expect(visual.locator('summary')).toContainText('为什么要除以 10')
+    await expect(visual.locator('img.diagram')).toBeVisible()
     await page.getByRole('button', { name: 'More', exact: true }).click()
     await expect(
       page.getByRole('button', { name: 'Load sample post' })

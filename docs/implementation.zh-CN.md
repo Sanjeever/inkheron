@@ -71,6 +71,9 @@ D1 迁移成功后仍可能部署失败，回退 Worker 也不会撤销迁移，
 [搜索和列表](../src/server/content.ts) 即使命中索引也要核对语言和访问权限。
 [阅读页路由](../src/routes/$.tsx) 为公开文章输出规范链接、社交分享信息及其他公开译文的地址。
 
+[可视化编辑器](../src/client/visual-document.ts) 与发布流程共用 [Markdown 扩展](../src/shared/markdown-extensions.ts)。
+切换模式前校验文档转回 Markdown 后的排版。公式和图表节点保存源码，提示块与折叠块内可直接编辑正文。
+
 Markdown 预览在后台线程运行。[Mermaid 图表](../src/client/diagrams.ts) 使用有超时限制的独立线程，
 生成的 SVG 以图片方式显示，渲染失败时保留源码。
 

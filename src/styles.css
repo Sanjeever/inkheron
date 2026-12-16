@@ -1396,6 +1396,42 @@ label.row:has(> input:disabled) {
 .visual img {
   cursor: pointer;
 }
+.visual .expression {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+  border-radius: var(--radius);
+}
+.visual .expression:is(:hover, :focus-visible) {
+  background: var(--surface);
+  outline: 1px solid var(--control);
+}
+.visual :is(.math_block, button.diagram) {
+  display: block;
+  width: 100%;
+  margin-block: 1em;
+}
+.visual .math_inline {
+  display: inline-block;
+  overflow-x: auto;
+  vertical-align: middle;
+}
+.prose.visual summary {
+  cursor: text;
+}
+.visual .expression img.diagram {
+  margin-block: 0;
+}
+.visual .expression pre {
+  text-align: start;
+}
+.insertDialog .expressionSource {
+  font: 14px/1.6 var(--mono);
+}
+.tableInputs th {
+  font-weight: normal;
+  padding-bottom: 4px;
+}
 .prose .captioned {
   display: block;
   margin: 1em auto;

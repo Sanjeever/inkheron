@@ -344,10 +344,22 @@ test('install, sign in, publish a revision and restrict its image', async ({
     '## Introduction\n\nThis is **published**. Read [the journal](/) or use `pnpm dev`.\n\n'
   const example =
     source + '### Getting started\n\n```ts\nconst day = 14\n```\n\n'
-  await body.fill('::: tip\nStay in source\n:::')
+  await body.fill(
+    '::: tip\nEdit here\n:::\n\n::: custom\nPreserve this\n:::\n\nOutside'
+  )
   await chooseMode('Visual editor')
-  await expect(page.getByText(/Opened Markdown source/)).toBeVisible()
-  await expect(body).toContainText('::: tip')
+  await expect(body.locator('.tip')).toContainText('Edit here')
+  await expect(body.locator('.sourceBlock')).toContainText('::: custom')
+  await body.locator('p').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' ')
+  await page.keyboard.press('ControlOrMeta+Shift+m')
+  await page.getByLabel('LaTeX').fill('a+b')
+  await page.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(body.locator('.math_inline .katex')).toBeVisible()
+  await chooseMode('Source')
+  await expect(body).toContainText('Outside $a+b$')
+  await expect(body).toContainText('::: custom')
   await body.fill('~~~mermaid\ngraph TD\nA-->B\n~~~')
   await chooseMode('Split')
   await expect(page.locator('article img.diagram')).toBeVisible()

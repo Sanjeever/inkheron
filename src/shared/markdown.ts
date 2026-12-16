@@ -1,9 +1,6 @@
 import MarkdownIt from 'markdown-it'
 import { imageDisplay } from './images'
-import {
-  container,
-  type MarkdownItContainerOptions,
-} from '@mdit/plugin-container'
+import { extensions } from './markdown-extensions'
 import hljs from 'highlight.js/lib/core'
 import js from 'highlight.js/lib/languages/javascript'
 import ts from 'highlight.js/lib/languages/typescript'
@@ -15,7 +12,6 @@ import json from 'highlight.js/lib/languages/json'
 import css from 'highlight.js/lib/languages/css'
 import python from 'highlight.js/lib/languages/python'
 import xml from 'highlight.js/lib/languages/xml'
-import { katex } from '@mdit/plugin-katex'
 
 for (const [lang, definition] of Object.entries({
   javascript: js,
@@ -58,22 +54,7 @@ md.renderer.rules.image = (tokens, i, options, env, renderer) => {
         '</small></span>'
     : tag
 }
-md.use(katex, {
-  trust: false,
-  maxExpand: 500,
-  maxSize: 20,
-  output: 'htmlAndMathml',
-})
-md.use(container, { name: 'tip' })
-md.use(container, {
-  name: 'details',
-  openRenderer(tokens, i) {
-    const t = tokens[i]
-    const title = md.utils.escapeHtml(t.info.trim().slice(7).trim())
-    return '<details><summary>' + title + '</summary>'
-  },
-  closeRenderer: () => '</details>',
-} satisfies MarkdownItContainerOptions)
+md.use(extensions)
 md.renderer.rules.heading_open = (tokens, i) => {
   const tag = tokens[i].tag
   return '<' + tag + ' id="section-' + i + '">'

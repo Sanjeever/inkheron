@@ -6,6 +6,7 @@
 
 ### Added
 
+- Edit formulas, Mermaid diagrams, tips and expandable sections in the visual editor. Set table alignment per column. Both illustrated samples open in visual mode when you resume editing.
 - Reading pages credit InkHeron by default. Hide the link in Settings → Site. Backups preserve this choice.
 - Settings → Advanced shows the commit and build time on Workers Builds.
 - Customize the homepage with an avatar and bio, edit footer text, arrange pages and add external links. The archive groups posts by year.
