@@ -11,25 +11,32 @@
   system/light/dark themes and reduced motion. Keep docs bilingual.
 - Generate migrations with `pnpm db:generate --name <name>`. Leave generated
   snapshots, the route tree and pnpm lockfile to their respective tools.
-- Use local bindings for development. Run `pnpm verify` and `pnpm test:e2e`
-  for changes to the publishing flow. Never commit local credentials or dumps.
+- Use local bindings for development. Never commit local credentials or dumps.
 - Deployment, remote migrations, Git pushes and domain changes require explicit
   authorization. Keep production data out of fixtures and CI artifacts.
 
-## Before the first release
+## Rolling updates
 
-InkHeron is developing its initial release. Treat intermediate commits as
-development work, with no compatibility commitment to earlier builds.
-
-- Evolve the initial API, archive and storage formats in place. Get explicit
-  approval before bumping the application version or a format version.
-- Keep one canonical representation per format. Require complete records and
-  reject unknown formats. Avoid fallback values, aliases and upgrade tests
-  for unreleased data shapes.
-- Keep the D1 baseline reproducible from an empty database. Consolidate
-  development migrations before release, preserving custom SQL and testing
-  fresh installation. Never reset existing development data without approval.
+- Keep every commit on `main` deployable. The production source for
+  `fromlian.top` is `Sanjeever/inkheron:main`. A push can trigger Workers
+  Builds and remote D1 migrations. Keep personal site content, branding,
+  domains and resource IDs out of the shared application and fixtures.
+- Start each task on a short-lived branch from the latest upstream `main`.
+  Rebase onto the latest `main` before integration. Run `pnpm verify` and
+  `pnpm test:e2e` on the final code before merging. For documentation-only
+  changes check links and formatting. Keep external contributions on PRs.
+- When authorized, fast-forward `main` to the tested change, push without
+  force, check CI and available deployment results, then remove the merged
+  task branch. If upstream moved, integrate and revalidate first.
+- Identify builds by Git commit. Skip application version bumps, release
+  branches, tags and GitHub Releases. Record user-visible changes and upgrade
+  instructions by date in both changelogs.
+- Treat `775c6ce` as the compatibility baseline. Append migrations, keeping
+  applied SQL and snapshots intact. Test empty installation and upgrades
+  from populated databases across skipped commits. Migrations must leave
+  the previous Worker functional until the new deployment succeeds.
+  Never reset existing development data without approval.
+- Preserve API clients and restore existing backups. Get explicit approval
+  for format changes that require a new version. Reject unknown formats.
 - Preserve product behavior such as revision history, concurrency checks,
   permalink redirects and support for external import formats.
-- Keep both Unreleased sections focused on what users will receive at launch.
-  Leave intermediate changes and fixes in Git history.

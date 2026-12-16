@@ -2,7 +2,18 @@
 
 [English](CHANGELOG.md)
 
-## [Unreleased]
+## [2026-12-16]
+
+### 新增
+
+- 阅读页默认显示 InkHeron 署名，可在「设置 → 站点」关闭。备份保留此选择。
+- 通过 Workers Builds 构建的站点可在「设置 → 高级」查看提交号和构建时间。
+
+### 变更
+
+- 改为跟随 `main` 滚动更新。将 Workers Builds 连接到自己的 Fork，需要更新时点击 **Sync fork → Update branch**。部署命令设为 `pnpm run deploy`，发布前自动应用待执行的 D1 迁移。详见[更新步骤](README.zh-CN.md#更新博客)。
+
+## [2026-12-15] · 滚动更新基线
 
 ### 新增
 
@@ -22,4 +33,5 @@
 - 修改管理员密码、生成一次性恢复码和撤销登录会话。
 - 导出加密全站备份，包含草稿、历史版本、媒体、重定向、设置和评论，可在空站点恢复。
 
-[Unreleased]: https://github.com/Sanjeever/inkheron/commits/main/
+[2026-12-16]: https://github.com/Sanjeever/inkheron/commits/main/?since=2026-12-16&until=2026-12-16
+[2026-12-15]: https://github.com/Sanjeever/inkheron/tree/775c6ce

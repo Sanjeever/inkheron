@@ -85,6 +85,10 @@ test('install, sign in, publish a revision and restrict its image', async ({
     await expect(page.getByLabel('Site name')).toHaveValue('Journal')
     await expect(page.getByLabel('Post permalink pattern')).toHaveCount(0)
     await page.getByRole('link', { name: 'Advanced' }).click()
+    if (process.env.WORKERS_CI_COMMIT_SHA)
+      await expect(page.locator('.settingsBody code')).toHaveText(
+        process.env.WORKERS_CI_COMMIT_SHA.slice(0, 8)
+      )
     await expect(
       page.getByLabel('Show translation tools on this device')
     ).not.toBeChecked()

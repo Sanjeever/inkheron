@@ -1,6 +1,5 @@
 {
   "name": "inkheron",
-  "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -74,5 +73,6 @@
     "vite": "^8.4.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.173.1"
-  }
+  },
+  "packageManager": "pnpm@12.29.0"
 }

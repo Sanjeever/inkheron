@@ -109,6 +109,8 @@ code and Worker secrets stay outside the archive.
 
 The manifest requires feature flags, record counts and both site image fields
 (`logo_id`, `favicon_id`). Each holds a media ID or `null` for the default.
+New backups include `site.show_attribution` (0 or 1). Earlier `inkheron-1`
+archives without the field restore with the footer credit enabled.
 Each translation requires its discussion setting, import key and `password_listed`.
 Drafts require visibility, publication time and `draft_password_listed`.
 Encrypted pages store 20 comments each, including read state. Restore rebuilds
@@ -178,14 +180,30 @@ tracks headings and becomes a collapsible contents list on narrow screens.
 
 ## Deployment
 
-Use a dedicated staging Worker first. Configure a D1 database named
-`inkheron-db` and its binding `DB`, a private R2 bucket named
-`inkheron-media` bound as `MEDIA`, and the rate limiters `AUTH_LIMIT` and `COMMENT_LIMIT`.
-Check the D1 database ID and R2 account subscription before deploying.
-The `deploy` script applies remote migrations before publishing the Worker.
-Never use it for local tests.
+Connect [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) to your GitHub fork.
+The maintainer's site `fromlian.top` uses the upstream `Sanjeever/inkheron` repository directly.
+Keep custom domains in Cloudflare. Select `main` as the production branch and disable preview builds
+unless you have isolated preview storage. GitHub verification and Workers Builds run independently.
+Test changes before merging. Workers Builds provides `WORKERS_CI_COMMIT_SHA` for the build identifier.
 
-The [Cloudflare deployment flow](https://developers.cloudflare.com/workers/platform/deploy-buttons/) uses the public repository. On an empty site, `/admin` lists missing secret names and can generate their values in memory. The generated server setup stays in the browser until the owner copies it to Cloudflare. Only the setup key is submitted to InkHeron during registration.
+Use Node.js 24 and the pnpm version in `package.json`. Match the Worker name to
+`wrangler.jsonc`. Before connecting the repository, create `inkheron-db` (D1 binding `DB`)
+and `inkheron-media` (private R2 binding `MEDIA`). Keep `AUTH_LIMIT` and `COMMENT_LIMIT`.
+For a second site in the same account, choose distinct Worker, database and bucket names
+and update those names in your fork. Preserve the binding names. Check the target database
+and bucket before the first build. Give the deployment token access to migrate D1 and deploy the Worker.
+
+Leave the build command empty. Use `pnpm run deploy` as the production deploy command.
+It builds once, applies pending remote D1 migrations and deploys the Worker on success.
+Never run it for local tests. If deployment fails after migration, check the build logs
+and fix the deployment. Rolling back Worker code leaves the database at its migrated schema.
+
+The rolling baseline is [775c6ce](https://github.com/Sanjeever/inkheron/commit/775c6ce).
+Keep applied migrations immutable and append new ones. Cover both a fresh database and a populated
+baseline in tests. Plan schema changes so the previous Worker continues to serve requests
+during migration. For staging, use a separate Worker, database, bucket and secrets.
+
+On an empty site, `/admin` lists missing secret names and can generate their values in memory. The generated server setup stays in the browser until the owner copies it to Cloudflare. Only the setup key is submitted to InkHeron during registration.
 
 Generate fresh production secrets independently of the development file.
 Store a random 32-byte setup key as `INKHERON_SETUP_KEY` and the output

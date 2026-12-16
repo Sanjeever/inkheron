@@ -2,7 +2,18 @@
 
 [简体中文](CHANGELOG.zh-CN.md)
 
-## [Unreleased]
+## [2026-12-16]
+
+### Added
+
+- Reading pages credit InkHeron by default. Hide the link in Settings → Site. Backups preserve this choice.
+- Settings → Advanced shows the commit and build time on Workers Builds.
+
+### Changed
+
+- Follow `main` for rolling updates. Connect Workers Builds to your fork and use **Sync fork → Update branch** when ready. Use `pnpm run deploy` to apply pending D1 migrations before deploying. See the [upgrade instructions](README.md#update-your-blog).
+
+## [2026-12-15] · Rolling baseline
 
 ### Added
 
@@ -22,4 +33,5 @@
 - Change the administrator password, generate a one-time recovery code and revoke sessions.
 - Export an encrypted site backup with drafts, revisions, media, redirects, settings and comments. Restore it to an empty site.
 
-[Unreleased]: https://github.com/Sanjeever/inkheron/commits/main/
+[2026-12-16]: https://github.com/Sanjeever/inkheron/commits/main/?since=2026-12-16&until=2026-12-16
+[2026-12-15]: https://github.com/Sanjeever/inkheron/tree/775c6ce

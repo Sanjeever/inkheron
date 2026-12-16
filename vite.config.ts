@@ -36,7 +36,13 @@ function opaqueWorker() {
   return entry
 }
 
+const commit = process.env.WORKERS_CI_COMMIT_SHA
 export default defineConfig({
+  define: {
+    'import.meta.env.INKHERON_BUILD': JSON.stringify(
+      commit ? { commit, time: new Date().toISOString() } : null
+    ),
+  },
   resolve: { alias: { 'opaque-worker': opaqueWorker() } },
   plugins: [
     cloudflare({

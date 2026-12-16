@@ -81,7 +81,9 @@ D1 触发器将旧地址保留给原语言版本。旧地址通过 308 直接跳
 管理员、会话、读者授权、恢复码及 Worker 密钥均不在备份内。
 
 清单必须包含功能开关、记录数量和站点图标字段 `logo_id`、`favicon_id`。
-两个字段分别保存媒体 ID，使用默认图标时填 `null`。每个翻译必须包含评论开关、导入标识和 `password_listed`。
+两个字段分别保存媒体 ID，使用默认图标时填 `null`。新备份写入 `site.show_attribution`（0 或 1），
+恢复早期缺少此字段的 `inkheron-1` 备份时默认开启页脚署名。
+每个翻译必须包含评论开关、导入标识和 `password_listed`。
 草稿必须包含访问权限、发布时间和 `draft_password_listed`。
 评论和已读状态按每页 20 条加密保存。标签和媒体引用由历史版本重建。
 导出期间暂停编辑和审核。最终事务检查条数、回复关系和目标站点空置状态，独立上传的媒体也参与检查。
@@ -134,12 +136,25 @@ beautiful-mermaid 支持的图表显示为隔离的 SVG 图片。无法解析或
 
 ## 部署
 
-先使用独立的预发布 Worker。配置 D1 数据库 `inkheron-db` 和绑定 `DB`、
-私有 R2 存储桶 `inkheron-media` 和绑定 `MEDIA`，以及限流器 `AUTH_LIMIT` 和 `COMMENT_LIMIT`。
-部署前核对数据库 ID 和 R2 订阅状态。`deploy` 命令会先执行远程迁移再发布 Worker，
-本地验证不要运行该命令。
+将 [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) 连接到自己的 GitHub Fork。
+维护者站点 `fromlian.top` 直接使用上游仓库 `Sanjeever/inkheron`。自定义域名由 Cloudflare 管理。
+生产分支选 `main`。未准备独立预览存储时，关闭预览构建。GitHub 验证与 Workers Builds 独立运行，
+合并前应完成测试。Workers Builds 提供的 `WORKERS_CI_COMMIT_SHA` 用于标识当前构建。
 
-[Cloudflare 部署入口](https://developers.cloudflare.com/workers/platform/deploy-buttons/) 使用公开仓库。空站点的 `/admin` 会列出缺少的密钥名，可在浏览器内存中生成对应的值。站长需将密钥复制到 Cloudflare。注册时浏览器向 InkHeron 提交初始化密钥，服务端密钥不随表单发送。
+使用 Node.js 24 和 `package.json` 指定的 pnpm 版本。Worker 名称应与 `wrangler.jsonc` 一致。
+连接仓库前创建 D1 数据库 `inkheron-db`（绑定 `DB`）和私有 R2 存储桶 `inkheron-media`（绑定 `MEDIA`）。
+保留限流器 `AUTH_LIMIT` 和 `COMMENT_LIMIT`。同一账户部署多个站点时，为每个站点分配独立的
+Worker、数据库和存储桶名称，在 Fork 中同步修改资源名称，保留绑定名。首次构建前核对数据库和存储桶，
+确认部署令牌有权迁移 D1 和部署 Worker。
+
+构建命令留空，生产部署命令填 `pnpm run deploy`，一次构建后执行待处理的远程 D1 迁移，成功后发布 Worker。
+本地测试禁止运行此命令。若迁移成功后发布失败，查看构建日志并修复部署。回退 Worker 代码时数据库仍保留迁移后的结构。
+
+滚动更新以 [775c6ce](https://github.com/Sanjeever/inkheron/commit/775c6ce) 为兼容起点。
+保留已应用的迁移，后续追加新迁移。测试覆盖空库安装和从已有数据的基线升级。
+调整表结构时确保旧 Worker 在迁移过程中仍可服务。预发布环境使用独立 Worker、数据库、存储桶和密钥。
+
+空站点的 `/admin` 会列出缺少的密钥名，可在浏览器内存中生成对应的值。站长需将密钥复制到 Cloudflare。注册时浏览器向 InkHeron 提交初始化密钥，服务端密钥不随表单发送。
 
 生产密钥应独立于开发环境生成。用 32 字节随机值生成 `INKHERON_SETUP_KEY`，
 用 `pnpm exec opaque create-server-setup` 的输出配置 `OPAQUE_SERVER_SETUP`。

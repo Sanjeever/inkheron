@@ -2,16 +2,28 @@
 
 [English](README.md) · [实现说明](docs/implementation.zh-CN.md) · [更新日志](CHANGELOG.zh-CN.md)
 
-InkHeron 是面向 Cloudflare Workers、D1 和 R2 的单作者 Markdown 博客。
-当前开发版支持中英文写作、发布和阅读。Workers 免费套餐的实际负载仍待验证。
+InkHeron 是支持中英文写作与阅读的单作者 Markdown 博客。你在浏览器中管理博客，
+代码保存在自己的 GitHub Fork，文章与设置保存在自己的 Cloudflare D1，图片保存在私有 R2 存储桶。
+代码通过 `main` 滚动更新，由你决定何时同步。使用成本取决于 Cloudflare 用量，
+Workers 免费套餐的实际负载仍待验证。
 
 ## 在 Cloudflare 建站
 
-[部署到 Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Sanjeever/inkheron) 使用 GitHub 公开仓库。先启用 R2，选择新的数据库和私有存储桶。保留默认构建和部署命令，以便初始化数据库。
+1. [Fork InkHeron](https://github.com/Sanjeever/inkheron/fork)，复制 `main` 即可。
+2. 在 Cloudflare 账户内新建空的 D1 数据库 `inkheron-db` 和私有 R2 存储桶 `inkheron-media`。如名称已被占用，请先查看[部署要求](docs/implementation.zh-CN.md#部署)，避免连到其他站点的数据。
+3. 在 Workers 和 Pages 创建应用，连接 GitHub 并选择自己的 Fork。Worker 名称填 `inkheron`，生产分支选 `main`。构建命令留空，部署命令填 `pnpm run deploy`。该命令依次构建、迁移 D1、部署 Worker。关闭其他分支的自动构建。
+4. 打开新站点的 `/admin`，点击「生成密钥」。离线保存密钥，保留此页面。
+5. 在 Cloudflare 控制台打开对应 Worker 的「设置 → 变量和机密」，按名称逐项添加为 Secret 并部署。
+6. 回到原页面，点击「检查配置」，创建博客。完成后移除 Worker 上的 `INKHERON_SETUP_KEY`，长期保留 `OPAQUE_SERVER_SETUP`。
 
-1. 打开新站点的 `/admin`，点击「生成密钥」。离线保存密钥，保留此页面。
-2. 在 Cloudflare 控制台打开对应 Worker 的「设置 → 变量和机密」，按名称逐项添加为 Secret 并部署。
-3. 回到原页面，点击「检查配置」，创建博客。完成后移除 Worker 上的 `INKHERON_SETUP_KEY`，长期保留 `OPAQUE_SERVER_SETUP`。
+## 更新博客
+
+1. 阅读[更新日志](CHANGELOG.zh-CN.md)，在「设置 → 数据」导出加密备份。
+2. 打开自己的 GitHub Fork，选择 `main`，点击 **Sync fork → Update branch**。有冲突时先核对并保留自己的配置修改。
+3. 在 Cloudflare 查看部署结果。成功后打开博客和后台，核对文章和图片。「设置 → 高级」显示 Workers Builds 的提交号和构建时间。
+
+同步会更新程序并应用待执行的数据库迁移。保留原来的 D1、R2 和 Worker 密钥。
+自定义站名、图标和页脚请使用后台设置，方便日后同步。使用独立克隆建站的用户需先确认仓库与上游的 Fork 关系。
 
 ## 本地开发
 
@@ -67,6 +79,7 @@ pnpm start:local
 ## 管理博客
 
 点击页脚 RSS 旁的「管理后台」图标即可进入 `/admin`。
+页脚默认显示「使用 InkHeron 构建」，链接指向项目仓库。可在「设置 → 站点」取消勾选并保存。
 
 在「设置 → 高级」开启「在此设备显示双语写作工具」，即可在文章或页面列表创建翻译。
 在「文章设置」编辑标签。用「页面」发布个人简介、项目介绍或收藏，公开页面会进入对应语言的导航。

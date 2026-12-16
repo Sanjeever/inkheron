@@ -50,6 +50,10 @@ import {
 
 const Editor = lazy(() => import('./client/editor'))
 const Imports = lazy(() => import('./client/imports'))
+const build = import.meta.env.INKHERON_BUILD as {
+  commit: string
+  time: string
+} | null
 type Status = {
   site: (SiteInfo & { comments_enabled: number }) | null
   authenticated: boolean
@@ -669,6 +673,18 @@ export function Admin() {
                       </button>
                     </div>
                   </fieldset>
+                  {section === 'advanced' && build && (
+                    <small>
+                      InkHeron{' '}
+                      <code title={build.commit}>
+                        {build.commit.slice(0, 8)}
+                      </code>
+                      {' · '}
+                      <time dateTime={build.time}>
+                        {new Date(build.time).toLocaleString(lang)}
+                      </time>
+                    </small>
+                  )}
                   {section === 'site' && !site.comments_enabled && (
                     <div className='siteTools'>
                       <Link to='/admin' search={{ tab: 'comments' }}>

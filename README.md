@@ -2,17 +2,30 @@
 
 [简体中文](README.zh-CN.md) · [Implementation](docs/implementation.md) · [Changes](CHANGELOG.md)
 
-InkHeron is a single-author Markdown blog for Cloudflare Workers, D1 and R2.
-The current development build supports writing, publishing and reading in
-English and Simplified Chinese. It has not been qualified on Workers Free.
+InkHeron is a single-author Markdown blog for English and Simplified Chinese.
+Write and manage your blog in the browser. Your GitHub fork holds the code.
+Your Cloudflare account holds articles and settings in D1 and images in private R2.
+Updates roll out on `main`. You choose when to sync. Costs depend on your
+Cloudflare usage. The workload on Workers Free still needs testing.
 
 ## Start on Cloudflare
 
-[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Sanjeever/inkheron) uses the public GitHub repository. Enable R2 and choose a new database and a private bucket. Keep the build and deploy commands so the database is initialized.
+1. [Fork InkHeron](https://github.com/Sanjeever/inkheron/fork). Copying just `main` is enough.
+2. Create an empty D1 database named `inkheron-db` and a private R2 bucket named `inkheron-media` in Cloudflare. If either name is taken, read the [deployment requirements](docs/implementation.md#deployment) before connecting another site's storage.
+3. In Workers & Pages, create an application, connect GitHub and select your fork. Use `inkheron` for the Worker name and `main` for the production branch. Leave the build command blank. Set the deploy command to `pnpm run deploy` to build, migrate D1 and then deploy the Worker. Disable builds for other branches.
+4. Open `/admin` on your new Worker and select **Generate secrets**. Save the values offline and keep the tab open.
+5. In the Cloudflare dashboard, open your Worker and select **Settings → Variables and Secrets**. Add each name and value as a **Secret** and deploy.
+6. Return to **Check configuration** and create your blog. Remove `INKHERON_SETUP_KEY` from the Worker afterwards. Keep `OPAQUE_SERVER_SETUP` unchanged.
 
-1. Open `/admin` on your new Worker and select **Generate secrets**. Save the values offline and keep the tab open.
-2. In the Cloudflare dashboard, open your Worker and select **Settings → Variables and Secrets**. Add each name and value as a **Secret** and deploy.
-3. Return to **Check configuration** and create your blog. Remove `INKHERON_SETUP_KEY` from the Worker afterwards. Keep `OPAQUE_SERVER_SETUP` unchanged.
+## Update your blog
+
+1. Review the [changelog](CHANGELOG.md) and export an encrypted backup in **Settings → Data**.
+2. Select `main` in your GitHub fork and click **Sync fork → Update branch**. If GitHub reports conflicts, review and preserve your configuration changes.
+3. Check the deployment in Cloudflare. After it succeeds, check your articles, images and dashboard. **Settings → Advanced** shows the commit and build time for Workers Builds.
+
+Syncing updates the application and triggers pending migrations. Keep the same D1, R2 and Worker secrets.
+Customize branding and footer attribution in the dashboard to keep your fork easy to sync.
+If you started from an independent clone, check that GitHub recognizes the repository as a fork first.
 
 ## Run locally
 
@@ -80,6 +93,8 @@ publication of each post applies the pattern and preserves previous URLs.
 ## Manage the blog
 
 Open **Admin dashboard** next to RSS in the footer to return to `/admin`.
+The default **Built with InkHeron** link points to the project repository.
+Clear the checkbox under **Settings → Site** and save to hide the credit.
 
 Enable **Show translation tools on this device** under **Settings → Advanced**
 to create a second language version from the post or page list.
