@@ -424,4 +424,28 @@ test('start writing on a single-language site and opt in to translations', async
     await page.locator('article summary').click()
     await expect(page.locator('article details p')).toContainText('1 毫升')
   })
+  await test.step('keep the published title and date readable across screen sizes', async () => {
+    await page.goto('/zh-CN/')
+    const story = page.getByRole('link', {
+      name: '窗边的第一场雨',
+      exact: true,
+    })
+    await expect(story.locator('span')).toHaveText(['#观察笔记', '#雨'])
+    await expect(story.locator('p')).toContainText('一场小雨')
+    const layout = () =>
+      story.evaluate(el => {
+        const date = el.querySelector('time')!.getBoundingClientRect()
+        const title = el.querySelector('h2')!.getBoundingClientRect()
+        return {
+          above: date.bottom <= title.top,
+          beside: date.right <= title.left,
+          overflow: document.documentElement.scrollWidth > window.innerWidth,
+        }
+      })
+    await page.setViewportSize({ width: 320, height: 640 })
+    expect(await layout()).toMatchObject({ above: true, overflow: false })
+    await page.setViewportSize({ width: 1280, height: 850 })
+    expect(await layout()).toMatchObject({ beside: true, overflow: false })
+    await page.screenshot({ path: testInfo.outputPath('home-zh.png') })
+  })
 })

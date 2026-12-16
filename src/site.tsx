@@ -442,6 +442,7 @@ function Paper({
                 )
               const stamp = year(item.published_at)
               const firstOfYear = !i || stamp !== year(list[i - 1].published_at)
+              const tags = splitTags(item.tags ?? '').slice(0, 2)
               return (
                 <a
                   key={item.path}
@@ -450,14 +451,17 @@ function Paper({
                   href={item.path}
                   className='post story'
                 >
-                  <h2 id={'title-' + item.id}>{item.title}</h2>
-                  {item.description?.trim() && <p>{item.description}</p>}
-                  <div className='storyMeta'>
-                    {dateLabel}
-                    {item.tags &&
-                      splitTags(item.tags)
-                        .slice(0, 2)
-                        .map((tag, index) => <span key={index}>#{tag}</span>)}
+                  {dateLabel}
+                  <div>
+                    <h2 id={'title-' + item.id}>{item.title}</h2>
+                    {item.description?.trim() && <p>{item.description}</p>}
+                    {tags.length > 0 && (
+                      <div className='storyTags'>
+                        {tags.map((tag, index) => (
+                          <span key={index}>#{tag}</span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </a>
               )
