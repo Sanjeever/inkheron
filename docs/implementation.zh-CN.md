@@ -16,6 +16,10 @@ R2 保持私有，让图片与引用它的页面遵循相同的权限检查。
 [后台路由](../src/routes/admin.tsx)在服务端渲染启动界面，
 由浏览器加载管理界面、编辑器和导入工具。后台使用完整路由，浏览器前进和后退可以回到编辑器或指定设置页。
 
+阅读页在渲染前完成数据加载，后台首屏为静态启动界面。[Worker](../src/server.ts)
+使用 TanStack Start 的整页渲染器，省去逐块合并水合脚本的开销。HTML 在渲染完成后一次发出，
+引入延迟加载数据或服务端 Suspense 时需重新评估缓冲成本。
+
 ## 本地开发
 
 Node.js 版本参照 [CI](../.github/workflows/verify.yml)，pnpm 版本见 [package.json](../package.json)。

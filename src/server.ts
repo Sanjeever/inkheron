@@ -1,4 +1,8 @@
-import handler from '@tanstack/react-start/server-entry'
+import {
+  createServerEntry,
+  createStartHandler,
+  defaultRenderHandler,
+} from '@tanstack/react-start/server'
 import { download, manageMedia } from './server/media'
 import { z } from 'zod'
 import { auth, checkOrigin, HttpError, json, signedIn } from './server/auth'
@@ -13,6 +17,11 @@ import { locale } from './shared/content'
 import { prefix } from './shared/paths'
 import { backup } from './server/backup'
 import { importDrafts } from './server/imports'
+
+// 路由加载完成后页面数据已齐备，直接生成完整文档，避免逐块合并水合脚本。
+const handler = createServerEntry({
+  fetch: createStartHandler(defaultRenderHandler),
+})
 
 const xml = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')

@@ -22,6 +22,12 @@ screen on the server. Only the browser imports the dashboard, editor and
 import tools. The full router restores the editor or a specific settings tab
 from browser history.
 
+Route loaders finish before rendering, and the dashboard starts with a
+static loading screen. The [Worker](../src/server.ts) uses TanStack Start's
+full-document renderer to avoid merging hydration scripts into a stream of
+small chunks. This buffers the HTML until rendering completes. Revisit that
+trade-off if a route introduces deferred data or server-side Suspense.
+
 ## Local development
 
 Use the Node.js version in [CI](../.github/workflows/verify.yml) and the pnpm
