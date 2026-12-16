@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers'
-import { discoverable, listing, published } from './content'
+import { discoverable, listing, published } from './public-content'
 import type { Locale, PublicItem } from '../shared/content'
 export async function tags(
   lang: Locale,

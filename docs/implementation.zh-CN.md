@@ -61,7 +61,7 @@ D1 迁移成功后仍可能部署失败，回退 Worker 也不会撤销迁移，
 
 客户端 HTML 不可信，Worker 在发布时禁用原始 HTML，重新渲染 Markdown。
 历史版本、HTML、图片引用和当前发布指针在同一个 D1 批次中写入。
-版本保留数量和渲染结果大小限制见[发布逻辑](../src/server/content.ts)，草稿大小和链接规则见[共享校验](../src/shared/content.ts)。
+版本保留数量和渲染结果大小限制见[发布逻辑](../src/server/publication.ts)，草稿大小和链接规则见[共享校验](../src/shared/content.ts)。
 
 前台读取检查当前发布版本、发布时间、回收站状态和访问权限。搜索、标签、站点地图和订阅仅收录公开内容。
 旧地址保留给原语言版本，目标可访问时通过 308 直接跳转到当前地址。
@@ -77,7 +77,7 @@ D1 迁移成功后仍可能部署失败，回退 Worker 也不会撤销迁移，
 归档通过[覆盖索引](../migrations/0004_archive_title.sql)获取文章标题，避免逐篇读取存放 Markdown 的数据页。
 搜索用 FTS5 三字符索引做字面量查询，再按当前修订查找译本。
 一到两个字符的搜索词直接在可见修订中匹配子串，避免逐篇扫描全文索引。
-[搜索和列表](../src/server/content.ts) 即使命中索引也要核对语言和访问权限。
+[搜索和列表](../src/server/public-content.ts) 即使命中索引也要核对语言和访问权限。
 [阅读页路由](../src/routes/$.tsx) 为公开文章输出规范链接、社交分享信息及其他公开译文的地址。
 
 [可视化编辑器](../src/client/visual-document.ts) 与发布流程共用 [Markdown 扩展](../src/shared/markdown-extensions.ts)。

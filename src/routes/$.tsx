@@ -29,7 +29,7 @@ const loadSite = createServerFn({ method: 'GET' })
       archivePosts,
       articleLinks,
       previousCursor,
-    } = await import('../server/content')
+    } = await import('../server/public-content')
     const group = /^\/(?:en\/|zh-CN\/)?tags(?:\/([a-f0-9]+))?$/.exec(data)
     if (!group && !/^(?:\/(?:en|zh-CN))?(?:\/(?:archive)?)?$/.test(data)) {
       const result = await readPublic(data, origin)

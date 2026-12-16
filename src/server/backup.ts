@@ -11,7 +11,7 @@ import {
   restorePlan,
 } from '../shared/archive'
 import { HttpError, json } from './http'
-import { renderRevision } from './content'
+import { renderRevision } from './publication'
 import { profileColumns, decodeSite, type SiteRow } from './site'
 import { readImage } from './media'
 

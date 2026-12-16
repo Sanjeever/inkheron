@@ -80,7 +80,7 @@ HTTP 409 so another session cannot silently overwrite newer work.
 
 The Worker renders Markdown with raw HTML disabled because client HTML is
 untrusted. A single D1 batch publishes the revision, HTML, image references
-and current pointer together. See the [publication code](../src/server/content.ts)
+and current pointer together. See the [publication code](../src/server/publication.ts)
 for retention and render limits and the [shared schemas](../src/shared/content.ts)
 for draft limits and permalink rules.
 
@@ -106,7 +106,7 @@ lets D1 read published titles without fetching the Markdown for every revision.
 Search looks up quoted FTS5 trigram hits by
 current revision. For one or two characters it matches substrings directly
 in the visible revisions to avoid rescanning the full-text index for each post.
-[Search and listings](../src/server/content.ts)
+[Search and listings](../src/server/public-content.ts)
 check language and visibility even when an index already contains the text.
 Public articles expose canonical URLs, social metadata and alternates for
 public translations through the [reading route](../src/routes/$.tsx).

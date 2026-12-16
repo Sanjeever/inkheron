@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:workers'
 import { z } from 'zod'
 import { draft, pathFor, slugify } from '../shared/content'
-import { readSite, save } from './content'
+import { readSite } from './site'
+import { save } from './drafts'
 import { HttpError, json } from './http'
 const info = draft
   .pick({

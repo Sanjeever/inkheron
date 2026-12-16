@@ -7,13 +7,9 @@ import { download, manageMedia } from './server/media'
 import { z } from 'zod'
 import { auth, checkOrigin, signedIn } from './server/auth'
 import { HttpError, json } from './server/http'
-import {
-  manage,
-  feedPosts,
-  readSite,
-  searchPublic,
-  sitemapPaths,
-} from './server/content'
+import { manage } from './server/content'
+import { readSite } from './server/site'
+import { feedPosts, searchPublic, sitemapPaths } from './server/public-content'
 import { locale } from './shared/content'
 import { prefix } from './shared/paths'
 import { backup } from './server/backup'
