@@ -125,7 +125,11 @@ test('install, sign in, publish a revision and restrict its image', async ({
       },
     ])
     await expect(page.getByRole('alert')).toContainText('broken.png')
-    await page.getByRole('button', { name: 'screen.png' }).click()
+    const thumbnail = page.getByRole('button', { name: 'screen.png' })
+    await thumbnail.press('Enter')
+    await page.getByRole('button', { name: 'Collapse' }).press('Enter')
+    await expect(thumbnail).toBeFocused()
+    await thumbnail.press('Enter')
     await expect(page.getByText('No references')).toBeVisible()
     page.once('dialog', d => d.accept())
     await page.getByRole('button', { name: 'Delete', exact: true }).click()

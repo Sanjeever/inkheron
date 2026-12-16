@@ -175,6 +175,7 @@ export default function Editor({
   )
   const [onDevice, markOnDevice] = useState(!!local)
   const [copied, setCopied] = useState(false)
+  const copyLabel = t('复制链接', 'Copy link')
   const published =
     !changed && !!meta.path && meta.published_version === data.version
   const livePath =
@@ -885,7 +886,8 @@ export default function Editor({
           {published ? (
             livePath && (
               <button
-                className='secondary'
+                className='secondary copyAction'
+                data-label={copyLabel}
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(
@@ -902,7 +904,7 @@ export default function Editor({
                   }
                 }}
               >
-                {copied ? t('已复制', 'Copied') : t('复制链接', 'Copy link')}
+                <span>{copied ? t('已复制', 'Copied') : copyLabel}</span>
               </button>
             )
           ) : (

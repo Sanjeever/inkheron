@@ -27,6 +27,8 @@ export default function Library({
   const [copied, copy] = useState(false)
   const [loading, load] = useState(true)
   const detail = useRef<HTMLElement>(null)
+  const returnTo = useRef<string | null>(null)
+  const copyLabel = t('复制 Markdown', 'Copy Markdown')
   const { offset, page, size } = usePager(154, 360, 428, true)
   const { offset: start, page: move, size: refSize } = usePager(38, 538, 570)
   const [query, search] = useState('')
@@ -169,7 +171,8 @@ export default function Library({
               </button>
             ) : (
               <button
-                className='secondary'
+                className='secondary copyAction'
+                data-label={copyLabel}
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(
@@ -181,9 +184,7 @@ export default function Library({
                   }
                 }}
               >
-                {copied
-                  ? t('已复制', 'Copied')
-                  : t('复制 Markdown', 'Copy Markdown')}
+                <span>{copied ? t('已复制', 'Copied') : copyLabel}</span>
               </button>
             )}
             <button
@@ -196,7 +197,12 @@ export default function Library({
             >
               {t('删除', 'Delete')}
             </button>
-            <button onClick={() => select(undefined)}>
+            <button
+              onClick={() => {
+                returnTo.current = selected.id
+                select(undefined)
+              }}
+            >
               {t('收起', 'Collapse')}
             </button>
           </div>
@@ -246,6 +252,12 @@ export default function Library({
             {images.slice(0, size).map(item => (
               <button
                 key={item.id}
+                ref={button => {
+                  if (button && returnTo.current === item.id) {
+                    returnTo.current = null
+                    button.focus()
+                  }
+                }}
                 disabled={!!busy}
                 onClick={() => {
                   fail('')

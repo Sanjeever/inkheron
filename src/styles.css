@@ -129,6 +129,17 @@ a:hover {
   background: var(--surface);
   color: var(--fg);
 }
+.copyAction {
+  display: inline-grid;
+}
+.copyAction::before,
+.copyAction > span {
+  grid-area: 1 / 1;
+}
+.copyAction::before {
+  content: attr(data-label);
+  visibility: hidden;
+}
 .logo {
   font-size: 19px;
   font-weight: 620;
