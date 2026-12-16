@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- Narrow admin lists show full filter labels. Import and export actions align in Data settings.
 - Article tags wrap closer to the author and date. Scrolling long lines of code keeps the copy button clear of the text. Reading settings scroll independently in short windows.
 - Captioned images no longer add blank lines in the visual editor.
 - Editor menus stay within the viewport and settings remain accessible when the publish button wraps. Escape closes the topmost menu first.

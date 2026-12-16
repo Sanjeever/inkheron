@@ -503,6 +503,12 @@ p[role='alert'] {
 .settingsBody {
   max-width: 560px;
 }
+.settingsBody .stack > a.row,
+.account > button.row {
+  align-self: start;
+  min-height: 32px;
+  color: var(--accent);
+}
 .menuEntry {
   display: flex;
   align-items: center;
@@ -599,13 +605,21 @@ p[role='alert'] {
   pointer-events: none;
   color: var(--muted);
 }
-@container (max-width: 550px) {
+@container (max-width: 640px) {
   .listTools .filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-wrap: wrap;
   }
   .listTools .searchField {
-    grid-column: 1/-1;
+    flex-basis: 100%;
+  }
+  .listTools .selectField {
+    flex: auto;
+  }
+  .listTools select {
+    padding-inline: 9px 27px;
+  }
+  .listTools .selectField svg {
+    margin-right: 7px;
   }
 }
 input[type='checkbox'][role='switch'] {
@@ -654,7 +668,8 @@ input[type='checkbox']:disabled,
 label.row:has(> input:disabled) {
   cursor: default;
 }
-.library {
+.library,
+.dashboard main > .account {
   margin-top: 26px;
 }
 .panel .library {
@@ -2452,6 +2467,7 @@ html:has(dialog:modal) {
   }
   .bulkActions {
     display: grid;
+    align-content: center;
     grid-template-columns: 1fr auto;
     font-size: 13px;
   }
