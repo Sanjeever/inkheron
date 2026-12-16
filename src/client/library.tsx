@@ -120,7 +120,7 @@ export default function Library({
     }
   }
   return (
-    <section className='stack library'>
+    <section className='library mt-6.5 flex flex-col gap-[17px]'>
       {!selected && (
         <>
           <FilePicker
@@ -131,7 +131,7 @@ export default function Library({
           />
           <input
             type='search'
-            className='filter'
+            className='my-1 max-w-80'
             maxLength={255}
             disabled={!!busy}
             aria-label={t('文件名', 'File name')}
@@ -152,11 +152,11 @@ export default function Library({
           key={selected.id}
           ref={detail}
           tabIndex={-1}
-          className='stack mediaDetail'
+          className='library__detail flex scroll-mt-19 flex-col gap-[17px] py-3'
         >
           <a href={'/media/' + selected.id} target='_blank' rel='noreferrer'>
             <img
-              className='fullImage'
+              className='max-h-[min(32vh,260px)] max-w-full object-contain'
               src={'/media/' + selected.id}
               alt={selected.name}
             />
@@ -164,7 +164,7 @@ export default function Library({
           <strong>
             {selected.name} · {Math.ceil(selected.size / 1024)} KB
           </strong>
-          <div className='row wrap'>
+          <div className='library__actions flex flex-wrap items-center gap-2.5'>
             {choose ? (
               <button
                 className='button button--primary'
@@ -251,10 +251,14 @@ export default function Library({
                   : t('暂无图片', 'No images yet')}
             </p>
           )}
-          <div className='gallery' aria-busy={loading}>
+          <div
+            className='library__gallery grid grid-cols-2 gap-3.5 min-[600px]:grid-cols-3 min-[940px]:grid-cols-4 min-[1150px]:grid-cols-5'
+            aria-busy={loading}
+          >
             {images.slice(0, size).map(item => (
               <button
                 key={item.id}
+                className='grid content-start justify-stretch text-left wrap-anywhere'
                 ref={button => {
                   if (button && returnTo.current === item.id) {
                     returnTo.current = null
@@ -269,8 +273,15 @@ export default function Library({
                   select(item)
                 }}
               >
-                <img loading='lazy' src={'/media/' + item.id} alt='' />
-                <span title={item.name}>{item.name}</span>
+                <img
+                  className='h-27 w-full rounded-[7px] bg-surface object-cover'
+                  loading='lazy'
+                  src={'/media/' + item.id}
+                  alt=''
+                />
+                <span className='truncate' title={item.name}>
+                  {item.name}
+                </span>
               </button>
             ))}
           </div>

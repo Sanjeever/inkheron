@@ -27,7 +27,7 @@ export function FilePicker({
   }
   return (
     <div
-      className='filePicker'
+      className='file-picker flex flex-wrap items-center gap-x-4.5 gap-y-3 rounded-[9px] border border-dashed bg-surface p-5.5 data-[dragging=true]:bg-selected'
       data-dragging={dragging}
       onDragOver={event => {
         if (!event.dataTransfer.types.includes('Files')) return
@@ -48,7 +48,7 @@ export function FilePicker({
       <button
         type='button'
         disabled={!!busy}
-        className='button button--primary'
+        className='button button--primary min-h-10'
         onClick={() => input.current?.click()}
       >
         <Icon size={16} aria-hidden='true' />

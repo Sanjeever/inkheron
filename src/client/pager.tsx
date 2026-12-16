@@ -56,7 +56,7 @@ export function Pager({
   const t = words(lang)
   if (!offset && !more) return null
   return (
-    <div className='pager row between'>
+    <div className='flex items-center justify-between gap-2.5 pt-2 text-[13px] [&>button]:min-h-9 [&>button]:text-accent'>
       <button
         type='button'
         disabled={!offset}

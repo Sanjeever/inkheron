@@ -138,11 +138,16 @@ export function EntryList({
         query ||
         filter !== 'all' ||
         offset > 0) && (
-        <div className='listTools'>
-          <div className='row filters'>
-            <div className='searchField'>
-              <Search size={16} aria-hidden />
+        <div className='entry-tools @container mt-6 mb-3 grid *:col-start-1 *:row-start-1 *:min-h-10 *:min-w-0'>
+          <div className='entry-tools__filters flex items-center gap-2.5'>
+            <div className='entry-tools__search relative min-w-0 flex-[1_1_185px]'>
+              <Search
+                className='pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted'
+                size={16}
+                aria-hidden
+              />
               <input
+                className='pl-9'
                 maxLength={220}
                 type='search'
                 aria-label={label('search')}
@@ -199,7 +204,7 @@ export function EntryList({
             </Select>
           </div>
           {!!selected.length && (
-            <div className='row wrap bulkActions'>
+            <div className='entry-tools__bulk flex flex-wrap items-center gap-x-4 rounded-[7px] bg-selected px-3 text-accent'>
               <button onClick={() => select(visible.map(v => v.id))}>
                 {t('全选本页', 'Select page')} · {selected.length}
               </button>
@@ -229,8 +234,14 @@ export function EntryList({
         </div>
       )}
       {localItems.map(d => (
-        <div className='entry' key={d.id}>
-          <button className='entryTitle' onClick={() => openDraft(d.id)}>
+        <div
+          className='entry flex min-h-13 items-center gap-4 border-b border-line hover:bg-surface focus-within:bg-surface max-[761px]:gap-1.5'
+          key={d.id}
+        >
+          <button
+            className='entry__title line-clamp-2 flex-1 justify-start text-left font-[510] wrap-anywhere'
+            onClick={() => openDraft(d.id)}
+          >
             {d.title || t('未命名', 'Untitled')}
           </button>
           <small>{t('仅本机', 'On device')}</small>
@@ -271,8 +282,11 @@ export function EntryList({
               ? 'edited'
               : 'published'
         return (
-          <div className='entry postEntry' key={d.id}>
-            <label className='entryCheck'>
+          <div
+            className='entry entry--post flex min-h-13 items-center border-b border-line pr-1 hover:bg-surface focus-within:bg-surface max-[1150px]:min-h-16 max-[761px]:pr-0'
+            key={d.id}
+          >
+            <label className='w-[42px] flex-none cursor-pointer place-items-center self-stretch max-[761px]:-ml-2 max-[761px]:w-9'>
               <input
                 type='checkbox'
                 aria-label={t('选择 ', 'Select ') + (d.title || d.slug || d.id)}
@@ -287,29 +301,35 @@ export function EntryList({
               />
             </label>
             <button
-              className='entryOpen'
+              className='entry__open min-w-0 flex-1 self-stretch rounded-control text-left -outline-offset-2 focus-visible:text-accent disabled:opacity-100'
               aria-labelledby={'title-' + d.id}
               aria-describedby={'meta-' + d.id}
               title={d.title || d.slug}
               disabled={!!d.trashed_at}
               onClick={() => openDraft(d.id)}
             >
-              <span className='entryTitle' id={'title-' + d.id}>
+              <span
+                className='entry__title line-clamp-2 flex-1 justify-start text-left font-[510] wrap-anywhere'
+                id={'title-' + d.id}
+              >
                 {d.title || d.slug || t('未命名', 'Untitled')}
               </span>
-              <span className='entryMeta' id={'meta-' + d.id}>
+              <span
+                className='entry__meta grid items-center gap-2.5 tabular-nums'
+                id={'meta-' + d.id}
+              >
                 {showLanguages && (
                   <small lang={d.locale}>
                     {d.locale === 'en' ? 'English' : '中文'}
                   </small>
                 )}
-                <small
-                  className='entryAccess'
-                  title={t('访问权限', 'Visibility')}
-                >
+                <small title={t('访问权限', 'Visibility')}>
                   {d.path ? access[d.visibility] : t('仅作者', 'Author only')}
                 </small>
-                <small className='entryState' data-state={state}>
+                <small
+                  className='entry__state flex items-center gap-[7px] font-medium text-fg'
+                  data-state={state}
+                >
                   {label(state)}
                 </small>
                 <small>
@@ -321,7 +341,7 @@ export function EntryList({
                 </small>
               </span>
             </button>
-            <div className='entryActions'>
+            <div className='entry__actions flex w-16 justify-end text-muted max-[1150px]:w-auto'>
               {showLanguages && !d.trashed_at && !d.translated && (
                 <button
                   className='button button--icon'

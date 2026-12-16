@@ -68,7 +68,7 @@
   max-height: 32vh;
   overflow: auto;
 }
-:is(.entry, .account, .mediaDetail)
+:is(.entry, .account, .library__detail)
   button.button--danger:where(:not(.button--icon, .button--secondary)) {
   border-radius: var(--radius);
   min-height: 36px;

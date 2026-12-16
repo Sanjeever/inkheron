@@ -137,7 +137,7 @@ export async function checkListings(
     await page.getByRole('button', { name: /全选本页/ }).click()
     await fitsScreen(page)
     await page.getByRole('button', { name: '取消' }).click()
-    const titles = page.locator('.entryTitle')
+    const titles = page.locator('.entry__title')
     const first = await titles.allTextContents()
     await page.getByRole('button', { name: '下一页' }).click()
     await expect

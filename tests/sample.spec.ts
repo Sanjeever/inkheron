@@ -93,7 +93,7 @@ test('start writing on a single-language site and opt in to translations', async
   await expect(post).toBeVisible()
   const translate = page.getByRole('button', { name: 'Translate', exact: true })
   await expect(translate).toHaveCount(0)
-  await expect(page.locator('.entryState')).toHaveText(['Draft'])
+  await expect(page.locator('.entry__state')).toHaveText(['Draft'])
   expect(await (await request.get('/')).text()).not.toContain(
     'Rain at the window'
   )

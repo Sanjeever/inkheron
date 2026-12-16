@@ -154,13 +154,13 @@ test('import bilingual articles and restore content and media to an empty site',
         return data
       })
       await page
-        .locator('.filePicker')
+        .locator('.file-picker')
         .dispatchEvent('dragover', { dataTransfer })
-      await expect(page.locator('.filePicker')).toHaveAttribute(
+      await expect(page.locator('.file-picker')).toHaveAttribute(
         'data-dragging',
         'true'
       )
-      await page.locator('.filePicker').dispatchEvent('drop', { dataTransfer })
+      await page.locator('.file-picker').dispatchEvent('drop', { dataTransfer })
       await dataTransfer.dispose()
       await page.getByLabel(/导入后公开发布/).check()
       await expect(page.locator('.imports [role=status]')).toContainText(

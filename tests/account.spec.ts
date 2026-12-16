@@ -10,7 +10,7 @@ test('install the site, navigate the dashboard and recover the account', async (
   expect((await request.get('/api/v1/posts')).status()).toBe(401)
   const { password, newPost } = await installSite(page)
   const origin = new URL(page.url()).origin
-  await expect(page.locator('.filters')).toHaveCount(0)
+  await expect(page.locator('.entry-tools__filters')).toHaveCount(0)
   await expect(page.locator('#admin-nav a')).toHaveText([
     'Posts',
     'Pages',
