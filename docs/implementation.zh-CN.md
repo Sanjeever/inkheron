@@ -135,7 +135,8 @@ D1 和加密备份保留旧评论、独立图标引用和链接模板，便于�
 已有 `.dev.vars` 时跳过密钥初始化。[Playwright](../playwright.config.ts) 用独立的本地 Worker 验证发布、恢复和示例初始化。
 设置 `PLAYWRIGHT_CHANNEL=chrome` 可使用已安装的 Chrome。设置 `INKHERON_SAMPLE` 为不含敏感信息的长篇 Markdown 文件路径可替换生成的测试文章。
 
-[发布测试](../tests/publishing.spec.ts) 检查阅读页脚本的 gzip 体积和长文在 HTML 中出现的次数。
+[发布测试](../tests/reading-checks.ts) 检查阅读页脚本的 gzip 体积。
+[阅读测试](../tests/reader.spec.ts) 检查长文在 HTML 中出现的次数。
 本地测试无法推算托管费用。应在预发布环境测量普通阅读（CPU p95 目标 5ms）、长文、登录和发布的 CPU 时间。
 结合 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)、[D1 读写与存储](https://developers.cloudflare.com/d1/platform/pricing/)
 和 [R2 操作量](https://developers.cloudflare.com/r2/pricing/) 评估成本。即使图片命中缓存，仍需读取 D1 判断权限。

@@ -192,8 +192,9 @@ local Workers for publishing, restore and sample setup. Set `PLAYWRIGHT_CHANNEL=
 to use installed Chrome. Set `INKHERON_SAMPLE` to a non-sensitive long Markdown
 file to override the generated article.
 
-The [publishing test](../tests/publishing.spec.ts) enforces a gzip budget for
-reading scripts and checks that long article text occurs once in HTML.
+The [publishing checks](../tests/reading-checks.ts) enforce a gzip budget for
+reading scripts. The [reader test](../tests/reader.spec.ts) checks that long
+article text occurs once in HTML.
 Local tests cannot predict hosting cost. In staging, measure CPU for ordinary
 reads (target p95 of 5 ms), long posts, sign-in and publishing. Check
 [Worker limits](https://developers.cloudflare.com/workers/platform/limits/),

@@ -19,7 +19,7 @@ export default defineConfig({
     locale: 'en-US',
     viewport: { width: 1280, height: 850 },
   },
-  webServer: [8796, 8798, 8799].map(port => {
+  webServer: [8796, 8798, 8799, 8800, 8801, 8802, 8803].map(port => {
     const directory = '.wrangler/test-' + randomUUID()
     return {
       command:
