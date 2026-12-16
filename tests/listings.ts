@@ -74,7 +74,7 @@ export async function checkListings(
     await expect(reader.locator('#archive')).not.toContainText(
       'Notes from the coast'
     )
-    await expect(reader.locator('.archiveYears a')).toHaveText([
+    await expect(reader.locator('.archive__years a')).toHaveText([
       '2020 (1)',
       '2018 (15)',
     ])

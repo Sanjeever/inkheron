@@ -53,7 +53,7 @@ export function PublicSite({ data }: { data: SiteData | null }) {
   if (!data)
     return (
       <main className='grid min-h-svh place-items-center px-6 py-17'>
-        <div className='stack welcome'>
+        <div className='welcome flex flex-col items-center gap-7.5 text-center'>
           <Logo />
           <h1>{t('从第一篇文章开始', 'Start your publication')}</h1>
           <a href='/admin' className='button button--primary'>
@@ -155,12 +155,12 @@ function Paper({
   }, [lang, article])
   return (
     <div className='reader' lang={lang}>
-      <header className='mast'>
+      <header className='mast relative m-auto grid max-w-[1180px] grid-cols-[auto_minmax(0,1fr)_74px_auto] items-center border-b border-line px-8 py-4'>
         <a className='logo' href={base + '/'} aria-current={current('/')}>
           <img src={siteIcon(site.logo_id)} width='26' height='26' alt='' />
-          <span>{site.name}</span>
+          <span className='max-[1141px]:line-clamp-2'>{site.name}</span>
         </a>
-        <div className='readerTools row'>
+        <div className='mast__tools col-start-3 row-start-1 mr-1 flex items-center justify-end gap-1 text-muted'>
           <button
             className='button button--icon'
             aria-label={t('搜索', 'Search')}
@@ -174,7 +174,7 @@ function Paper({
           )}
         </div>
         <div
-          className='siteMenu'
+          className='contents'
           onKeyDown={event => {
             if (event.key === 'Escape') closeMenu()
           }}
@@ -192,9 +192,10 @@ function Paper({
           <nav
             ref={navigation}
             id='site-nav'
+            className='contents'
             aria-label={t('主导航', 'Main navigation')}
           >
-            <div className='menuLinks'>
+            <div className='mast__links col-start-2 row-start-1 flex flex-wrap justify-end gap-x-4.5 gap-y-1 pr-4 pl-5.5 text-muted'>
               <a href={base + '/archive'} aria-current={current('/archive')}>
                 {t('归档', 'Archive')}
               </a>
@@ -213,7 +214,7 @@ function Paper({
                 </a>
               ))}
             </div>
-            <div className='siteOptions row'>
+            <div className='mast__options col-start-4 row-start-1 flex items-center gap-1 text-muted'>
               {switchTo && (
                 <a
                   href={switchTo}
@@ -229,17 +230,27 @@ function Paper({
           </nav>
         </div>
       </header>
-      <main className='paper' data-width={article ? reading.width : undefined}>
+      <main
+        className='paper relative mx-auto mt-[clamp(32px,5vw,68px)] max-w-[754px] px-6 wrap-anywhere max-[761px]:px-5'
+        data-width={article ? reading.width : undefined}
+      >
         {article ? (
           <>
             <h1>{article.title}</h1>
-            <div className='byline'>
-              <span>{site.author}</span>
-              <time dateTime={new Date(article.published_at).toISOString()}>
+            <div className='byline mt-4 mb-8 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-6 wrap-anywhere text-[13px] text-muted'>
+              <span className='font-[550] text-fg'>{site.author}</span>
+              <time
+                className='tabular-nums'
+                dateTime={new Date(article.published_at).toISOString()}
+              >
                 {date(article.published_at)}
               </time>
               {Array.from(new Set(splitTags(article.tags))).map(s => (
-                <a key={s} href={base + '/tags/' + groupKey(s)}>
+                <a
+                  className='text-accent hover:underline hover:underline-offset-[3px]'
+                  key={s}
+                  href={base + '/tags/' + groupKey(s)}
+                >
                   #{s}
                 </a>
               ))}
@@ -291,9 +302,10 @@ function Paper({
               {group?.title ?? site.name}
             </h1>
             {home && !before && (site.bio || site.avatar_id) && (
-              <section className='byline row'>
+              <section className='byline flex items-center gap-4 border-b border-line pb-6.5 text-[15px] wrap-anywhere text-muted'>
                 {site.avatar_id && (
                   <img
+                    className='flex-none rounded-full object-cover'
                     src={siteIcon(site.avatar_id)}
                     width={56}
                     height={56}
@@ -301,15 +313,21 @@ function Paper({
                   />
                 )}
                 <div>
-                  <strong>{site.author}</strong>
-                  {site.bio && <p>{site.bio}</p>}
+                  <strong className='font-serif text-[20px] leading-[1.4] font-semibold text-fg'>
+                    {site.author}
+                  </strong>
+                  {site.bio && (
+                    <p className='mt-1 leading-[1.65] whitespace-pre-line'>
+                      {site.bio}
+                    </p>
+                  )}
                 </div>
               </section>
             )}
             {group?.entries?.map(item => (
               <a
                 key={item.name}
-                className='post index'
+                className='post post--index'
                 href={base + path + '/' + groupKey(item.name)}
               >
                 <h3>{item.name}</h3>
@@ -329,7 +347,11 @@ function Paper({
               )
               if (!year)
                 return (
-                  <a key={item.path} href={item.path} className='post index'>
+                  <a
+                    key={item.path}
+                    href={item.path}
+                    className='post post--index'
+                  >
                     <h3>{item.title}</h3>
                     {dateLabel}
                   </a>
@@ -343,14 +365,18 @@ function Paper({
                   id={firstOfYear ? 'year-' + stamp : undefined}
                   aria-labelledby={'title-' + item.id}
                   href={item.path}
-                  className='post story'
+                  className='post post--story grid scroll-mt-6 items-baseline gap-x-6 gap-y-1.5 py-[clamp(22px,3vw,32px)] min-[720px]:grid-cols-[124px_minmax(0,1fr)]'
                 >
                   {dateLabel}
                   <div>
                     <h2 id={'title-' + item.id}>{item.title}</h2>
-                    {item.description?.trim() && <p>{item.description}</p>}
+                    {item.description?.trim() && (
+                      <p className='mt-[9px] line-clamp-3 text-pretty'>
+                        {item.description}
+                      </p>
+                    )}
                     {tags.length > 0 && (
-                      <div className='storyTags'>
+                      <div className='mt-3 flex flex-wrap gap-x-3 gap-y-[3px] text-[13px] text-muted'>
                         {tags.map((tag, index) => (
                           <span key={index}>#{tag}</span>
                         ))}
@@ -362,17 +388,25 @@ function Paper({
             })}
             {(next || before) && (
               <nav
-                className='readerPages row'
+                className='paper__pages mt-6.5 flex items-center gap-2.5 text-[13px] text-muted'
                 aria-label={t('分页', 'Pagination')}
               >
                 {before && (
-                  <a rel='prev' href={prev ? '?before=' + prev : base + path}>
+                  <a
+                    className='inline-flex min-h-10 items-center gap-1.5'
+                    rel='prev'
+                    href={prev ? '?before=' + prev : base + path}
+                  >
                     <ArrowLeft size={14} />
                     {t('上一页', 'Previous page')}
                   </a>
                 )}
                 {next && (
-                  <a rel='next' href={'?before=' + next}>
+                  <a
+                    className='ml-auto inline-flex min-h-10 items-center gap-1.5'
+                    rel='next'
+                    href={'?before=' + next}
+                  >
                     {t('下一页', 'Next page')}
                     <ArrowRight size={14} />
                   </a>
@@ -381,14 +415,19 @@ function Paper({
             )}
           </>
         )}
-        <footer className='row between'>
-          <div className='row wrap'>
+        <footer className='mt-[86px] flex flex-wrap items-center justify-between gap-2.5 border-t border-line pt-6 pb-13 wrap-anywhere'>
+          <div className='flex flex-wrap items-center gap-2.5'>
             <span>
               {site.footer || '© ' + site.author}
               {site.show_attribution === 1 && (
-                <span className='attribution'>
+                <span className='whitespace-nowrap'>
                   {t(' · 使用 ', ' · Built with ')}
-                  <a href='https://github.com/Sanjeever/inkheron'>InkHeron</a>
+                  <a
+                    className='underline underline-offset-[3px]'
+                    href='https://github.com/Sanjeever/inkheron'
+                  >
+                    InkHeron
+                  </a>
                   {t(' 构建', '')}
                 </span>
               )}
@@ -401,7 +440,7 @@ function Paper({
               ) : null
             )}
           </div>
-          <div className='row'>
+          <div className='flex items-center gap-2.5'>
             <a
               className='button button--icon'
               href='/admin'

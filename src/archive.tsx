@@ -33,11 +33,11 @@ export function Archive({
     <div id='archive'>
       {years.size > 1 && (
         <nav
-          className='archiveYears row'
+          className='archive__years mt-4.5 flex flex-wrap items-center gap-x-4.5 gap-y-1'
           aria-label={t('按年份跳转', 'Jump to year')}
         >
           {Array.from(years, ([key, posts]) => (
-            <a href={'#year-' + key} key={key}>
+            <a className='py-1.5 tabular-nums' href={'#year-' + key} key={key}>
               {key} <small>({posts.length})</small>
             </a>
           ))}
@@ -50,12 +50,15 @@ export function Archive({
       )}
       {Array.from(years, ([key, posts]) => (
         <div key={key}>
-          <h2 className='year' id={'year-' + key}>
+          <h2
+            className='archive__year mt-9 mb-2 flex scroll-mt-22 items-center gap-4 font-serif text-[22px] leading-[1.3] font-semibold text-accent lining-nums tabular-nums after:h-px after:flex-1 after:bg-line'
+            id={'year-' + key}
+          >
             {key}
             <small>{posts.length}</small>
           </h2>
           {posts.map(post => (
-            <a key={post.path} href={post.path} className='post index'>
+            <a key={post.path} href={post.path} className='post post--index'>
               <h3>{post.title}</h3>
               <time dateTime={new Date(post.published_at).toISOString()}>
                 {date(post.published_at)}

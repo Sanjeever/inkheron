@@ -142,7 +142,7 @@ test('start writing on a single-language site and opt in to translations', async
       await (await request.get('/api/v1/auth/status')).text()
     ).not.toContain(about.id)
     const reader = await page.context().newPage()
-    const links = reader.locator('.menuLinks a')
+    const links = reader.locator('.mast__links a')
     await reader.goto('/')
     await expect(links).toHaveText(['Archive', 'Projects'])
     await expect(

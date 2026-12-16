@@ -43,7 +43,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 small,
-.byline,
 time,
 .editActions,
 footer {
@@ -68,9 +67,6 @@ p[role='alert'] {
   font-size: 14px;
   color: var(--alert);
   margin-block: 8px;
-}
-.wrap {
-  flex-wrap: wrap;
 }
 @media (prefers-reduced-motion: no-preference) {
   .dashboard main,
