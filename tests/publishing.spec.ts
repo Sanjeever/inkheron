@@ -183,11 +183,11 @@ test('publish and withdraw an illustrated post, then recover offline edits', asy
     await home.reload()
     await expect(home.locator('.mast .logo img')).toHaveAttribute(
       'src',
-      '/heron.svg'
+      '/leaf.svg'
     )
     await expect(home.locator('link[rel="icon"]')).toHaveAttribute(
       'href',
-      '/heron.svg'
+      '/leaf.svg'
     )
     await home.close()
     expect((await save(null, null)).ok()).toBe(true)

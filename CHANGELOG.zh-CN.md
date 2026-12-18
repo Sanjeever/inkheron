@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md)
 
+## [2026-12-18]
+
+### 变更
+
+- 首页将最新文章与植物拼贴并排展示。近期文章保留日期、标签和摘要，列表上方可直达完整归档。阅读页的浅色和深色主题采用暖纸色调与朱红点缀。
+- 未上传自定义 Logo 时，公开页面的页头和浏览器标签页默认使用叶片图标。
+
 ## [2026-12-16]
 
 ### 新增
@@ -59,5 +66,6 @@
 - 修改管理员密码、生成一次性恢复码和撤销登录会话。
 - 导出加密全站备份，包含草稿、历史版本、媒体、重定向、设置和评论，可在空站点恢复。
 
+[2026-12-18]: https://github.com/Sanjeever/inkheron/commits/main/?since=2026-12-18&until=2026-12-18
 [2026-12-16]: https://github.com/Sanjeever/inkheron/commits/main/?since=2026-12-16&until=2026-12-16
 [2026-12-15]: https://github.com/Sanjeever/inkheron/tree/775c6ce

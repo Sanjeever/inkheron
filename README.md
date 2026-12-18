@@ -35,7 +35,8 @@ on GitHub and the branch connected in Cloudflare.
 
 Select **Admin dashboard** next to RSS in the footer to open `/admin`.
 
-The homepage shows each post’s publication date and up to two tags. Add a
+The homepage pairs the latest post with a [botanical collage](public/herbarium.webp)
+and lists recent posts below. Each post shows its publication date and up to two tags. Add a
 **Description** in **Post settings** for a preview of up to three lines after
 publishing. The archive lists titles by year.
 

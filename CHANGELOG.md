@@ -2,6 +2,13 @@
 
 [简体中文](CHANGELOG.zh-CN.md)
 
+## [2026-12-18]
+
+### Changed
+
+- The homepage pairs the newest post with a botanical collage. Recent posts retain their dates, tags and descriptions, with a link to the full archive. Reading pages use a warm paper palette and vermilion accents in both themes.
+- Sites without a custom logo now use a leaf for the public header and browser tab.
+
 ## [2026-12-16]
 
 ### Added
@@ -59,5 +66,6 @@
 - Change the administrator password, generate a one-time recovery code and revoke sessions.
 - Export an encrypted site backup with drafts, revisions, media, redirects, settings and comments. Restore it to an empty site.
 
+[2026-12-18]: https://github.com/Sanjeever/inkheron/commits/main/?since=2026-12-18&until=2026-12-18
 [2026-12-16]: https://github.com/Sanjeever/inkheron/commits/main/?since=2026-12-16&until=2026-12-16
 [2026-12-15]: https://github.com/Sanjeever/inkheron/tree/775c6ce

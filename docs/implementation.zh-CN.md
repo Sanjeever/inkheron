@@ -85,7 +85,8 @@ D1 迁移成功后仍可能部署失败，回退 Worker 也不会撤销迁移，
 页面和图片对浏览器使用 `no-store`，Server-Timing 标记正文和图片缓存命中情况。
 同一张图片仍可通过其他有权限的引用访问，包括当前站点图标。
 
-首页按发布时间与语言版本 ID 分页，从当前发布版本读取摘要，无需加载 Markdown。完整归档按年份分组。
+首页按发布时间与语言版本 ID 分页，从当前发布版本读取摘要，无需加载 Markdown。第一页的最新文章配有[植物拼贴](../public/herbarium.webp)，素材来自三幅 CC0 作品，分别为 Mary Altha Nims 的《[木兰](https://clevelandart.org/art/1934.136)》、William Morris 的《[忍冬](https://clevelandart.org/art/1937.697)》和 Anna Atkins 的《[Scolopendrium Vulgare](https://clevelandart.org/art/1995.26)》。
+完整归档按年份分组。
 归档通过[覆盖索引](../migrations/0004_archive_title.sql)获取文章标题，避免逐篇读取存放 Markdown 的数据页。
 搜索用 FTS5 三字符索引做字面量查询，再按当前修订查找译本。
 一到两个字符的搜索词直接在可见修订中匹配子串，避免逐篇扫描全文索引。

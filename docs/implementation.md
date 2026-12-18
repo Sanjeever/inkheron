@@ -116,8 +116,13 @@ and media cache hits. A shared image stays accessible through any other
 authorized reference, including an active site icon.
 
 The home page paginates by publication time and translation ID. It reads
-descriptions from current published revisions without loading Markdown. The full
-archive groups posts by year. Its [covering index](../migrations/0004_archive_title.sql)
+descriptions from current published revisions without loading Markdown. The
+[homepage collage](../public/herbarium.webp) appears alongside the first post
+on page one. It combines three CC0 works, Mary Altha Nims’s
+[Magnolia](https://clevelandart.org/art/1934.136),
+William Morris’s [Honeysuckle](https://clevelandart.org/art/1937.697) and
+Anna Atkins’s [Scolopendrium Vulgare](https://clevelandart.org/art/1995.26).
+The full archive groups posts by year. Its [covering index](../migrations/0004_archive_title.sql)
 lets D1 read published titles without fetching the Markdown for every revision.
 Search looks up quoted FTS5 trigram hits by
 current revision. For one or two characters it matches substrings directly

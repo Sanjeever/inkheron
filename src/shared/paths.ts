@@ -8,7 +8,7 @@ export function orderedMenu(saved: MenuItem[], pages: MenuPage[]) {
   return entries
 }
 export function siteIcon(id: string | null) {
-  return id === null ? '/heron.svg' : '/media/' + id
+  return id === null ? '/leaf.svg' : '/media/' + id
 }
 export function prefix(lang: Locale, base: Locale) {
   return lang === base ? '' : lang === 'en' ? '/en' : '/zh-CN'

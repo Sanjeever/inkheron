@@ -444,22 +444,34 @@ test('start writing on a single-language site and opt in to translations', async
       name: '窗边的第一场雨',
       exact: true,
     })
-    await expect(story.locator('span')).toHaveText(['#观察笔记', '#雨'])
+    await expect(
+      story.getByText('观察笔记 · 雨', { exact: true })
+    ).toBeVisible()
     await expect(story.locator('p')).toContainText('一场小雨')
     const layout = () =>
       story.evaluate(el => {
         const date = el.querySelector('time')!.getBoundingClientRect()
         const title = el.querySelector('h2')!.getBoundingClientRect()
+        const cover = el.querySelector('img')!.getBoundingClientRect()
         return {
-          above: date.bottom <= title.top,
-          beside: date.right <= title.left,
+          dateAboveTitle: date.bottom <= title.top,
+          coverAboveDate: cover.bottom <= date.top,
+          coverBesideTitle: title.right <= cover.left,
           overflow: document.documentElement.scrollWidth > window.innerWidth,
         }
       })
     await page.setViewportSize({ width: 320, height: 640 })
-    expect(await layout()).toMatchObject({ above: true, overflow: false })
+    expect(await layout()).toMatchObject({
+      dateAboveTitle: true,
+      coverAboveDate: true,
+      overflow: false,
+    })
     await page.setViewportSize({ width: 1280, height: 850 })
-    expect(await layout()).toMatchObject({ beside: true, overflow: false })
+    expect(await layout()).toMatchObject({
+      dateAboveTitle: true,
+      coverBesideTitle: true,
+      overflow: false,
+    })
     await page.screenshot({ path: testInfo.outputPath('home-zh.png') })
     const published = await story.locator('time').getAttribute('datetime')
     await story.click()

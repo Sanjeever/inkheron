@@ -182,7 +182,7 @@ test('import bilingual articles and restore content and media to an empty site',
     await expect(
       page.getByRole('group', { name: '浏览器图标', exact: true })
     ).toHaveCount(0)
-    await expect(logo).toHaveAttribute('src', '/heron.svg')
+    await expect(logo).toHaveAttribute('src', '/leaf.svg')
     const file = {
       name: 'site.png',
       mimeType: 'image/png',
@@ -198,7 +198,7 @@ test('import bilingual articles and restore content and media to an empty site',
         buffer: Buffer.from('invalid'),
       })
     await expect(page.getByRole('alert')).toContainText('PNG')
-    await expect(logo).toHaveAttribute('src', '/heron.svg')
+    await expect(logo).toHaveAttribute('src', '/leaf.svg')
     const choose = page.waitForEvent('filechooser')
     await page
       .getByRole('button', { name: '上传 站点 Logo 与浏览器图标' })
@@ -449,7 +449,7 @@ test('import bilingual articles and restore content and media to an empty site',
       .click()
     await expect(
       destination.getByRole('img', { name: 'Site logo and favicon' })
-    ).toHaveAttribute('src', '/heron.svg')
+    ).toHaveAttribute('src', '/leaf.svg')
     await destination.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(
       destination.getByRole('button', { name: 'Saved', exact: true })
@@ -459,11 +459,11 @@ test('import bilingual articles and restore content and media to an empty site',
     await expect(visitor.locator('footer')).toContainText('Built with InkHeron')
     await expect(visitor.locator('.logo img')).toHaveAttribute(
       'src',
-      '/heron.svg'
+      '/leaf.svg'
     )
     await expect(visitor.locator('link[rel="icon"]')).toHaveAttribute(
       'href',
-      '/heron.svg'
+      '/leaf.svg'
     )
     await visitor.close()
     await destination.close()

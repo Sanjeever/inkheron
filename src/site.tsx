@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ArrowUpRight,
   Languages,
   LayoutDashboard,
   Menu,
@@ -89,7 +90,7 @@ function Paper({
       : undefined
   const dialog = useRef<HTMLDialogElement>(null)
   const { menu, setMenu, menuButton, navigation, closeMenu } =
-    useNavigationMenu('(max-width: 1140px)')
+    useNavigationMenu('(max-width: 900px)')
   const markup = useMemo(
     () => ({ __html: article?.html ?? '' }),
     [article?.html]
@@ -123,15 +124,9 @@ function Paper({
   const date = new Intl.DateTimeFormat(lang, {
     timeZone: site.timezone,
     year: archive ? undefined : 'numeric',
-    month: 'short',
-    day: 'numeric',
+    month: home && lang === 'zh-CN' ? '2-digit' : 'short',
+    day: home ? '2-digit' : 'numeric',
   }).format
-  const year =
-    home &&
-    new Intl.DateTimeFormat('en', {
-      timeZone: site.timezone,
-      year: 'numeric',
-    }).format
   function open() {
     setMenu(false)
     if (dialog.current?.open) dialog.current.querySelector('input')?.select()
@@ -155,10 +150,10 @@ function Paper({
   }, [lang, article])
   return (
     <div className='reader' lang={lang}>
-      <header className='mast relative m-auto grid max-w-[1180px] grid-cols-[auto_minmax(0,1fr)_74px_auto] items-center border-b border-line px-8 py-4'>
+      <header className='mast relative m-auto grid max-w-[1160px] grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center px-8 py-6'>
         <a className='logo' href={base + '/'} aria-current={current('/')}>
           <img src={siteIcon(site.logo_id)} width='26' height='26' alt='' />
-          <span className='max-[1141px]:line-clamp-2'>{site.name}</span>
+          <span className='max-[901px]:line-clamp-2'>{site.name}</span>
         </a>
         <div className='mast__tools col-start-3 row-start-1 mr-1 flex items-center justify-end gap-1 text-muted'>
           <button
@@ -195,7 +190,7 @@ function Paper({
             className='contents'
             aria-label={t('主导航', 'Main navigation')}
           >
-            <div className='mast__links col-start-2 row-start-1 flex flex-wrap justify-end gap-x-4.5 gap-y-1 pr-4 pl-5.5 text-muted'>
+            <div className='mast__links col-start-2 row-start-1 flex flex-wrap justify-end gap-x-6 gap-y-1 pr-6 pl-5.5 text-[15px]'>
               <a href={base + '/archive'} aria-current={current('/archive')}>
                 {t('归档', 'Archive')}
               </a>
@@ -231,7 +226,7 @@ function Paper({
         </div>
       </header>
       <main
-        className='paper relative mx-auto mt-[clamp(32px,5vw,68px)] max-w-[754px] px-6 wrap-anywhere max-[761px]:px-5'
+        className={`paper relative mx-auto wrap-anywhere max-[761px]:px-5 ${home ? 'mt-[clamp(16px,3vw,42px)] max-w-[1160px] px-8' : 'mt-[clamp(32px,5vw,68px)] max-w-[754px] px-6'}`}
         data-width={article ? reading.width : undefined}
       >
         {article ? (
@@ -302,7 +297,7 @@ function Paper({
               {group?.title ?? site.name}
             </h1>
             {home && !before && (site.bio || site.avatar_id) && (
-              <section className='byline flex items-center gap-4 border-b border-line pb-6.5 text-[15px] wrap-anywhere text-muted'>
+              <section className='byline mb-8 flex items-center gap-4 border-b border-line pb-6.5 text-[15px] wrap-anywhere text-muted'>
                 {site.avatar_id && (
                   <img
                     className='flex-none rounded-full object-cover'
@@ -339,53 +334,28 @@ function Paper({
                 {t('尚未发布内容', 'Nothing published yet')}
               </p>
             )}
-            {list.map((item, i) => {
-              const dateLabel = (
-                <time dateTime={new Date(item.published_at).toISOString()}>
-                  {date(item.published_at)}
-                </time>
-              )
-              if (!year)
-                return (
-                  <a
-                    key={item.path}
-                    href={item.path}
-                    className='post post--index'
-                  >
-                    <h3>{item.title}</h3>
-                    {dateLabel}
-                  </a>
-                )
-              const stamp = year(item.published_at)
-              const firstOfYear = !i || stamp !== year(list[i - 1].published_at)
-              const tags = splitTags(item.tags ?? '').slice(0, 2)
-              return (
+            {home ? (
+              <HomePosts
+                posts={list}
+                firstPage={!before}
+                lang={lang}
+                site={site}
+                date={date}
+              />
+            ) : (
+              list.map(item => (
                 <a
                   key={item.path}
-                  id={firstOfYear ? 'year-' + stamp : undefined}
-                  aria-labelledby={'title-' + item.id}
                   href={item.path}
-                  className='post post--story grid scroll-mt-6 items-baseline gap-x-6 gap-y-1.5 py-[clamp(22px,3vw,32px)] min-[720px]:grid-cols-[124px_minmax(0,1fr)]'
+                  className='post post--index'
                 >
-                  {dateLabel}
-                  <div>
-                    <h2 id={'title-' + item.id}>{item.title}</h2>
-                    {item.description?.trim() && (
-                      <p className='mt-[9px] line-clamp-3 text-pretty'>
-                        {item.description}
-                      </p>
-                    )}
-                    {tags.length > 0 && (
-                      <div className='mt-3 flex flex-wrap gap-x-3 gap-y-[3px] text-[13px] text-muted'>
-                        {tags.map((tag, index) => (
-                          <span key={index}>#{tag}</span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <h3>{item.title}</h3>
+                  <time dateTime={new Date(item.published_at).toISOString()}>
+                    {date(item.published_at)}
+                  </time>
                 </a>
-              )
-            })}
+              ))
+            )}
             {(next || before) && (
               <nav
                 className='paper__pages mt-6.5 flex items-center gap-2.5 text-[13px] text-muted'
@@ -495,5 +465,136 @@ function Paper({
         </button>
       )}
     </div>
+  )
+}
+
+function HomePosts({
+  posts,
+  firstPage,
+  lang,
+  site,
+  date,
+}: {
+  posts: SiteData['items']
+  firstPage: boolean
+  lang: Locale
+  site: ReaderSite
+  date: (time: number) => string
+}) {
+  const t = words(lang)
+  const year = new Intl.DateTimeFormat('en', {
+    timeZone: site.timezone,
+    year: 'numeric',
+  }).format
+  const entries = posts.map((item, index) => {
+    const stamp = year(item.published_at)
+    const featured = firstPage && index === 0
+    const Heading = featured ? 'h2' : 'h3'
+    const tags = splitTags(item.tags ?? '')
+      .slice(0, 2)
+      .join(' · ')
+    const published = (
+      <time
+        className='font-mono text-xs whitespace-nowrap'
+        dateTime={new Date(item.published_at).toISOString()}
+      >
+        {date(item.published_at)}
+      </time>
+    )
+    const summary = (
+      <div className='max-[762px]:col-span-full'>
+        <Heading
+          id={'title-' + item.id}
+          className='text-pretty font-serif font-semibold'
+        >
+          {item.title}
+        </Heading>
+        {item.description?.trim() && (
+          <p className='line-clamp-3 text-pretty'>{item.description}</p>
+        )}
+      </div>
+    )
+    return (
+      <a
+        key={item.path}
+        id={
+          !index || stamp !== year(posts[index - 1].published_at)
+            ? 'year-' + stamp
+            : undefined
+        }
+        aria-labelledby={'title-' + item.id}
+        href={item.path}
+        className={
+          featured
+            ? 'post post--lead grid scroll-mt-6 items-center gap-6 min-[762px]:grid-cols-[4fr_5.6fr] min-[762px]:gap-[5%]'
+            : 'post post--story grid scroll-mt-6 grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 border-b border-line py-5 min-[762px]:grid-cols-[128px_1fr_minmax(0,auto)_18px]'
+        }
+      >
+        {featured ? (
+          <>
+            <div>
+              <div className='mb-4 flex flex-wrap items-center gap-x-4 gap-y-1'>
+                <span className='flex items-center gap-2 text-[13px] font-medium text-accent before:size-2 before:rounded-full before:bg-accent'>
+                  {t('最新文章', 'Latest post')}
+                </span>
+                {published}
+                {tags && <span className='text-[13px] text-muted'>{tags}</span>}
+              </div>
+              {summary}
+              <span className='mt-6 flex items-center gap-2 font-medium'>
+                {t('阅读全文', 'Read article')}
+                <ArrowRight size={17} className='text-accent' />
+              </span>
+            </div>
+            <img
+              src='/herbarium.webp'
+              width={1280}
+              height={720}
+              fetchPriority='high'
+              className='w-full max-[762px]:row-start-1'
+              alt=''
+            />
+          </>
+        ) : (
+          <>
+            {published}
+            {summary}
+            <span className='text-right text-[13px] text-muted empty:hidden max-[762px]:col-start-2 max-[762px]:row-start-1 min-[762px]:max-w-48'>
+              {tags}
+            </span>
+            <ArrowUpRight
+              size={17}
+              className='post__arrow col-start-4 text-muted max-[762px]:hidden'
+            />
+          </>
+        )}
+      </a>
+    )
+  })
+  const stories = firstPage ? entries.slice(1) : entries
+  return (
+    <>
+      {firstPage && entries[0]}
+      {stories.length > 0 && (
+        <section
+          className={firstPage ? 'mt-[clamp(40px,5vw,72px)]' : undefined}
+        >
+          <div className='flex items-baseline justify-between gap-4 border-b border-fg pb-3'>
+            <h2 className='font-serif text-[clamp(23px,2.2vw,28px)] font-semibold'>
+              {firstPage
+                ? t('近期文章', 'Recent posts')
+                : t('往期文章', 'Earlier posts')}
+            </h2>
+            <a
+              href={prefix(lang, site.locale) + '/archive'}
+              className='flex min-h-9 items-center gap-1.5 text-[13px]'
+            >
+              {t('全部归档', 'Full archive')} <ArrowUpRight size={15} />
+            </a>
+          </div>
+          {stories}
+        </section>
+      )}
+    </>
   )
 }
